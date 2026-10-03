@@ -4,7 +4,11 @@ export {
   type EmbeddingsConfig,
 } from './rag/embeddings/create-embeddings.js';
 export { HashingEmbeddings } from './rag/embeddings/hashing-embeddings.js';
-export { InMemoryVectorStore, type MemoryIndex } from './rag/memory-vector-store.js';
+export {
+  FileVectorStore,
+  InMemoryVectorStore,
+  type MemoryIndex,
+} from './rag/memory-vector-store.js';
 export {
   PineconeVectorStore,
   type PineconeIndexLike,

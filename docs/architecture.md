@@ -17,11 +17,12 @@ Browser ──► apps/web (Next.js, :3000) ──/api/*──► apps/api (Nest
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`              | Staff dashboard. Client-rendered pages (TanStack Query) in `en` and `fr-CA` (next-intl). The browser only talks to `/api/*` on its own origin, which Next proxies to the API, so the API URL and CORS never reach the client. |
 | `apps/api`              | Authentication, authorization, tenancy, business rules, and every database read and write (SPEC §2).                                                                                                                          |
-| `apps/worker`           | Background jobs. Today it only connects to Redis. Ingestion, sync and follow-up queues arrive in later phases.                                                                                                                |
+| `apps/worker`           | Background jobs (BullMQ): knowledge indexing and embedding. Sync and follow-up queues arrive in later phases.                                                                                                                 |
 | `packages/types`        | Plain TypeScript types shared across the API boundary: domain entities, request and response shapes, error codes.                                                                                                             |
 | `packages/config`       | Runtime helpers used by more than one app: env validation, locales and formatting, the role → permission map.                                                                                                                 |
 | `packages/database`     | Prisma schema, migrations, generated client, demo seed.                                                                                                                                                                       |
 | `packages/integrations` | `DealershipProvider`, the mock provider, the Keyloop placeholder, and the database → domain mappers.                                                                                                                          |
+| `packages/ai`           | Tenant-bound `VectorStore` (Pinecone, or local in-memory/file stores), embeddings, and the ingestion pipeline (parse, clean, detect language, chunk).                                                                         |
 
 The dependency direction from SPEC §41 is kept: apps depend on packages, `integrations` depends on `database`,
 and nothing depends on Keyloop directly. The AI packages (Phase 3+) will sit above `integrations` and call
@@ -93,6 +94,30 @@ go through the DMS: AI tools and writes.
   Requests live in the platform's database, because the provider interface has no service-request operations.
 - Service history (`GET /service-history`) comes from the provider, per customer vehicle or merged across a
   customer's vehicles, newest first.
+
+## Knowledge ingestion
+
+```
+POST /knowledge/sources/:id/documents ──► FileStorage (FILE_STORAGE_DIR/dealershipId/documentId/name)
+        │ Document PENDING
+        └──► knowledge-indexing queue ──► worker: parse, clean, detect language, chunk ──► DocumentChunk rows
+                                              └──► embedding-generation queue ──► worker: embed ──► VectorStore
+```
+
+- Uploads accept PDF, DOCX, plain text and FAQ files up to 20 MB, checked by content (magic bytes), not just
+  the extension. Too large is `413 FILE_TOO_LARGE`; anything else is `415 UNSUPPORTED_FILE`.
+- Jobs carry only `{ dealershipId, documentId }`. The worker reloads the document scoped to that dealership,
+  so a job can never index another tenant's file.
+- Re-indexing an unchanged file (same content hash) is a no-op. Changing a document's title or language
+  clears the hash and re-indexes it.
+- Retries: indexing 3 attempts, embedding 5, with exponential backoff. Parse errors are permanent and mark the
+  document `FAILED` at once. Otherwise it is marked `FAILED` after the last attempt. The source status is
+  rolled up from its documents.
+- Deleting a document or source removes its vectors first. If the vector store is unreachable the API answers
+  `503 KNOWLEDGE_UNAVAILABLE` and keeps the rows, so nothing is left orphaned in Pinecone.
+- Without Pinecone keys (development) the API and worker share a `FileVectorStore` under
+  `FILE_STORAGE_DIR/_vectors`. Production refuses to start without `PINECONE_API_KEY`, `PINECONE_INDEX` and
+  `OPENAI_API_KEY`.
 
 ## Languages
 

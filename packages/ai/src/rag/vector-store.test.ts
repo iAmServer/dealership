@@ -2,7 +2,11 @@ import type { VectorDocument } from '@dealership/types';
 import { describe, expect, it } from 'vitest';
 import { HashingEmbeddings } from './embeddings/hashing-embeddings.js';
 import { FakePineconeIndex } from './fake-pinecone-index.test-helper.js';
-import { InMemoryVectorStore, type MemoryIndex } from './memory-vector-store.js';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { FileVectorStore, InMemoryVectorStore, type MemoryIndex } from './memory-vector-store.js';
+import { createVectorStoreFactory } from './vector-store-factory.js';
 import { PineconeVectorStore } from './pinecone/pinecone-vector-store.js';
 import { vectorId, type VectorStore } from './vector-store.js';
 
@@ -138,6 +142,31 @@ contract('InMemoryVectorStore', () => {
     a: new InMemoryVectorStore(index, embeddings, 'A'),
     b: new InMemoryVectorStore(index, embeddings, 'B'),
   };
+});
+
+contract('FileVectorStore', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'vectors-'));
+  return {
+    a: new FileVectorStore(directory, embeddings, 'A'),
+    b: new FileVectorStore(directory, embeddings, 'B'),
+  };
+});
+
+describe('createVectorStoreFactory', () => {
+  it('shares vectors between factories through the local directory, like the API and worker do', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'vectors-'));
+    await createVectorStoreFactory({ localDirectory: directory })('A').upsert([
+      chunk('A', 'doc', 0, 'shared text'),
+    ]);
+    const results = await createVectorStoreFactory({ localDirectory: directory })('A').search(
+      'shared text',
+    );
+    expect(results.map((r) => r.id)).toEqual(['doc#0']);
+  });
+
+  it('refuses to start without Pinecone and OpenAI when they are required', () => {
+    expect(() => createVectorStoreFactory({ requirePinecone: true })).toThrow(/PINECONE_API_KEY/);
+  });
 });
 
 let fake: FakePineconeIndex;

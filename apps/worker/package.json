@@ -11,10 +11,16 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@dealership/ai": "workspace:*",
     "@dealership/config": "workspace:*",
+    "@dealership/database": "workspace:*",
+    "@dealership/integrations": "workspace:*",
+    "@dealership/types": "workspace:*",
+    "bullmq": "^6.3.11",
     "ioredis": "^6.0.0"
   },
   "devDependencies": {
+    "dotenv": "^17.0.0",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "vitest": "^5.0.3"

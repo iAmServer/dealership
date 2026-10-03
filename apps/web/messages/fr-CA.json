@@ -35,7 +35,10 @@
     "PROVIDER_UNAVAILABLE": "Le système du concessionnaire est indisponible pour le moment. Réessayez plus tard.",
     "NOT_IMPLEMENTED": "Cette fonction n'est pas encore offerte pour ce concessionnaire.",
     "LEAD_INVALID_TRANSITION": "Ce changement de statut n'est pas permis pour ce client potentiel.",
-    "SERVICE_REQUEST_INVALID_TRANSITION": "Ce changement de statut n'est pas permis pour cette demande de service."
+    "SERVICE_REQUEST_INVALID_TRANSITION": "Ce changement de statut n'est pas permis pour cette demande de service.",
+    "FILE_TOO_LARGE": "Ce fichier est trop volumineux. La limite est de 20 Mo.",
+    "UNSUPPORTED_FILE": "Ce type de fichier n'est pas pris en charge ici. Utilisez un fichier PDF, Word (.docx) ou texte.",
+    "KNOWLEDGE_UNAVAILABLE": "La base de connaissances est indisponible pour le moment. Réessayez plus tard."
   },
   "Login": {
     "title": "Connexion",

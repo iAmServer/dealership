@@ -13,6 +13,12 @@ export type ApiErrorCode =
   | 'LEAD_INVALID_TRANSITION'
   /** The service request can't move from its current status to the requested one. */
   | 'SERVICE_REQUEST_INVALID_TRANSITION'
+  /** An upload is bigger than the limit. */
+  | 'FILE_TOO_LARGE'
+  /** An upload's type isn't supported for this knowledge source. */
+  | 'UNSUPPORTED_FILE'
+  /** The vector store (Pinecone) couldn't be reached. */
+  | 'KNOWLEDGE_UNAVAILABLE'
   /** The request conflicts with existing data, e.g. a duplicate VIN or a booked slot. */
   | 'CONFLICT'
   /** Inventory comes from the dealership's DMS and can't be edited here. */

@@ -1,5 +1,5 @@
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
-import type { ApiEnv } from '@dealership/config';
+import type { ApiEnv } from '@dealership/config/node';
 import { createPrismaAdapter, PrismaClient } from '@dealership/database';
 import { API_ENV } from '../config/api-env.js';
 

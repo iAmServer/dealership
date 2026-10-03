@@ -35,7 +35,10 @@
     "PROVIDER_UNAVAILABLE": "The dealership system is unavailable right now. Try again later.",
     "NOT_IMPLEMENTED": "This isn't available for this dealership yet.",
     "LEAD_INVALID_TRANSITION": "That status change isn't allowed for this lead.",
-    "SERVICE_REQUEST_INVALID_TRANSITION": "That status change isn't allowed for this service request."
+    "SERVICE_REQUEST_INVALID_TRANSITION": "That status change isn't allowed for this service request.",
+    "FILE_TOO_LARGE": "That file is too large. The limit is 20 MB.",
+    "UNSUPPORTED_FILE": "That type of file isn't supported here. Use PDF, Word (.docx) or text files.",
+    "KNOWLEDGE_UNAVAILABLE": "The knowledge base is unavailable right now. Try again later."
   },
   "Login": {
     "title": "Sign in",

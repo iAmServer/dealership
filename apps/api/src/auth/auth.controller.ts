@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
-import type { ApiEnv } from '@dealership/config';
+import type { ApiEnv } from '@dealership/config/node';
 import type { AuthPrincipal, AuthTokenResponse, AuthUser, LoginRequest } from '@dealership/types';
 import type { CookieOptions, Request, Response } from 'express';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';

@@ -144,6 +144,15 @@ enum KnowledgeSourceType {
   INTERNAL_DOCUMENT
 }
 
+/// How a document's content is read (one source can hold several formats).
+enum DocumentFormat {
+  PDF
+  DOCX
+  TEXT
+  FAQ
+  HTML
+}
+
 enum IngestionStatus {
   PENDING
   PROCESSING
@@ -602,6 +611,14 @@ model Document {
   language          String?
   /// Links an EN/FR pair of the same document.
   translationOfId   String?
+  /// Set by an admin when detection is wrong; applies to every chunk.
+  languageOverride  String?
+  format            DocumentFormat?
+  /// Original upload, in the file storage (not the database).
+  fileName          String?
+  mimeType          String?
+  sizeBytes         Int?
+  storageKey        String?
   contentHash       String?
   status            IngestionStatus @default(PENDING)
   errorMessage      String?
@@ -628,6 +645,10 @@ model DocumentChunk {
   chunkIndex   Int
   content      String
   tokenCount   Int?
+  /// 'en' | 'fr-CA'; can differ from the document's in bilingual documents.
+  language     String?
+  /// Page number in the original file (PDFs).
+  page         Int?
   vectorId     String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt

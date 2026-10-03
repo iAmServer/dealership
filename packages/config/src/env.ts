@@ -1,7 +1,26 @@
 import { z } from 'zod';
+import { resolveFromRepoRoot } from './paths.js';
+
+const optional = z
+  .string()
+  .optional()
+  .transform((value) => value?.trim() || undefined);
+
+/** Knowledge base settings, shared by the API (uploads, deletes, search) and the worker (indexing). */
+const knowledgeEnv = {
+  /** Uploaded files. Relative to the repo root unless absolute. */
+  FILE_STORAGE_DIR: z.string().default('.data/files').transform(resolveFromRepoRoot),
+  OPENAI_API_KEY: optional,
+  PINECONE_API_KEY: optional,
+  PINECONE_INDEX: optional,
+  PINECONE_NAMESPACE: optional,
+};
 
 export const workerEnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  ...knowledgeEnv,
 });
 
 export type WorkerEnv = z.infer<typeof workerEnvSchema>;
@@ -9,6 +28,8 @@ export type WorkerEnv = z.infer<typeof workerEnvSchema>;
 export const apiEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  ...knowledgeEnv,
   /** Signs access tokens. At least 32 characters; never shared with the frontend. */
   JWT_SECRET: z.string().min(32),
   /** Phase 10. While false, no dealership can use the Keyloop provider. */

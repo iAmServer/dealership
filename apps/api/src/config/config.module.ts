@@ -1,5 +1,5 @@
 import { Global, Module } from '@nestjs/common';
-import { apiEnvSchema, parseEnv } from '@dealership/config';
+import { apiEnvSchema, parseEnv } from '@dealership/config/node';
 import { API_ENV } from './api-env.js';
 
 @Global()

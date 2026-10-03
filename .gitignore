@@ -13,3 +13,6 @@ test-results/
 
 # Prisma client is generated at build time
 packages/database/src/generated/
+
+# Local uploads and the development vector store
+.data/
