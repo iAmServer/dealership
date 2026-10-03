@@ -8,7 +8,8 @@ The first target is **Rallye Demo Nissan**, a fictional demo dealership. All see
 
 - [Specification](docs/SPEC.md)
 - [Staged roadmap](docs/ROADMAP.md): 10 phases split into PR-sized stages, tracked as GitHub issues
-- [Architecture decisions](docs/adr/README.md)
+- [Architecture](docs/architecture.md) and [architecture decisions](docs/adr/README.md)
+- [Phase 1 sign-off](docs/phase-1-sign-off.md)
 
 ## Stack
 
@@ -104,4 +105,5 @@ stable `code` (for example `AUTH_INVALID_CREDENTIALS`) for the frontend to trans
 
 ## Status
 
-Phase 1 in progress. See the [roadmap](docs/ROADMAP.md) and the open issues.
+Phase 1 (foundation) is complete; see the [sign-off](docs/phase-1-sign-off.md). Next: Phase 2 (mock dealership
+domain) and Phase 3 (knowledge/RAG), which can proceed in parallel. See the [roadmap](docs/ROADMAP.md) and the open issues.
