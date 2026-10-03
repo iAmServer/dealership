@@ -13,6 +13,9 @@ Rules that apply to every stage:
   `LangGraph → AI Tools → NestJS Services → Provider Interfaces → Mock/Keyloop` (SPEC §41).
 - No invented external contracts (Keyloop, Twilio, diagnostics). Interfaces + mocks only.
 - CI (lint, typecheck, unit, integration) must be green before merge.
+- **Bilingual (English / Canadian French) is built in from Stage 1.1, never added later** (SPEC §46).
+  Every stage that adds user-facing text, prompts, knowledge, or messages ships both `en` and `fr-CA`,
+  and its tests cover both.
 
 Legend: **Depends on** = stages that must be merged first.
 
@@ -29,7 +32,11 @@ deliverables, which is too much for one review.
 - pnpm workspace: `apps/{api,web,worker}`, `packages/{types,config,database,integrations,ai}` (empty `ai` placeholder only).
 - `tsconfig.base.json`, ESLint (flat config, one root config), Prettier, `.editorconfig`.
 - `apps/api`: NestJS on port 3001 with `GET /health`.
-- `apps/web`: Next.js (App Router, SCSS, TanStack Query provider) on port 3000.
+- `apps/web`: Next.js (App Router, SCSS, TanStack Query provider) on port 3000, with `next-intl`
+  locale routing (`/en`, `/fr`), `en` and `fr-CA` message catalogs, and a language switcher.
+- `packages/config`: shared `Locale` type (`'en' | 'fr-CA'`) and locale-aware formatters for CAD
+  currency, dates, and phone numbers.
+- Lint rule or test that fails when a message key exists in one catalog but not the other.
 - `apps/worker`: Node process connecting to Redis with a BullMQ bootstrap (no queues yet).
 - `packages/config`: zod-validated env loader; `.env.example` with only SPEC §38 vars.
 - `docker-compose.yml`: PostgreSQL 16 + Redis 7 with healthchecks.
@@ -45,6 +52,8 @@ deliverables, which is too much for one review.
 - Models (SPEC §7): Dealership, User, Customer, Vehicle, Lead, Appointment, ServiceRequest,
   ServiceRecord, Conversation, Message, KnowledgeSource, Document, DocumentChunk, AIRun,
   AgentEvent, ToolCall, AuditLog.
+- Locale fields: `Dealership.defaultLocale` + `supportedLocales`, `User.locale`,
+  `Customer.preferredLocale`, `Conversation.locale`, `Document.language`.
 - Enums: roles (§6), vehicle condition/status/source (§8), channel, message role (§26),
   knowledge source type & ingestion status (§22), AIRun status.
 - Every dealership-owned model: `dealershipId`, `createdAt`, `updatedAt`, composite
@@ -62,6 +71,8 @@ deliverables, which is too much for one review.
   (metadata only, not indexed yet), one user per role.
 - A **second fictional dealership** with a small dataset. Tenant isolation tests need it.
 - No real PII: `example.com` emails and `555-01xx` phone numbers.
+- Bilingual seed: about a third of customers prefer `fr-CA`. Knowledge documents come in both languages,
+  some as EN/FR pairs and some in only one language, so cross-language retrieval can be tested.
 
 **Done when:** `pnpm db:migrate && pnpm db:seed` gives the expected counts, and running it twice changes nothing.
 
@@ -110,7 +121,9 @@ deliverables, which is too much for one review.
 - Web: login page, protected app shell with the SPEC §32 sidebar (unbuilt sections greyed out),
   and list/detail pages for dealership, vehicles, customers, leads, and appointments using TanStack Query.
   Zustand only for UI state such as the sidebar and filters.
-- Playwright e2e: sign in → dashboard → each list page shows seeded data.
+- Every screen is fully translated. Users switch language, and the choice is saved to `User.locale`.
+- API error responses carry stable codes that the web app translates, never English-only strings.
+- Playwright e2e: sign in → dashboard → each list page shows seeded data, run in **both** `en` and `fr`.
 
 **Done when:** the SPEC §44 user journey passes as a Playwright test in CI.
 
@@ -157,12 +170,15 @@ Goal: the whole app works without Keyloop, including writes.
 - `packages/ai/rag`: `VectorStore` interface (§24), `PineconeVectorStore`, `InMemoryVectorStore` (tests).
 - `search()` **requires** `dealershipId` and always applies it as a metadata filter. One namespace per
   dealership is optional extra safety (decide in ADR-0004).
-- OpenAI embeddings through LangChain. Model name comes from config.
+- OpenAI embeddings through LangChain. Model name comes from config. The embedding model must be
+  multilingual, so a French question retrieves English chunks and vice versa. Vector metadata adds `language`.
 - Tests: a query for tenant A never returns tenant B vectors, and a search without a dealershipId fails.
 
 ### Stage 3.2 — Ingestion pipeline & worker
 **Depends on:** 3.1
 - Loaders for PDF, DOCX, TEXT, and FAQ. Cleaning, metadata extraction, and chunking (§21 metadata).
+- Language detection per document (or per chunk for mixed documents), with an admin override. EN/FR
+  versions of the same page can be linked as translations.
 - Persist Document and DocumentChunk rows in Postgres, then upsert vectors.
 - BullMQ queues `knowledge-indexing` and `embedding-generation` in `apps/worker`. Status moves
   PENDING → PROCESSING → COMPLETED/FAILED, with `errorMessage`, counts, and `lastIndexedAt`.
@@ -172,6 +188,7 @@ Goal: the whole app works without Keyloop, including writes.
 **Depends on:** 3.2
 - Playwright crawler: allowed domains from dealership config, URL normalization and dedupe,
   max depth and page limits, robots.txt respected, readable-content extraction, source URL kept.
+- Crawl both language versions of the dealership site (for example `/fr/` paths or `hreflang` links) and tag each page's language.
 - Crawl status tracking and scheduled re-index (repeatable BullMQ job).
 
 ### Stage 3.4 — Retriever & knowledge dashboard
@@ -187,6 +204,9 @@ Goal: the whole app works without Keyloop, including writes.
 **Depends on:** 2.3, 3.4
 - `packages/ai/langgraph/state`: `DealershipAgentState` (§12), serializable and scoped.
 - Model config per dealership (model name, temperature) and versioned prompts in `packages/ai/prompts`.
+- `locale` in `DealershipAgentState`. Language is detected on the first message and follows the customer if
+  they switch mid-conversation. The reply language always matches the customer. System prompts stay in
+  English with an explicit "respond in {locale}, Canadian French register" instruction (see ADR-0007).
 - LangGraph checkpointer (Postgres saver in its own tables, no pgvector).
 - `AIRun` and `AgentEvent` recording: token usage, latency, status.
 
@@ -195,6 +215,7 @@ Goal: the whole app works without Keyloop, including writes.
 - Typed tool definition: zod input schema plus a handler. `ToolContext` (dealershipId, conversationId,
   customerId) is **injected by the runtime and never part of the LLM-visible schema**.
 - `packages/ai/tools/*` depend on a `ToolServices` port. `apps/api` implements it with Nest services.
+- Tool results stay language-neutral (codes and structured data), and the agent writes the customer-facing text.
 - Executor: validation, timeout, error normalization, a `ToolCall` record per call, a failure counter
   that feeds the handoff rules.
 - Tests: an LLM-supplied `dealershipId` is ignored or rejected, and invalid input never reaches a service.
@@ -207,7 +228,10 @@ Goal: the whole app works without Keyloop, including writes.
 - Orchestrator graph: intent router → (sales | service | reception | handoff) stubs.
 - `requestHumanHandoff` tool and a structured handoff summary (§27).
 - Guardrail layer (§28): output checks for claims not backed by tool results.
-- **Scenario test harness** with a fake/scripted LLM so §36 scenarios are deterministic.
+- **Scenario test harness** with a fake/scripted LLM so §36 scenarios are deterministic. Every scenario
+  runs in English and French, plus a mid-conversation language switch.
+- Web-chat widget UI in both languages. The starting language comes from the page/browser and can be switched.
+- Handoff summary is written in the assigned staff member's `User.locale`, and the transcript stays original.
 
 ---
 
@@ -276,7 +300,7 @@ Goal: the whole app works without Keyloop, including writes.
 ### Stage 9.1 — Notifications & consent
 **Depends on:** 8.3
 - `NotificationProvider` (§35), `MockNotificationProvider`, and a `TwilioNotificationProvider` stub (not required locally).
-- Consent and opt-out model (STOP handling), quiet hours, per-customer rate limits, idempotency keys.
+- Consent and opt-out model (STOP **and ARRÊT/ARRET** handling), quiet hours, per-customer rate limits, idempotency keys.
 - `notifications` queue.
 
 ### Stage 9.2 — Follow-up rules & jobs
@@ -284,6 +308,7 @@ Goal: the whole app works without Keyloop, including writes.
 - Per-dealership follow-up rules (trigger, delay, max attempts, channel).
 - Jobs: new lead, test drive completed, quote requested, no response, `appointment-reminders`.
 - Follow-up agent drafts messages. Rules decide **whether** to send, never the LLM.
+- Messages go out in `Customer.preferredLocale`. Templates exist in both languages, and an untranslated template blocks the send rather than falling back silently.
 - Tests: duplicate triggers send one message, opted-out customers get none.
 
 ---

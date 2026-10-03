@@ -13,6 +13,8 @@ dashboard, dealership knowledge/RAG, inventory search, customer management, lead
 appointment management, service request management, human handoff, a CRM/DMS integration layer,
 future Keyloop integration. Web chat first, then SMS and voice.
 
+The platform is **bilingual: English and Canadian French (`fr-CA`)**, for customers and staff alike (see §46).
+
 The AI performs actions **only through typed application tools**. It never has direct access to the
 database or external dealership systems.
 
@@ -381,3 +383,27 @@ provider works. The codebase is ready for LangGraph + LangChain + Pinecone.
 - "What is your warranty policy?" → retriever → Pinecone → dealership docs → agent → customer.
 - "My Sentra is making a grinding noise" → Service Agent → symptoms → tools → availability → booking → advisor when required.
 - Future: Agent → typed tool → NestJS service → DealershipProvider → Keyloop. The AI layer stays independent of dealership systems.
+
+## 46. Languages (English / French)
+
+Moncton is in New Brunswick, Canada's only officially bilingual province, so French is a core requirement, not a later add-on.
+
+- **Supported locales:** `en` and `fr-CA`. Each dealership sets `defaultLocale` and `supportedLocales`.
+- **Customer-facing AI:** the agent replies in the customer's language. It detects the language on the first
+  message, follows the customer if they switch, and stores it on `Conversation.locale` and
+  `Customer.preferredLocale`. French replies use natural Canadian French (vocabulary, CAD currency,
+  date and number formats), not France French or a word-for-word translation.
+- **Guardrails apply in both languages.** Scenario tests (§36) run in English and French.
+- **Staff dashboard:** fully translated. Each user picks their language (`User.locale`). Handoff summaries
+  (§27) are written in the assigned staff member's language, and the original transcript is kept unchanged.
+- **Knowledge/RAG:** documents and chunks carry `language`. Retrieval is cross-lingual (a French question can
+  use an English source and vice versa) via a multilingual embedding model. The answer is always in the
+  customer's language. EN/FR versions of the same document can be linked as translations. The crawler
+  indexes both language versions of the dealership website.
+- **Tools and APIs:** results are language-neutral (codes and structured data). The agent or the UI turns
+  them into text. API errors return stable codes that the frontend translates.
+- **Notifications and follow-up:** sent in `Customer.preferredLocale` from templates in both languages.
+  A missing translation blocks the send. Opt-out keywords include `STOP` and `ARRÊT`/`ARRET`.
+- **Seed data:** bilingual (a mix of customers who prefer `en` and `fr-CA`, and knowledge documents in both languages).
+- **Prompts:** system prompts may be authored in English with an explicit output-language instruction. This
+  choice is recorded in an ADR and revisited if French output quality falls short.
