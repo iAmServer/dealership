@@ -7,8 +7,8 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-/** Tables that are not owned by a single dealership. */
-const GLOBAL_TABLES = new Set(['Dealership', '_prisma_migrations']);
+/** Tables that are not owned by a single dealership. RefreshToken belongs to a user, who may be a SUPER_ADMIN. */
+const GLOBAL_TABLES = new Set(['Dealership', 'RefreshToken', '_prisma_migrations']);
 /** Tables where a null dealershipId is meaningful (SUPER_ADMIN users, platform audit events). */
 const NULLABLE_TENANT_TABLES = new Set(['User', 'AuditLog']);
 

@@ -24,11 +24,15 @@ describe('parseEnv', () => {
     expect(message).not.toContain('secret');
   });
 
-  it('requires a PostgreSQL URL for the API', () => {
-    const url = 'postgresql://user:pass@localhost:5432/db';
-    expect(parseEnv(apiEnvSchema, { DATABASE_URL: url })).toEqual({ DATABASE_URL: url });
-    expect(() => parseEnv(apiEnvSchema, { DATABASE_URL: 'mysql://localhost/db' })).toThrow(
-      /DATABASE_URL/,
-    );
+  it('requires a PostgreSQL URL and a strong JWT secret for the API', () => {
+    const valid = {
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
+      JWT_SECRET: 'x'.repeat(32),
+    };
+    expect(parseEnv(apiEnvSchema, valid)).toEqual({ ...valid, NODE_ENV: 'development' });
+    expect(() =>
+      parseEnv(apiEnvSchema, { ...valid, DATABASE_URL: 'mysql://localhost/db' }),
+    ).toThrow(/DATABASE_URL/);
+    expect(() => parseEnv(apiEnvSchema, { ...valid, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
   });
 });

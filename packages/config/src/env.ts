@@ -7,7 +7,10 @@ export const workerEnvSchema = z.object({
 export type WorkerEnv = z.infer<typeof workerEnvSchema>;
 
 export const apiEnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /** Signs access tokens. At least 32 characters; never shared with the frontend. */
+  JWT_SECRET: z.string().min(32),
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
