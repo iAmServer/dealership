@@ -20,8 +20,10 @@ export interface ToolResult {
   tool: string;
   ok: boolean;
   data?: unknown;
-  /** e.g. `VEHICLE_NOT_FOUND`, `SLOT_UNAVAILABLE`. */
+  /** e.g. `VEHICLE_NOT_FOUND`, `SLOT_UNAVAILABLE`, or an executor code (`ToolFailureCode`). */
   errorCode?: string;
+  /** For INVALID_INPUT: what to fix, so the model can retry with correct arguments. */
+  issues?: { path: string; message: string }[];
 }
 
 /** SPEC §12, plus the conversation language (§46). */

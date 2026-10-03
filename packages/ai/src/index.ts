@@ -81,3 +81,22 @@ export {
 export { CHECKPOINT_SCHEMA, createCheckpointer } from './agent/checkpointer.js';
 export { withAIRun, type RunContext } from './observability/run.js';
 export { TokenUsageCollector } from './observability/usage.js';
+export {
+  defineTool,
+  RESERVED_ARGUMENTS,
+  ToolDefinitionError,
+  ToolError,
+  ToolUnavailableError,
+  type Tool,
+  type ToolInvocation,
+} from './tools/define-tool.js';
+export type { DealershipProfile, ToolServices } from './tools/services.js';
+export {
+  CONSECUTIVE_FAILURES_FOR_HANDOFF,
+  isFailureCode,
+  TOTAL_FAILURES_FOR_HANDOFF,
+  ToolExecutor,
+  ToolSession,
+  type ToolExecutorOptions,
+} from './tools/executor.js';
+export { COMMON_TOOLS, getDealershipInfo, searchKnowledge } from './tools/catalog.js';

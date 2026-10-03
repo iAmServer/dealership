@@ -1,0 +1,70 @@
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { ToolUnavailableError, type DealershipProfile, type ToolServices } from '@dealership/ai';
+import type { RetrievedDocument, ToolContext, VectorSearchOptions } from '@dealership/types';
+import { DealershipsService } from '../dealerships/dealerships.service.js';
+import { KnowledgeService } from '../knowledge/knowledge.service.js';
+import { SchedulingService } from '../scheduling/scheduling.service.js';
+
+/**
+ * The API's implementation of the AI tools' port (ADR-0005): tools reach data
+ * only through these Nest services, always scoped to `context.dealershipId`,
+ * which the runtime sets (never the model).
+ */
+@Injectable()
+export class ApiToolServices implements ToolServices {
+  readonly dealership = {
+    getProfile: (context: ToolContext) => this.profile(context.dealershipId),
+  };
+
+  readonly knowledge = {
+    search: (
+      context: ToolContext,
+      query: string,
+      options?: Pick<VectorSearchOptions, 'topK' | 'documentTypes'>,
+    ) => this.searchKnowledge(context.dealershipId, query, options),
+  };
+
+  constructor(
+    private readonly dealerships: DealershipsService,
+    private readonly scheduling: SchedulingService,
+    private readonly knowledgeService: KnowledgeService,
+  ) {}
+
+  private async profile(dealershipId: string): Promise<DealershipProfile> {
+    const [dealership, settings] = await Promise.all([
+      this.dealerships.get(dealershipId),
+      this.scheduling.settings(dealershipId),
+    ]);
+    const address = [
+      dealership.addressLine,
+      dealership.city,
+      dealership.province,
+      dealership.postalCode,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    return {
+      name: dealership.name,
+      phone: dealership.phone ?? undefined,
+      email: dealership.email ?? undefined,
+      website: dealership.website ?? undefined,
+      address: address || undefined,
+      timeZone: dealership.timeZone,
+      hours: settings.hours,
+    };
+  }
+
+  private async searchKnowledge(
+    dealershipId: string,
+    query: string,
+    options?: Pick<VectorSearchOptions, 'topK' | 'documentTypes'>,
+  ): Promise<RetrievedDocument[]> {
+    try {
+      return (await this.knowledgeService.search(dealershipId, { query, ...options })).results;
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException)
+        throw new ToolUnavailableError('Knowledge search is unavailable');
+      throw error;
+    }
+  }
+}

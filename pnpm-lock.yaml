@@ -260,6 +260,9 @@ importers:
       unpdf:
         specifier: ^1.8.1
         version: 1.8.1
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.5
     devDependencies:
       docx:
         specifier: ^9.8.1

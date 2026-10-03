@@ -1,0 +1,34 @@
+import type { Locale } from './locale.js';
+
+/**
+ * Who a tool call is for. Set by the runtime from the authenticated conversation,
+ * never by the LLM: it is not part of any tool's input schema (SPEC §5, ADR-0005).
+ */
+export interface ToolContext {
+  dealershipId: string;
+  conversationId?: string;
+  customerId?: string;
+  locale: Locale;
+  /** The AIRun the call belongs to; calls are recorded against it. */
+  aiRunId?: string;
+}
+
+/** Failures produced by the tool executor itself, not by a tool's business outcome. */
+export type ToolFailureCode =
+  'UNKNOWN_TOOL' | 'INVALID_INPUT' | 'FORBIDDEN_ARGUMENT' | 'TIMEOUT' | 'UNAVAILABLE' | 'INTERNAL';
+
+export interface ToolCallRecord {
+  dealershipId: string;
+  aiRunId: string;
+  tool: string;
+  arguments: unknown;
+  result?: unknown;
+  status: 'SUCCEEDED' | 'FAILED';
+  durationMs: number;
+  errorMessage?: string;
+}
+
+/** Port for recording ToolCalls (SPEC §31); `@dealership/database` implements it with Prisma. */
+export interface ToolCallRecorder {
+  record(call: ToolCallRecord): Promise<void>;
+}

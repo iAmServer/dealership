@@ -5,5 +5,6 @@ import { DealershipsService } from './dealerships.service.js';
 @Module({
   controllers: [DealershipsController],
   providers: [DealershipsService],
+  exports: [DealershipsService],
 })
 export class DealershipsModule {}

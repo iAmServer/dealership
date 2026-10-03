@@ -1,0 +1,42 @@
+import { z } from 'zod';
+import { defineTool, ToolError } from './define-tool.js';
+
+/** Hours, address and contact details: answers "when are you open?" without RAG (SPEC §25). */
+export const getDealershipInfo = defineTool({
+  name: 'getDealershipInfo',
+  description:
+    "Get the dealership's name, address, phone, email, website, time zone and the opening hours of the sales and service departments. Use it for questions about hours, location or how to reach the dealership.",
+  input: z.object({}),
+  handler: (_input, { context, services }) => services.dealership.getProfile(context),
+});
+
+/** Policies, warranty, financing and other documents (SPEC §20). Never inventory, prices or customer data. */
+export const searchKnowledge = defineTool({
+  name: 'searchKnowledge',
+  description:
+    "Search the dealership's own documents and website (policies, warranty, financing, trade-ins, FAQs). Not for vehicle availability or prices: use the inventory tools for those. Questions may be in English or French; documents in either language are searched.",
+  input: z.object({
+    query: z.string().trim().min(2).max(500).describe("What to look for, in the customer's words"),
+    topK: z
+      .number()
+      .int()
+      .min(1)
+      .max(8)
+      .optional()
+      .describe('How many passages to return (default 4)'),
+  }),
+  handler: async ({ query, topK }, { context, services }) => {
+    const matches = await services.knowledge.search(context, query, { topK: topK ?? 4 });
+    if (!matches.length) throw new ToolError('NO_RELEVANT_KNOWLEDGE');
+    return matches.map((match) => ({
+      title: match.metadata.title,
+      url: match.metadata.url,
+      language: match.metadata.language,
+      text: match.text,
+      score: Math.round(match.score * 100) / 100,
+    }));
+  },
+});
+
+/** Tools every agent may use. Agent-specific tools arrive with their agents (Phases 5–7). */
+export const COMMON_TOOLS = [getDealershipInfo, searchKnowledge];

@@ -1,5 +1,5 @@
 import { redactSecrets } from '@dealership/config';
-import type { AIRunHandle, AIRunRecorder, AIRunStart } from '@dealership/types';
+import type { AIRunHandle, AIRunRecorder, AIRunStart, ToolCallRecorder } from '@dealership/types';
 import type { Prisma, PrismaClient } from './generated/prisma/client.js';
 
 const MAX_ERROR_LENGTH = 1000;
@@ -41,6 +41,22 @@ export function createAIRunRecorder(prisma: PrismaClient): AIRunRecorder {
           });
         },
       };
+    },
+  };
+}
+
+/** Stores one ToolCall per tool execution (SPEC §31). Arguments arrive already redacted. */
+export function createToolCallRecorder(prisma: PrismaClient): ToolCallRecorder {
+  return {
+    async record(call) {
+      await prisma.toolCall.create({
+        data: {
+          ...call,
+          arguments: json(call.arguments ?? {}),
+          result: call.result === undefined ? undefined : json(call.result),
+          errorMessage: call.errorMessage?.slice(0, MAX_ERROR_LENGTH),
+        },
+      });
     },
   };
 }
