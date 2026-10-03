@@ -212,6 +212,7 @@ model Dealership {
   conversations           Conversation[]
   messages                Message[]
   knowledgeSources        KnowledgeSource[]
+  crawlRuns               CrawlRun[]
   documents               Document[]
   documentChunks          DocumentChunk[]
   departmentHours         DepartmentHours[]
@@ -596,6 +597,7 @@ model KnowledgeSource {
 
   dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
   documents  Document[]
+  crawlRuns  CrawlRun[]
 
   @@unique([dealershipId, id])
   @@index([dealershipId, status])
@@ -634,6 +636,8 @@ model Document {
   chunks          DocumentChunk[]
 
   @@unique([dealershipId, id])
+  /// A website page is stored once per source.
+  @@unique([dealershipId, knowledgeSourceId, url])
   @@index([dealershipId, knowledgeSourceId])
 }
 
@@ -743,4 +747,36 @@ model AuditLog {
 
   @@index([dealershipId, createdAt])
   @@index([dealershipId, entityType, entityId])
+}
+
+enum CrawlStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+/// One crawl of a WEBSITE source (SPEC §23): what was found, indexed, skipped and removed.
+model CrawlRun {
+  dealershipId      String
+  id                String      @id @default(cuid())
+  knowledgeSourceId String
+  /// 'manual' | 'scheduled' | 'created'
+  trigger           String
+  status            CrawlStatus @default(RUNNING)
+  pagesFetched      Int         @default(0)
+  pagesIndexed      Int         @default(0)
+  pagesUnchanged    Int         @default(0)
+  pagesSkipped      Int         @default(0)
+  pagesFailed       Int         @default(0)
+  pagesRemoved      Int         @default(0)
+  /// Up to 50 `{ url, reason }` entries for skipped and failed pages.
+  issues            Json?
+  errorMessage      String?
+  startedAt         DateTime    @default(now())
+  finishedAt        DateTime?
+
+  dealership      Dealership      @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  knowledgeSource KnowledgeSource @relation(fields: [dealershipId, knowledgeSourceId], references: [dealershipId, id], onDelete: Cascade)
+
+  @@index([dealershipId, knowledgeSourceId, startedAt])
 }

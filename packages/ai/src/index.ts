@@ -42,6 +42,7 @@ export {
   crawlWebsite,
   type CrawledPage,
   type CrawlEvent,
+  type CrawlResult,
   type CrawlOptions,
   type FetchedPage,
   type PageFetcher,

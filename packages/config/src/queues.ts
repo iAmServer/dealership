@@ -2,6 +2,7 @@
 export const QUEUES = {
   knowledgeIndexing: 'knowledge-indexing',
   embeddingGeneration: 'embedding-generation',
+  websiteCrawl: 'website-crawl',
 } as const;
 
 const KEEP = { removeOnComplete: 1000, removeOnFail: 5000 } as const;
@@ -17,3 +18,12 @@ export const EMBEDDING_JOB_OPTIONS = {
   attempts: 5,
   backoff: { type: 'exponential', delay: 10_000 },
 } as const;
+/** A crawl that fails (browser crash, site down) is tried once more after a minute. */
+export const CRAWL_JOB_OPTIONS = {
+  ...KEEP,
+  attempts: 2,
+  backoff: { type: 'fixed', delay: 60_000 },
+} as const;
+
+/** One repeatable crawl schedule per website source, and at most one queued crawl at a time. */
+export const crawlJobKey = (sourceId: string) => `crawl:${sourceId}`;

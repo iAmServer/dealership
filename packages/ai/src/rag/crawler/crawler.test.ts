@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { crawlWebsite, type CrawlEvent, type CrawlOptions, type PageFetcher } from './crawl.js';
+import {
+  crawlWebsite,
+  type CrawlEvent,
+  type CrawlOptions,
+  type CrawlResult,
+  type PageFetcher,
+} from './crawl.js';
 import { extractPage } from './extract.js';
 import { parseRobots } from './robots.js';
 import { isAllowedHost, normalizeUrl } from './url.js';
@@ -151,11 +157,17 @@ const options = (overrides: Partial<CrawlOptions> = {}): CrawlOptions => ({
   ...overrides,
 });
 
-async function collect(generator: AsyncGenerator<CrawlEvent, unknown>): Promise<CrawlEvent[]> {
+async function run(generator: AsyncGenerator<CrawlEvent, CrawlResult>) {
   const events: CrawlEvent[] = [];
-  for await (const event of generator) events.push(event);
-  return events;
+  for (;;) {
+    const next = await generator.next();
+    if (next.done) return { events, result: next.value };
+    events.push(next.value);
+  }
 }
+
+const collect = async (generator: AsyncGenerator<CrawlEvent, CrawlResult>) =>
+  (await run(generator)).events;
 
 const pages = (events: CrawlEvent[]) =>
   events.flatMap((e) => (e.type === 'page' ? [[e.page.url, e.page.language]] : []));
@@ -205,7 +217,7 @@ describe('crawlWebsite', () => {
       'https://rallye.example.com/en/hidden': 'noindex',
       'https://rallye.example.com/en/print': 'canonical',
       'https://rallye.example.com/en/brochure': 'not-html',
-      'https://rallye.example.com/en/gone': 'http-error',
+      'https://rallye.example.com/en/gone': 'not-found',
       'https://rallye.example.com/en/copy': 'duplicate-content',
     });
   });
@@ -235,8 +247,9 @@ describe('crawlWebsite', () => {
       options({ startUrls: start, maxDepth: 100, maxPages: 5 }),
       byCount.fetcher,
     );
-    const events = await collect(limited);
+    const { events, result } = await run(limited);
     expect(pages(events)).toHaveLength(5);
+    expect(result).toEqual({ fetched: 5, complete: false });
     expect(byCount.requested).toHaveLength(5);
   });
 

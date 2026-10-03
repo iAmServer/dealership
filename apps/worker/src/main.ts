@@ -1,10 +1,17 @@
 import { createVectorStoreFactory } from '@dealership/ai';
-import { EMBEDDING_JOB_OPTIONS, QUEUES } from '@dealership/config';
+import {
+  CRAWLER_USER_AGENT,
+  EMBEDDING_JOB_OPTIONS,
+  INDEXING_JOB_OPTIONS,
+  QUEUES,
+} from '@dealership/config';
 import { parseEnv, workerEnvSchema } from '@dealership/config/node';
 import { createPrismaClient } from '@dealership/database';
 import { LocalFileStorage } from '@dealership/integrations';
 import { Queue } from 'bullmq';
 import { join } from 'node:path';
+import { createHostGuard } from './knowledge/crawler/host-guard.js';
+import { openPlaywrightFetcher } from './knowledge/crawler/playwright-fetcher.js';
 import { startKnowledgeWorkers } from './knowledge/workers.js';
 import { connectRedis } from './redis.js';
 
@@ -13,6 +20,7 @@ async function main(): Promise<void> {
   const redis = await connectRedis(env.REDIS_URL);
   const prisma = createPrismaClient(env.DATABASE_URL);
   const embeddingQueue = new Queue(QUEUES.embeddingGeneration, { connection: redis });
+  const indexingQueue = new Queue(QUEUES.knowledgeIndexing, { connection: redis });
 
   const workers = startKnowledgeWorkers(
     {
@@ -29,6 +37,16 @@ async function main(): Promise<void> {
       enqueueEmbedding: async (job) => {
         await embeddingQueue.add('embed', job, EMBEDDING_JOB_OPTIONS);
       },
+      enqueueIndexing: async (job) => {
+        await indexingQueue.add('index', job, INDEXING_JOB_OPTIONS);
+      },
+      // A fresh guard per crawl, so DNS answers are not cached between crawls.
+      openFetcher: () =>
+        openPlaywrightFetcher({
+          userAgent: CRAWLER_USER_AGENT,
+          guard: createHostGuard({ allowPrivate: env.CRAWLER_ALLOW_PRIVATE_HOSTS }),
+        }),
+      delayMs: env.CRAWLER_DELAY_MS,
     },
     redis,
   );
@@ -38,6 +56,7 @@ async function main(): Promise<void> {
     console.log(`[worker] ${signal} received, shutting down`);
     await Promise.all(workers.map((worker) => worker.close()));
     await embeddingQueue.close();
+    await indexingQueue.close();
     await prisma.$disconnect();
     await redis.quit();
     process.exit(0);

@@ -22,9 +22,15 @@ import { apiError } from '../common/api-error.js';
 import { notFound } from '../common/not-found.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { toDocumentSummary, toSourceSummary } from './knowledge-mapping.js';
-import type { CreateSourceInput, UpdateDocumentInput, UploadFields } from './knowledge.schemas.js';
+import type {
+  CreateSourceInput,
+  UpdateDocumentInput,
+  UpdateSourceInput,
+  UploadFields,
+} from './knowledge.schemas.js';
 import { FILE_STORAGE, KNOWLEDGE_QUEUE, VECTOR_STORES } from './knowledge.tokens.js';
 import { detectFormat, MAX_UPLOAD_BYTES } from './upload-format.js';
+import { WebsiteSourcesService } from './website-sources.service.js';
 
 export interface UploadedFile {
   originalname: string;
@@ -47,6 +53,7 @@ export class KnowledgeService {
     @Inject(KNOWLEDGE_QUEUE) private readonly queue: Queue<KnowledgeIndexingJob>,
     @Inject(VECTOR_STORES) private readonly vectorStores: VectorStoreFactory,
     @Inject(FILE_STORAGE) private readonly storage: FileStorage,
+    private readonly websites: WebsiteSourcesService,
   ) {}
 
   async listSources(dealershipId: string): Promise<KnowledgeSourceSummary[]> {
@@ -63,16 +70,57 @@ export class KnowledgeService {
       include: { documents: { orderBy: { createdAt: 'desc' } } },
     });
     if (!row) throw notFound('Knowledge source');
-    return { ...toSourceSummary(row), documents: row.documents.map(toDocumentSummary) };
+    const detail = { ...toSourceSummary(row), documents: row.documents.map(toDocumentSummary) };
+    if (row.type !== 'WEBSITE' || !row.url) return detail;
+    return {
+      ...detail,
+      config: this.websites.resolveConfig(row.url, {}, row.config),
+      crawls: await this.websites.recentCrawls(dealershipId, id),
+    };
   }
 
   async createSource(
     dealershipId: string,
     input: CreateSourceInput,
   ): Promise<KnowledgeSourceSummary> {
-    return toSourceSummary(
-      await this.prisma.knowledgeSource.create({ data: { ...input, dealershipId } }),
-    );
+    if (input.type !== 'WEBSITE')
+      return toSourceSummary(
+        await this.prisma.knowledgeSource.create({ data: { ...input, dealershipId } }),
+      );
+    const config = this.websites.resolveConfig(input.url, input.config);
+    const row = await this.prisma.knowledgeSource.create({
+      data: {
+        dealershipId,
+        type: 'WEBSITE',
+        name: input.name,
+        url: input.url,
+        config: { ...config },
+      },
+    });
+    await this.websites.created(row, config);
+    return toSourceSummary(row);
+  }
+
+  /** Renames a source; for websites, also changes crawl settings and the re-crawl schedule. */
+  async updateSource(
+    dealershipId: string,
+    id: string,
+    input: UpdateSourceInput,
+  ): Promise<KnowledgeSourceSummary> {
+    const source = await this.prisma.knowledgeSource.findFirst({ where: { id, dealershipId } });
+    if (!source) throw notFound('Knowledge source');
+    if (input.config && (source.type !== 'WEBSITE' || !source.url))
+      throw new BadRequestException(
+        apiError('VALIDATION_FAILED', 'Only website sources have crawl settings'),
+      );
+    const config =
+      input.config && this.websites.resolveConfig(source.url!, input.config, source.config);
+    const row = await this.prisma.knowledgeSource.update({
+      where: { id },
+      data: { name: input.name, ...(config && { config: { ...config } }) },
+    });
+    if (config) await this.websites.schedule(dealershipId, id, config);
+    return toSourceSummary(row);
   }
 
   async upload(
@@ -173,6 +221,8 @@ export class KnowledgeService {
       data: { translationOfId: null },
     });
     await this.prisma.knowledgeSource.delete({ where: { id } });
+    // After the delete succeeds: a failed delete (503) keeps its re-crawl schedule.
+    if (source.type === 'WEBSITE') await this.websites.unschedule(id);
     await Promise.all(
       source.documents.map((document) =>
         document.storageKey ? this.storage.delete(document.storageKey) : undefined,

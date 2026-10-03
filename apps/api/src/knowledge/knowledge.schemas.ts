@@ -1,9 +1,28 @@
+import { websiteConfigInputSchema } from '@dealership/config';
 import { z } from 'zod';
 
-export const createSourceSchema = z.object({
-  type: z.enum(['PDF', 'DOCX', 'TEXT', 'FAQ', 'INTERNAL_DOCUMENT']),
-  name: z.string().trim().min(1).max(120),
-});
+const name = z.string().trim().min(1).max(120);
+
+export const createSourceSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.enum(['PDF', 'DOCX', 'TEXT', 'FAQ', 'INTERNAL_DOCUMENT']), name }),
+  z.object({
+    type: z.literal('WEBSITE'),
+    name,
+    url: z
+      .string()
+      .trim()
+      .url()
+      .max(2000)
+      .refine((value) => /^https?:\/\//i.test(value), 'Use an http(s) URL'),
+    config: websiteConfigInputSchema.optional(),
+  }),
+]);
+
+export const updateSourceSchema = z
+  .object({ name, config: websiteConfigInputSchema })
+  .partial()
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'Nothing to update');
 
 /** Multipart text fields that come with an upload. */
 export const uploadFieldsSchema = z.object({
@@ -22,5 +41,6 @@ export const updateDocumentSchema = z
   .refine((value) => Object.keys(value).length > 0, 'Nothing to update');
 
 export type CreateSourceInput = z.infer<typeof createSourceSchema>;
+export type UpdateSourceInput = z.infer<typeof updateSourceSchema>;
 export type UploadFields = z.infer<typeof uploadFieldsSchema>;
 export type UpdateDocumentInput = z.infer<typeof updateDocumentSchema>;

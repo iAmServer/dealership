@@ -119,6 +119,35 @@ POST /knowledge/sources/:id/documents ──► FileStorage (FILE_STORAGE_DIR/de
   `FILE_STORAGE_DIR/_vectors`. Production refuses to start without `PINECONE_API_KEY`, `PINECONE_INDEX` and
   `OPENAI_API_KEY`.
 
+### Website crawling
+
+```
+POST /knowledge/sources {type: WEBSITE} ──► website-crawl queue ◄── job scheduler (every N hours)
+POST /knowledge/sources/:id/crawl ─────────┘        │
+                                                   ▼
+            worker: Playwright (Chromium) ──► crawlWebsite() ──► page text stored as an HTML document
+                                                                   └──► knowledge-indexing queue (as above)
+```
+
+- The crawl logic (`packages/ai/src/rag/crawler`) does not depend on a browser: it gets pages through a
+  `PageFetcher`. The worker's fetcher renders pages in headless Chromium, so client-side sites work.
+- It stays on the allowed domains (the site's domain and its subdomains by default) and follows robots.txt,
+  meta robots and `rel=canonical`. Each normalized URL is fetched once, duplicate content is dropped, and
+  depth and page limits apply. It extracts the main content without menus, footers or cookie banners.
+- Both languages: a page's language comes from `<html lang>`, and `hreflang` alternates are always crawled.
+  A French page whose alternate is English is linked to it as its translation.
+- Every crawl is a `CrawlRun` with page counts and up to 50 skipped or failed URLs with the reason.
+  Unchanged pages (same text, title and language) are not re-indexed. A page that is gone is removed,
+  vectors first, but only after a complete crawl. Pages that failed for a reason that may pass (timeouts,
+  5xx) are kept.
+- Re-crawls use a BullMQ job scheduler per source (`recrawlIntervalHours`, weekly by default, 0 = off).
+  The first one runs one interval after creation. A manual crawl is deduplicated while one is queued, and
+  the worker never runs two crawls of the same source at once.
+- SSRF: every request the browser makes, including scripts and redirects, is checked against a host guard
+  that refuses private, loopback and link-local addresses (`CRAWLER_ALLOW_PRIVATE_HOSTS` is for local
+  tests only). Chromium resolves DNS itself, so a host that changes its answer between the check and the
+  load is not fully covered. Run the worker without access to internal services in production.
+
 ## Languages
 
 `en` and `fr-CA` everywhere (SPEC §46): URL prefixes `/en` and `/fr`, message catalogs with a key-parity test,
