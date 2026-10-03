@@ -9,6 +9,14 @@ export type ApiErrorCode =
   | 'AUTH_FORBIDDEN'
   | 'TENANT_REQUIRED'
   | 'NOT_FOUND'
+  /** The request conflicts with existing data, e.g. a duplicate VIN or a booked slot. */
+  | 'CONFLICT'
+  /** Inventory comes from the dealership's DMS and can't be edited here. */
+  | 'INVENTORY_MANAGED_EXTERNALLY'
+  /** The dealership's DMS/CRM integration is switched off or unreachable. */
+  | 'PROVIDER_UNAVAILABLE'
+  /** The dealership's integration doesn't support this yet. */
+  | 'NOT_IMPLEMENTED'
   | 'VALIDATION_FAILED'
   | 'RATE_LIMITED';
 
