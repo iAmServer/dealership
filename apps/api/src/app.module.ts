@@ -7,12 +7,21 @@ import { PermissionsGuard } from './auth/permissions.guard.js';
 import { ConfigModule } from './config/config.module.js';
 import { DealershipsModule } from './dealerships/dealerships.module.js';
 import { HealthController } from './health/health.controller.js';
+import { IntegrationsModule } from './integrations/integrations.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { TenantGuard } from './tenancy/tenant.guard.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
-  imports: [ConfigModule, PrismaModule, AuditModule, AuthModule, DealershipsModule, UsersModule],
+  imports: [
+    ConfigModule,
+    PrismaModule,
+    AuditModule,
+    IntegrationsModule,
+    AuthModule,
+    DealershipsModule,
+    UsersModule,
+  ],
   controllers: [HealthController],
   // Global guards run in this order: authenticate, authorize, then resolve the tenant.
   providers: [

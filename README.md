@@ -22,12 +22,13 @@ apps/
   web/       Next.js staff dashboard      http://localhost:3000  (/en, /fr)
   worker/    Background jobs (BullMQ)
 packages/
-  config/    Env validation, locales, CAD/date/phone formatting
-  database/  Prisma schema, migrations, generated client and demo seed
-  types/     Shared plain TypeScript types
+  config/        Env validation, locales, CAD/date/phone formatting
+  database/      Prisma schema, migrations, generated client and demo seed
+  integrations/  DealershipProvider interface, mock provider, Keyloop placeholder
+  types/         Shared plain TypeScript types
 ```
 
-More packages (`integrations`, `ai`) are added by the roadmap stage that first needs them.
+The `ai` package is added in Stage 3.1, when it first gets content.
 
 ## Local development
 

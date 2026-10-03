@@ -1,8 +1,11 @@
+import type { DataSource } from './inventory.js';
+
 export interface DealershipSummary {
   id: string;
   name: string;
   slug: string;
   isDemo: boolean;
+  provider: DataSource;
   timeZone: string;
   defaultLocale: string;
   supportedLocales: string[];
