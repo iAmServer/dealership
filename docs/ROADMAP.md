@@ -27,9 +27,11 @@ Goal: SPEC §44 "Definition of Done". Split into 8 stages because §42 lists 21
 deliverables, which is too much for one review.
 
 ### Stage 1.1 — Monorepo skeleton
+
 **Depends on:** —
 
-- pnpm workspace: `apps/{api,web,worker}`, `packages/{types,config,database,integrations,ai}` (empty `ai` placeholder only).
+- pnpm workspace: `apps/{api,web,worker}`, `packages/{types,config}`. `database`, `integrations` and `ai`
+  are created by the stages that first give them content (1.2, 1.6, 3.1).
 - `tsconfig.base.json`, ESLint (flat config, one root config), Prettier, `.editorconfig`.
 - `apps/api`: NestJS on port 3001 with `GET /health`.
 - `apps/web`: Next.js (App Router, SCSS, TanStack Query provider) on port 3000, with `next-intl`
@@ -37,7 +39,7 @@ deliverables, which is too much for one review.
 - `packages/config`: shared `Locale` type (`'en' | 'fr-CA'`) and locale-aware formatters for CAD
   currency, dates, and phone numbers.
 - Lint rule or test that fails when a message key exists in one catalog but not the other.
-- `apps/worker`: Node process connecting to Redis with a BullMQ bootstrap (no queues yet).
+- `apps/worker`: Node process with a BullMQ-ready Redis connection. No queues yet; BullMQ itself arrives with the first queue in 3.2.
 - `packages/config`: zod-validated env loader; `.env.example` with only SPEC §38 vars.
 - `docker-compose.yml`: PostgreSQL 16 + Redis 7 with healthchecks.
 - Root scripts: `dev` (all three apps in parallel), `build`, `lint`, `typecheck`, `test`.
@@ -46,6 +48,7 @@ deliverables, which is too much for one review.
 **Done when:** `pnpm install && docker compose up -d && pnpm dev` starts all three apps; `/health` returns 200; CI is green.
 
 ### Stage 1.2 — Database schema & Prisma
+
 **Depends on:** 1.1
 
 - `packages/database`: Prisma schema, generated client, exported `PrismaService` for Nest.
@@ -63,11 +66,12 @@ deliverables, which is too much for one review.
 **Done when:** the migration applies cleanly to an empty DB in CI. A schema test asserts every tenant model has `dealershipId`.
 
 ### Stage 1.3 — Seed system
+
 **Depends on:** 1.2
 
 - Deterministic seed (fixed faker seed), idempotent `pnpm db:seed`.
 - **Rallye Demo Nissan** (fictional, clearly labelled demo): 50 vehicles, 25 customers,
-  20 leads, 30 appointments, 30 service records, 10 knowledge document *records*
+  20 leads, 30 appointments, 30 service records, 10 knowledge document _records_
   (metadata only, not indexed yet), one user per role.
 - A **second fictional dealership** with a small dataset. Tenant isolation tests need it.
 - No real PII: `example.com` emails and `555-01xx` phone numbers.
@@ -77,6 +81,7 @@ deliverables, which is too much for one review.
 **Done when:** `pnpm db:migrate && pnpm db:seed` gives the expected counts, and running it twice changes nothing.
 
 ### Stage 1.4 — Authentication
+
 **Depends on:** 1.2
 
 - `AuthModule`: email/password login with argon2 hashing.
@@ -87,6 +92,7 @@ deliverables, which is too much for one review.
 **Done when:** unit tests cover hashing, token issue and refresh, and refresh reuse detection. Integration tests show protected routes return 401 without a token.
 
 ### Stage 1.5 — RBAC & tenant isolation
+
 **Depends on:** 1.4
 
 - Permission map role → permissions (SPEC §6) in `packages/types`, single source of truth.
@@ -100,6 +106,7 @@ deliverables, which is too much for one review.
 **Done when:** a permission matrix test covers every role and every endpoint. Integration tests confirm a tenant A user can't read, list, or update tenant B records.
 
 ### Stage 1.6 — Provider interfaces & mock dealership provider
+
 **Depends on:** 1.3, 1.5
 
 - `packages/types`: Vehicle (§8), InventoryFilters, CustomerLookup, ServiceRecord,
@@ -114,6 +121,7 @@ deliverables, which is too much for one review.
 **Done when:** provider contract tests run against the mock. Tests confirm the factory never returns data from another tenant.
 
 ### Stage 1.7 — Read APIs & basic dashboard
+
 **Depends on:** 1.6
 
 - Thin read endpoints through services → provider: `GET /dealership`, `/vehicles`,
@@ -128,6 +136,7 @@ deliverables, which is too much for one review.
 **Done when:** the SPEC §44 user journey passes as a Playwright test in CI.
 
 ### Stage 1.8 — Docs & Phase 1 sign-off
+
 **Depends on:** 1.7
 
 - `README.md` local setup, `docs/architecture.md`, and ADRs in `docs/adr/`.
@@ -140,21 +149,27 @@ deliverables, which is too much for one review.
 Goal: the whole app works without Keyloop, including writes.
 
 ### Stage 2.1 — Inventory
+
 **Depends on:** 1.8
+
 - `InventoryModule`/`VehiclesModule`: search (make, model, year range, price range, body style,
   condition, status, features), get, and compare (2–4 vehicles).
 - Availability is always read from the provider or the DB. Status values follow SPEC §8.
 - Vehicle create/update endpoints for admins (needed for demo data management).
 
 ### Stage 2.2 — Customers, leads & audit
+
 **Depends on:** 1.8
+
 - Customer find by email or phone, create, update, plus a dedupe rule.
 - Lead lifecycle (NEW → CONTACTED → QUALIFIED → APPOINTMENT → WON/LOST), assignment to a salesperson,
   source, vehicle of interest, and a `LeadActivity` history model.
 - Audit interceptor that records every mutation (actor, entity, diff, no secrets).
 
 ### Stage 2.3 — Appointments & service
+
 **Depends on:** 2.2
+
 - Per-dealership scheduling config: department hours, slot length, capacity (bays and staff).
 - `findAppointmentAvailability`, `createAppointment` with a transactional conflict check, cancel, and reschedule.
 - Appointment types: SALES_VISIT, TEST_DRIVE, SERVICE.
@@ -166,7 +181,9 @@ Goal: the whole app works without Keyloop, including writes.
 ## Phase 3 — Knowledge / RAG
 
 ### Stage 3.1 — Vector store abstraction
+
 **Depends on:** 1.8
+
 - `packages/ai/rag`: `VectorStore` interface (§24), `PineconeVectorStore`, `InMemoryVectorStore` (tests).
 - `search()` **requires** `dealershipId` and always applies it as a metadata filter. One namespace per
   dealership is optional extra safety (decide in ADR-0004).
@@ -175,7 +192,9 @@ Goal: the whole app works without Keyloop, including writes.
 - Tests: a query for tenant A never returns tenant B vectors, and a search without a dealershipId fails.
 
 ### Stage 3.2 — Ingestion pipeline & worker
+
 **Depends on:** 3.1
+
 - Loaders for PDF, DOCX, TEXT, and FAQ. Cleaning, metadata extraction, and chunking (§21 metadata).
 - Language detection per document (or per chunk for mixed documents), with an admin override. EN/FR
   versions of the same page can be linked as translations.
@@ -185,14 +204,18 @@ Goal: the whole app works without Keyloop, including writes.
 - Upload API (local disk storage in dev, behind a `FileStorage` interface). Delete removes the vectors too.
 
 ### Stage 3.3 — Website crawler
+
 **Depends on:** 3.2
+
 - Playwright crawler: allowed domains from dealership config, URL normalization and dedupe,
   max depth and page limits, robots.txt respected, readable-content extraction, source URL kept.
 - Crawl both language versions of the dealership site (for example `/fr/` paths or `hreflang` links) and tag each page's language.
 - Crawl status tracking and scheduled re-index (repeatable BullMQ job).
 
 ### Stage 3.4 — Retriever & knowledge dashboard
+
 **Depends on:** 3.2
+
 - LangChain retriever wrapper with a fixed tenant filter. Internal `POST /knowledge/search` for debugging.
 - Dashboard Knowledge page: sources, uploads, ingestion status, re-index, delete, and metadata.
 
@@ -201,7 +224,9 @@ Goal: the whole app works without Keyloop, including writes.
 ## Phase 4 — AI foundation
 
 ### Stage 4.1 — AI core, state & observability
+
 **Depends on:** 2.3, 3.4
+
 - `packages/ai/langgraph/state`: `DealershipAgentState` (§12), serializable and scoped.
 - Model config per dealership (model name, temperature) and versioned prompts in `packages/ai/prompts`.
 - `locale` in `DealershipAgentState`. Language is detected on the first message and follows the customer if
@@ -211,7 +236,9 @@ Goal: the whole app works without Keyloop, including writes.
 - `AIRun` and `AgentEvent` recording: token usage, latency, status.
 
 ### Stage 4.2 — Tool framework
+
 **Depends on:** 4.1
+
 - Typed tool definition: zod input schema plus a handler. `ToolContext` (dealershipId, conversationId,
   customerId) is **injected by the runtime and never part of the LLM-visible schema**.
 - `packages/ai/tools/*` depend on a `ToolServices` port. `apps/api` implements it with Nest services.
@@ -221,7 +248,9 @@ Goal: the whole app works without Keyloop, including writes.
 - Tests: an LLM-supplied `dealershipId` is ignored or rejected, and invalid input never reaches a service.
 
 ### Stage 4.3 — Conversations, web chat & orchestrator shell
+
 **Depends on:** 4.2
+
 - `ConversationsModule`/`MessagesModule`, plus a public web-chat session tied to a dealership by a
   widget key, with anonymous customer identity and rate limiting.
 - WebSocket gateway that streams assistant tokens and events.
@@ -238,13 +267,17 @@ Goal: the whole app works without Keyloop, including writes.
 ## Phase 5 — Sales Agent
 
 ### Stage 5.1 — Sales graph & inventory tools
+
 **Depends on:** 4.3
+
 - Sales graph: extract requirements → `searchInventory`/`getVehicle`/`compareVehicles` → respond → follow-up question.
 - RAG node used only when the question is about policy or knowledge (§25 routing examples).
 - Scenarios: "2026 Rogue" returns only vehicles from the tool, and a SOLD vehicle is never called available.
 
 ### Stage 5.2 — Leads, test drives, trade-in & finance info
+
 **Depends on:** 5.1
+
 - `findCustomer`, `createLead`, `updateLead`, test-drive booking (availability → confirm only after success).
 - Trade-in pre-screen (collect info only, no valuation unless a tool provides one). Financing info comes from RAG.
 - Handoff to sales or finance with a summary.
@@ -254,13 +287,17 @@ Goal: the whole app works without Keyloop, including writes.
 ## Phase 6 — Service Agent
 
 ### Stage 6.1 — Service graph & diagnostics interface
+
 **Depends on:** 4.3
+
 - Symptom collection, clarifying questions, service category classification, and an inspection recommendation.
 - `VehicleDiagnosticsProvider` interface (§15) and `MockVehicleDiagnosticsProvider`.
 - Guardrail scenario: brake noise leads to an inspection recommendation and **no definitive diagnosis**.
 
 ### Stage 6.2 — Service tools & escalation
+
 **Depends on:** 6.1, 2.3
+
 - `getServiceHistory`, `findAppointmentAvailability`, `createAppointment`, `createServiceRequest`.
 - Escalation to a service advisor when technician judgment is needed.
 
@@ -269,7 +306,9 @@ Goal: the whole app works without Keyloop, including writes.
 ## Phase 7 — Reception Agent
 
 ### Stage 7.1 — Reception graph & routing
+
 **Depends on:** 4.3, 3.4
+
 - Hours, location, contact info, and departments through RAG.
 - Routing to the sales, service, or finance graph or to a human. Final intent classifier tuning across all agents.
 - Scenarios from §25 ("What time do you close?" → RAG, "Show me available Rogues" → inventory tool).
@@ -279,16 +318,22 @@ Goal: the whole app works without Keyloop, including writes.
 ## Phase 8 — Staff dashboard
 
 ### Stage 8.1 — Conversations & handoff inbox
+
 **Depends on:** 7.1
+
 - Conversation list, transcript, customer and vehicle panel, AI/human status, live updates over WS.
 - Handoff inbox with the structured summary, take-over, assignment, and hand-back to the AI.
 
 ### Stage 8.2 — Leads, customers, appointments, service UIs
+
 **Depends on:** 8.1
+
 - Full management screens with activity history and assignment.
 
 ### Stage 8.3 — AI activity, settings & analytics
+
 **Depends on:** 8.1
+
 - AI Activity: runs, tool calls, latency, tokens, failures.
 - Settings: users and roles, AI config, escalation rules, integrations (Keyloop toggle stays disabled).
 - Dashboard home metrics (§32) and the `AnalyticsModule` / `analytics` queue.
@@ -298,13 +343,17 @@ Goal: the whole app works without Keyloop, including writes.
 ## Phase 9 — Automated follow-up
 
 ### Stage 9.1 — Notifications & consent
+
 **Depends on:** 8.3
+
 - `NotificationProvider` (§35), `MockNotificationProvider`, and a `TwilioNotificationProvider` stub (not required locally).
 - Consent and opt-out model (STOP **and ARRÊT/ARRET** handling), quiet hours, per-customer rate limits, idempotency keys.
 - `notifications` queue.
 
 ### Stage 9.2 — Follow-up rules & jobs
+
 **Depends on:** 9.1
+
 - Per-dealership follow-up rules (trigger, delay, max attempts, channel).
 - Jobs: new lead, test drive completed, quote requested, no response, `appointment-reminders`.
 - Follow-up agent drafts messages. Rules decide **whether** to send, never the LLM.
@@ -326,6 +375,7 @@ auth method confirmed, approved docs available, and data mappings understood (SP
 ---
 
 ## Later channels (after Phase 9)
+
 - SMS inbound/outbound channel (Twilio provider), then voice. Both reuse the same graphs and set `channel` in state.
 
 ---

@@ -1,0 +1,19 @@
+{
+  "Metadata": {
+    "title": "Dealership AI",
+    "description": "Plateforme d'IA pour les concessionnaires automobiles"
+  },
+  "Home": {
+    "heading": "Dealership AI",
+    "intro": "La base de la plateforme est en marche. La connexion et le tableau de bord du personnel arriveront dans les prochaines étapes.",
+    "apiStatus": "État de l'API",
+    "apiOk": "En ligne",
+    "apiDown": "Injoignable",
+    "apiChecking": "Vérification…"
+  },
+  "LanguageSwitcher": {
+    "label": "Langue",
+    "en": "English",
+    "fr-CA": "Français"
+  }
+}

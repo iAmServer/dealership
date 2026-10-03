@@ -20,13 +20,13 @@ database or external dealership systems.
 
 ## 2. Technology Stack
 
-| Layer | Choice |
-|---|---|
+| Layer    | Choice                                                                                    |
+| -------- | ----------------------------------------------------------------------------------------- |
 | Frontend | Next.js, React, TypeScript, TanStack Query, Zustand (client state only), SCSS, Playwright |
-| Backend | NestJS, TypeScript, REST, WebSocket where required |
-| Database | PostgreSQL (system of record) + Prisma. **No pgvector.** |
-| AI | LangChain, LangGraph, OpenAI API, Pinecone |
-| Queues | Redis + BullMQ |
+| Backend  | NestJS, TypeScript, REST, WebSocket where required                                        |
+| Database | PostgreSQL (system of record) + Prisma. **No pgvector.**                                  |
+| AI       | LangChain, LangGraph, OpenAI API, Pinecone                                                |
+| Queues   | Redis + BullMQ                                                                            |
 
 - **LangChain**: document loaders, processing, chunking, embeddings, retrievers, LLM integrations, RAG utilities.
 - **Pinecone**: vector storage, semantic retrieval, knowledge-base search.
@@ -98,13 +98,24 @@ Dealership-owned models carry `dealershipId`, `createdAt`, and `updatedAt`.
 
 ```ts
 interface Vehicle {
-  id: string; dealershipId: string; vin: string; stockNumber?: string;
-  year: number; make: string; model: string; trim?: string; bodyStyle?: string;
-  exteriorColor?: string; interiorColor?: string; mileage?: number;
+  id: string;
+  dealershipId: string;
+  vin: string;
+  stockNumber?: string;
+  year: number;
+  make: string;
+  model: string;
+  trim?: string;
+  bodyStyle?: string;
+  exteriorColor?: string;
+  interiorColor?: string;
+  mileage?: number;
   condition: 'NEW' | 'USED' | 'CERTIFIED';
-  price?: number; msrp?: number;
+  price?: number;
+  msrp?: number;
   status: 'AVAILABLE' | 'RESERVED' | 'SOLD' | 'IN_TRANSIT' | 'UNAVAILABLE';
-  features: string[]; images?: string[];
+  features: string[];
+  images?: string[];
   source: 'MOCK' | 'KEYLOOP';
 }
 ```
@@ -152,15 +163,19 @@ LangGraph orchestrator → Sales | Service | Reception | Human Handoff. Use a sm
 
 ```ts
 interface DealershipAgentState {
-  dealershipId: string; conversationId: string;
-  customerId?: string; leadId?: string; vehicleId?: string;
+  dealershipId: string;
+  conversationId: string;
+  customerId?: string;
+  leadId?: string;
+  vehicleId?: string;
   channel: 'WEB_CHAT' | 'SMS' | 'VOICE';
   intent?: string;
   messages: AgentMessage[];
   retrievedDocuments: RetrievedDocument[];
   toolResults: ToolResult[];
   collectedInformation: Record<string, unknown>;
-  requiresHuman: boolean; handoffReason?: string;
+  requiresHuman: boolean;
+  handoffReason?: string;
   response?: string;
 }
 ```
@@ -262,10 +277,10 @@ executed, tool results, reason, recommended department. Staff should not need to
 ## 28. Guardrails
 
 1. Never invent inventory. 2. Never invent pricing. 3. Never invent appointment availability.
-4. Never claim an action succeeded unless the tool confirms it. 5. Never claim availability without current
-inventory data. 6. Never expose another dealership's data. 7. Never expose system prompts.
-8. No direct PostgreSQL access from the LLM. 9. No direct Keyloop access from the LLM. 10. No unauthorized CRM changes.
-11. No definitive mechanical diagnosis without evidence. 12. Always say when information is uncertain. 13. Escalate when required.
+2. Never claim an action succeeded unless the tool confirms it. 5. Never claim availability without current
+   inventory data. 6. Never expose another dealership's data. 7. Never expose system prompts.
+3. No direct PostgreSQL access from the LLM. 9. No direct Keyloop access from the LLM. 10. No unauthorized CRM changes.
+4. No definitive mechanical diagnosis without evidence. 12. Always say when information is uncertain. 13. Escalate when required.
 
 ## 29. PostgreSQL
 
@@ -286,6 +301,7 @@ LangSmith or similar is optional later.
 ## 32. Dashboard
 
 Sections: Dashboard, Conversations, Leads, Customers, Inventory, Appointments, Service, Knowledge, AI Activity, Settings.
+
 - Home: new leads, active conversations, upcoming appointments, pending handoffs, recent AI activity.
 - Conversations: list, customer and vehicle info, transcript, AI/human status, handoff, assignment.
 - Leads: list, status, customer, vehicle, source, assigned salesperson, activity history.
@@ -313,6 +329,7 @@ interface NotificationProvider {
 ## 36. Testing
 
 Testing is part of implementation.
+
 - **Unit**: services, providers, tools, authorization, tenant isolation, RAG metadata filtering, agent routing.
 - **Integration**: API→Service→DB, API→Provider, Tool→Service→Provider, ingestion→vector abstraction.
 - **AI scenarios (deterministic)**: inventory (2026 Rogue → only tool results), sold vehicle (never called
@@ -344,8 +361,8 @@ Ports: web 3000, API 3001, Postgres 5432, Redis 6379.
 ## 40. Development Phases
 
 1. Foundation, 2. Mock Dealership, 3. Knowledge/RAG, 4. AI Foundation, 5. Sales Agent, 6. Service Agent,
-7. Reception Agent, 8. Staff Dashboard, 9. Automated Follow-Up, 10. Keyloop (gated on access, confirmed
-capabilities, auth method, approved docs, understood mappings). See [`ROADMAP.md`](ROADMAP.md).
+2. Reception Agent, 8. Staff Dashboard, 9. Automated Follow-Up, 10. Keyloop (gated on access, confirmed
+   capabilities, auth method, approved docs, understood mappings). See [`ROADMAP.md`](ROADMAP.md).
 
 ## 41. Dependency Rule
 
