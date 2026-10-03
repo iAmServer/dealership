@@ -11,5 +11,14 @@ Guidance for Claude Code when working in this repository.
 - Bilingual from day one (SPEC §46): every user-facing string goes in both `apps/web/messages/en.json`
   and `fr-CA.json`. A test fails if the catalogs' keys differ.
 - Tenant isolation is enforced server-side; the LLM never supplies a `dealershipId` (SPEC §5, §41).
+  Every API route needs `@RequirePermissions(...)`, `@AuthenticatedOnly()` or `@Public()`; a test enforces it.
+  Read the dealership with `@CurrentTenant()` and pass `tenant.dealershipId` as the first service argument.
+  Another dealership's record is `404 NOT_FOUND`, never `403`. See `docs/architecture.md` and ADRs 0001–0003.
+- API errors are `{ code, message }` with `ApiErrorCode` from `@dealership/types`. Add a new code there and
+  translate it in both web catalogs.
+- Integration tests use a real PostgreSQL. Create data with unique ids (`testRunId()`) and remove it in `afterAll`
+  with `cleanup()` from `apps/api/test/fixtures.ts`, or run inside a rolled-back transaction.
+- `pnpm test:e2e` (Playwright) needs `pnpm db:seed` and running servers. Run it for any dashboard change.
+- Never run `prisma migrate reset` / `pnpm db:reset` without the user's explicit consent.
 - Before pushing, run: `pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build`.
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, ...).

@@ -1,0 +1,82 @@
+# Architecture
+
+How the platform is put together today, at the end of Phase 1. The target design is in [SPEC.md](SPEC.md)
+and the build order is in [ROADMAP.md](ROADMAP.md). Decisions with long-term consequences are recorded as
+[ADRs](adr/README.md).
+
+## Components
+
+```
+Browser ──► apps/web (Next.js, :3000) ──/api/*──► apps/api (NestJS, :3001) ──► PostgreSQL
+                                                         │
+                                                         ├──► DealershipProvider ──► Mock (Postgres) | Keyloop (Phase 10)
+                                                         └──► Redis ◄── apps/worker (BullMQ, from Phase 3)
+```
+
+| Part                    | Responsibility                                                                                                                                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`              | Staff dashboard. Client-rendered pages (TanStack Query) in `en` and `fr-CA` (next-intl). The browser only talks to `/api/*` on its own origin, which Next proxies to the API, so the API URL and CORS never reach the client. |
+| `apps/api`              | Authentication, authorization, tenancy, business rules, and every database read and write (SPEC §2).                                                                                                                          |
+| `apps/worker`           | Background jobs. Today it only connects to Redis. Ingestion, sync and follow-up queues arrive in later phases.                                                                                                                |
+| `packages/types`        | Plain TypeScript types shared across the API boundary: domain entities, request and response shapes, error codes.                                                                                                             |
+| `packages/config`       | Runtime helpers used by more than one app: env validation, locales and formatting, the role → permission map.                                                                                                                 |
+| `packages/database`     | Prisma schema, migrations, generated client, demo seed.                                                                                                                                                                       |
+| `packages/integrations` | `DealershipProvider`, the mock provider, the Keyloop placeholder, and the database → domain mappers.                                                                                                                          |
+
+The dependency direction from SPEC §41 is kept: apps depend on packages, `integrations` depends on `database`,
+and nothing depends on Keyloop directly. The AI packages (Phase 3+) will sit above `integrations` and call
+NestJS services through typed tools, never the database or Keyloop.
+
+## A request, end to end
+
+1. The browser calls `/api/vehicles?status=AVAILABLE` with `Authorization: Bearer <access token>`.
+2. Next forwards it to `GET /vehicles` on the API.
+3. Global guards run in order ([ADR-0003](adr/0003-tenant-context-and-rbac.md)):
+   - `JwtAuthGuard` verifies the token and sets `request.principal`.
+   - `PermissionsGuard` checks the route's `@RequirePermissions('inventory:read')` against the role and audits denials.
+   - `TenantGuard` sets `request.tenant` from the principal. A SUPER_ADMIN must name a dealership with `X-Dealership-Id`.
+4. The controller validates the query with zod and calls `VehiclesService.list(tenant.dealershipId, query)`.
+5. The service queries Prisma with `dealershipId` in every `where`. Another dealership's record is `404`.
+6. The response uses shared types (`Page<Vehicle>`). Errors are `{ code, message }`, and the web app translates `code`.
+
+## Tenant isolation, in layers
+
+1. **Token**: the dealership comes from the signed access token, never from request input (ADR-0003).
+2. **Services**: every query filters on `dealershipId`, and providers are bound to one dealership (ADR-0002).
+3. **Database**: composite foreign keys `(dealershipId, parentId)` reject cross-dealership references (ADR-0001).
+4. **Tests**: each layer has tests that try to cross dealerships and expect `404` or a rejected write.
+
+## Authentication
+
+- Login with email and password (argon2id) returns a 15-minute JWT access token. A rotating refresh token is set
+  as an httpOnly, `SameSite=Strict` cookie; only its hash is stored. Reusing a rotated token revokes the session family.
+- The web app keeps the access token in memory only (Zustand) and restores the session from the cookie on reload.
+- Failed logins are limited per IP and email (5 per 15 minutes). The counter is in memory and moves to Redis when the
+  API is scaled out.
+- Logins, logouts, refresh-token reuse, permission denials and super-admin access are written to `AuditLog`.
+
+## Dealership data
+
+`Dealership.provider` selects the implementation through `DealershipProviderFactory`. A dealership marked
+`KEYLOOP` while `KEYLOOP_ENABLED=false` gets an error, never mock data (ADR-0002).
+
+The dashboard's paginated list endpoints read the local tables directly. These are the system of record
+(SPEC §29) and, once Keyloop exists, the synchronized copy. The provider interface is for operations that must
+go through the DMS: AI tools and writes.
+
+## Languages
+
+`en` and `fr-CA` everywhere (SPEC §46): URL prefixes `/en` and `/fr`, message catalogs with a key-parity test,
+locale stored on users, customers, conversations and documents, CAD and date formatting in the dealership's
+time zone, and API errors as codes rather than English text.
+
+## Testing
+
+| Layer       | Tool                             | Notes                                                                                                                                 |
+| ----------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit        | Vitest                           | Pure logic: permissions, slot availability, formatting, seed builder, login limiter.                                                  |
+| Integration | Vitest + real PostgreSQL / Redis | API through HTTP (supertest) with real guards. Providers and schema run inside rolled-back transactions or clean up after themselves. |
+| End-to-end  | Playwright                       | The SPEC §44 journey in English and French against a seeded database.                                                                 |
+
+`pnpm test` runs unit and integration tests. `pnpm test:e2e` needs `pnpm db:seed` and running servers
+(it reuses `pnpm dev`, or starts the built apps in CI).
