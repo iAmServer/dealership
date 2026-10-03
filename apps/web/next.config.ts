@@ -9,6 +9,11 @@ const apiUrl = process.env.API_URL ?? 'http://localhost:3001';
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@dealership/config', '@dealership/types'],
+  experimental: {
+    // Knowledge uploads go through the /api rewrite. Above the API's own 20 MB limit, so the
+    // API answers an oversized file with 413 FILE_TOO_LARGE instead of the proxy cutting it off.
+    proxyClientMaxBodySize: '25mb',
+  },
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${apiUrl}/:path*` }];
   },

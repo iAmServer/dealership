@@ -17,7 +17,8 @@
     "demoData": "Demo data",
     "backToList": "Back to list",
     "details": "Details",
-    "notFound": "We couldn't find that record."
+    "notFound": "We couldn't find that record.",
+    "cancel": "Cancel"
   },
   "Errors": {
     "AUTH_INVALID_CREDENTIALS": "That email and password don't match.",
@@ -146,6 +147,65 @@
     "assignedTo": "Assigned to",
     "notes": "Notes"
   },
+  "Knowledge": {
+    "title": "Knowledge",
+    "name": "Name",
+    "type": "Type",
+    "status": "Status",
+    "documents": "Documents",
+    "chunks": "Chunks",
+    "lastIndexed": "Last indexed",
+    "never": "Never",
+    "noSources": "No knowledge sources yet. Add your website or upload documents so the assistant can answer questions about your dealership.",
+    "newSource": "New source",
+    "create": "Create",
+    "url": "Website address",
+    "searchTitle": "Test a question",
+    "searchHint": "See what the assistant would find in your knowledge base, with a relevance score. English and French content are both searched unless you pick a language.",
+    "query": "Question",
+    "language": "Language",
+    "score": "Relevance {score}",
+    "noResults": "Nothing relevant found.",
+    "errorDetail": "Details: {message}",
+    "crawlNow": "Crawl now",
+    "crawlQueued": "Crawl queued. Pages appear as they are indexed.",
+    "deleteSource": "Delete source",
+    "confirmDeleteSource": "Delete the source “{name}” and all its documents? The assistant will stop using them.",
+    "upload": "Upload a document",
+    "uploadHint": "PDF, Word (.docx), text or FAQ files, up to 20 MB. An FAQ uses “Q:” and “A:” lines.",
+    "file": "File",
+    "documentTitle": "Title (optional)",
+    "autoDetect": "Detect automatically",
+    "uploadButton": "Upload",
+    "noDocuments": "No documents yet.",
+    "unknownLanguage": "Unknown",
+    "documentName": "Document",
+    "format": "Format",
+    "languageOf": "Language of {title}",
+    "detected": "Detected: {language}",
+    "size": "Size",
+    "actions": "Actions",
+    "reindex": "Re-index",
+    "delete": "Delete",
+    "confirmDeleteDocument": "Delete “{title}”? The assistant will stop using it.",
+    "crawlSettings": "Crawl settings",
+    "allowedDomains": "Allowed domains (comma-separated)",
+    "startUrls": "Start pages (one per line)",
+    "maxDepth": "Link depth",
+    "maxPages": "Page limit",
+    "recrawl": "Re-crawl",
+    "recrawlEvery": "{hours, plural, =0 {Manually only} =24 {Every day} =168 {Every week} =720 {Every 30 days} other {Every # hours}}",
+    "save": "Save",
+    "saved": "Saved.",
+    "crawls": "Crawl history",
+    "noCrawls": "Not crawled yet.",
+    "started": "Started",
+    "trigger": "Trigger",
+    "pages": "Pages",
+    "crawlCounts": "{indexed} indexed · {unchanged} unchanged · {skipped} skipped · {failed} failed · {removed} removed",
+    "issues": "Skipped pages",
+    "issueCount": "{count, plural, one {# page} other {# pages}}"
+  },
   "Enums": {
     "VehicleStatus": {
       "AVAILABLE": "Available",
@@ -192,6 +252,49 @@
     "Locale": {
       "en": "English",
       "fr-CA": "French"
+    },
+    "IngestionStatus": {
+      "PENDING": "Pending",
+      "PROCESSING": "Processing",
+      "COMPLETED": "Indexed",
+      "FAILED": "Failed"
+    },
+    "KnowledgeSourceType": {
+      "WEBSITE": "Website",
+      "PDF": "PDF files",
+      "DOCX": "Word documents",
+      "TEXT": "Text files",
+      "FAQ": "FAQ",
+      "INTERNAL_DOCUMENT": "Internal documents"
+    },
+    "DocumentFormat": {
+      "PDF": "PDF",
+      "DOCX": "Word",
+      "TEXT": "Text",
+      "FAQ": "FAQ",
+      "HTML": "Web page"
+    },
+    "CrawlStatus": {
+      "RUNNING": "Running",
+      "COMPLETED": "Completed",
+      "FAILED": "Failed"
+    },
+    "CrawlTrigger": {
+      "created": "First crawl",
+      "manual": "Manual",
+      "scheduled": "Scheduled"
+    },
+    "CrawlIssue": {
+      "robots": "Blocked by robots.txt",
+      "noindex": "Marked “noindex”",
+      "not-html": "Not a web page",
+      "not-found": "Not found (404)",
+      "http-error": "Server error",
+      "empty": "No readable text",
+      "duplicate-content": "Same content as another page",
+      "canonical": "Duplicate of another address",
+      "outside-domains": "Outside the allowed domains",
+      "remove-failed": "Could not be removed yet; will retry"
     }
   }
 }

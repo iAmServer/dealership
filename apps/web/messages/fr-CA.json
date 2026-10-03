@@ -17,7 +17,8 @@
     "demoData": "Données de démonstration",
     "backToList": "Retour à la liste",
     "details": "Détails",
-    "notFound": "Nous n'avons pas trouvé cet élément."
+    "notFound": "Nous n'avons pas trouvé cet élément.",
+    "cancel": "Annuler"
   },
   "Errors": {
     "AUTH_INVALID_CREDENTIALS": "Le courriel et le mot de passe ne correspondent pas.",
@@ -146,6 +147,65 @@
     "assignedTo": "Attribué à",
     "notes": "Notes"
   },
+  "Knowledge": {
+    "title": "Base de connaissances",
+    "name": "Nom",
+    "type": "Type",
+    "status": "Statut",
+    "documents": "Documents",
+    "chunks": "Segments",
+    "lastIndexed": "Dernière indexation",
+    "never": "Jamais",
+    "noSources": "Aucune source pour l'instant. Ajoutez votre site web ou téléversez des documents pour que l'assistant puisse répondre aux questions sur votre concession.",
+    "newSource": "Nouvelle source",
+    "create": "Créer",
+    "url": "Adresse du site web",
+    "searchTitle": "Tester une question",
+    "searchHint": "Voyez ce que l'assistant trouverait dans votre base de connaissances, avec un score de pertinence. Le contenu anglais et français est consulté, sauf si vous choisissez une langue.",
+    "query": "Question",
+    "language": "Langue",
+    "score": "Pertinence {score}",
+    "noResults": "Aucun résultat pertinent.",
+    "errorDetail": "Détails : {message}",
+    "crawlNow": "Explorer maintenant",
+    "crawlQueued": "Exploration en file d'attente. Les pages apparaissent au fur et à mesure de leur indexation.",
+    "deleteSource": "Supprimer la source",
+    "confirmDeleteSource": "Supprimer la source « {name} » et tous ses documents? L'assistant cessera de les utiliser.",
+    "upload": "Téléverser un document",
+    "uploadHint": "Fichiers PDF, Word (.docx), texte ou FAQ, jusqu'à 20 Mo. Une FAQ utilise des lignes « Q: » et « A: ».",
+    "file": "Fichier",
+    "documentTitle": "Titre (facultatif)",
+    "autoDetect": "Détection automatique",
+    "uploadButton": "Téléverser",
+    "noDocuments": "Aucun document pour l'instant.",
+    "unknownLanguage": "Inconnue",
+    "documentName": "Document",
+    "format": "Format",
+    "languageOf": "Langue de {title}",
+    "detected": "Détectée : {language}",
+    "size": "Taille",
+    "actions": "Actions",
+    "reindex": "Réindexer",
+    "delete": "Supprimer",
+    "confirmDeleteDocument": "Supprimer « {title} »? L'assistant cessera de l'utiliser.",
+    "crawlSettings": "Paramètres d'exploration",
+    "allowedDomains": "Domaines autorisés (séparés par des virgules)",
+    "startUrls": "Pages de départ (une par ligne)",
+    "maxDepth": "Profondeur des liens",
+    "maxPages": "Limite de pages",
+    "recrawl": "Réexploration",
+    "recrawlEvery": "{hours, plural, =0 {Manuellement seulement} =24 {Chaque jour} =168 {Chaque semaine} =720 {Tous les 30 jours} other {Toutes les # heures}}",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "crawls": "Historique des explorations",
+    "noCrawls": "Pas encore exploré.",
+    "started": "Début",
+    "trigger": "Déclencheur",
+    "pages": "Pages",
+    "crawlCounts": "{indexed} indexées · {unchanged} inchangées · {skipped} ignorées · {failed} en échec · {removed} retirées",
+    "issues": "Pages ignorées",
+    "issueCount": "{count, plural, one {# page} other {# pages}}"
+  },
   "Enums": {
     "VehicleStatus": {
       "AVAILABLE": "Disponible",
@@ -192,6 +252,49 @@
     "Locale": {
       "en": "Anglais",
       "fr-CA": "Français"
+    },
+    "IngestionStatus": {
+      "PENDING": "En attente",
+      "PROCESSING": "En traitement",
+      "COMPLETED": "Indexé",
+      "FAILED": "Échec"
+    },
+    "KnowledgeSourceType": {
+      "WEBSITE": "Site web",
+      "PDF": "Fichiers PDF",
+      "DOCX": "Documents Word",
+      "TEXT": "Fichiers texte",
+      "FAQ": "FAQ",
+      "INTERNAL_DOCUMENT": "Documents internes"
+    },
+    "DocumentFormat": {
+      "PDF": "PDF",
+      "DOCX": "Word",
+      "TEXT": "Texte",
+      "FAQ": "FAQ",
+      "HTML": "Page web"
+    },
+    "CrawlStatus": {
+      "RUNNING": "En cours",
+      "COMPLETED": "Terminée",
+      "FAILED": "Échec"
+    },
+    "CrawlTrigger": {
+      "created": "Première exploration",
+      "manual": "Manuelle",
+      "scheduled": "Planifiée"
+    },
+    "CrawlIssue": {
+      "robots": "Bloquée par robots.txt",
+      "noindex": "Marquée « noindex »",
+      "not-html": "Pas une page web",
+      "not-found": "Introuvable (404)",
+      "http-error": "Erreur du serveur",
+      "empty": "Aucun texte lisible",
+      "duplicate-content": "Même contenu qu'une autre page",
+      "canonical": "Doublon d'une autre adresse",
+      "outside-domains": "Hors des domaines autorisés",
+      "remove-failed": "Pas encore retirée; nouvel essai à venir"
     }
   }
 }

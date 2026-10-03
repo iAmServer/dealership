@@ -160,6 +160,16 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
   chunks with scores and metadata. It is for checking what the agents would see. The body cannot name a
   dealership.
 
+### Knowledge dashboard
+
+- `/knowledge` lists sources with their status and counts. Admins (`knowledge:manage`) can also add sources and
+  test questions against retrieval. `/knowledge/:id` shows a source's documents, an upload form (file sources),
+  and crawl settings, _Crawl now_ and the crawl history (websites). Documents can be re-indexed or deleted, or
+  have their language corrected.
+- Pages poll every 3 s while a source is `PROCESSING` or a crawl is running, so statuses update without a reload.
+- Uploads go through the web app's `/api` rewrite. `proxyClientMaxBodySize` (25 MB) is above the API's 20 MB
+  limit, so the API itself answers `413 FILE_TOO_LARGE`. The form also refuses larger files before sending.
+
 ## Languages
 
 `en` and `fr-CA` everywhere (SPEC §46): URL prefixes `/en` and `/fr`, message catalogs with a key-parity test,
