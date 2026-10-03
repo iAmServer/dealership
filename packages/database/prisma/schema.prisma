@@ -85,6 +85,11 @@ enum AppointmentType {
   SERVICE
 }
 
+enum Department {
+  SALES
+  SERVICE
+}
+
 enum AppointmentStatus {
   SCHEDULED
   CONFIRMED
@@ -186,24 +191,26 @@ model Dealership {
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
-  users            User[]
-  customers        Customer[]
-  vehicles         Vehicle[]
-  customerVehicles CustomerVehicle[]
-  leads            Lead[]
-  leadActivities   LeadActivity[]
-  appointments     Appointment[]
-  serviceRequests  ServiceRequest[]
-  serviceRecords   ServiceRecord[]
-  conversations    Conversation[]
-  messages         Message[]
-  knowledgeSources KnowledgeSource[]
-  documents        Document[]
-  documentChunks   DocumentChunk[]
-  aiRuns           AIRun[]
-  agentEvents      AgentEvent[]
-  toolCalls        ToolCall[]
-  auditLogs        AuditLog[]
+  users                   User[]
+  customers               Customer[]
+  vehicles                Vehicle[]
+  customerVehicles        CustomerVehicle[]
+  leads                   Lead[]
+  leadActivities          LeadActivity[]
+  appointments            Appointment[]
+  serviceRequests         ServiceRequest[]
+  serviceRecords          ServiceRecord[]
+  conversations           Conversation[]
+  messages                Message[]
+  knowledgeSources        KnowledgeSource[]
+  documents               Document[]
+  documentChunks          DocumentChunk[]
+  departmentHours         DepartmentHours[]
+  appointmentTypeSettings AppointmentTypeSettings[]
+  aiRuns                  AIRun[]
+  agentEvents             AgentEvent[]
+  toolCalls               ToolCall[]
+  auditLogs               AuditLog[]
 }
 
 model User {
@@ -400,23 +407,24 @@ model LeadActivity {
 // ─── Appointments & service ─────────────────────────────────────────────────
 
 model Appointment {
-  dealershipId      String
-  id                String            @id @default(cuid())
-  customerId        String
-  type              AppointmentType
-  status            AppointmentStatus @default(SCHEDULED)
-  startsAt          DateTime
-  endsAt            DateTime
+  dealershipId       String
+  id                 String            @id @default(cuid())
+  customerId         String
+  type               AppointmentType
+  status             AppointmentStatus @default(SCHEDULED)
+  startsAt           DateTime
+  endsAt             DateTime
   /// Inventory vehicle, for test drives and sales visits.
-  vehicleId         String?
+  vehicleId          String?
   /// Customer-owned vehicle, for service appointments.
-  customerVehicleId String?
-  leadId            String?
-  serviceRequestId  String?
-  assignedUserId    String?
-  notes             String?
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
+  customerVehicleId  String?
+  leadId             String?
+  serviceRequestId   String?
+  assignedUserId     String?
+  notes              String?
+  cancellationReason String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
 
   dealership      Dealership       @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
   customer        Customer         @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Restrict)
@@ -430,6 +438,34 @@ model Appointment {
   @@index([dealershipId, startsAt])
   @@index([dealershipId, type, startsAt])
   @@index([dealershipId, customerId])
+}
+
+/// Opening hours per department and ISO weekday (1 = Monday). No row means closed.
+/// Times are minutes after local midnight in the dealership's time zone.
+model DepartmentHours {
+  dealershipId   String
+  department     Department
+  weekday        Int
+  opensAtMinute  Int
+  closesAtMinute Int
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+
+  @@id([dealershipId, department, weekday])
+}
+
+/// Booking rules per appointment type. Missing rows fall back to defaults.
+model AppointmentTypeSettings {
+  dealershipId    String
+  type            AppointmentType
+  durationMinutes Int
+  /// Appointments of this type that may overlap (bays, salespeople, demo cars).
+  capacity        Int
+  stepMinutes     Int
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+
+  @@id([dealershipId, type])
 }
 
 model ServiceRequest {

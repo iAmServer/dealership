@@ -45,3 +45,32 @@ export interface CreateAppointmentRequest {
   leadId?: string;
   notes?: string;
 }
+
+export type Department = 'SALES' | 'SERVICE';
+
+/** Local wall-clock time, "HH:MM" (24-hour). */
+export type ClockTime = string;
+
+export interface DepartmentOpeningHours {
+  /** ISO weekday, 1 = Monday … 7 = Sunday. Days not listed are closed. */
+  weekday: number;
+  opensAt: ClockTime;
+  closesAt: ClockTime;
+}
+
+export interface AppointmentTypeRules {
+  durationMinutes: number;
+  /** Appointments of this type that may overlap. */
+  capacity: number;
+  stepMinutes: number;
+}
+
+/** Per-dealership booking rules. Sales visits and test drives use SALES hours; service uses SERVICE hours. */
+export interface SchedulingSettings {
+  hours: Record<Department, DepartmentOpeningHours[]>;
+  appointmentTypes: Record<AppointmentType, AppointmentTypeRules>;
+  /** True while the dealership uses the platform defaults. */
+  isDefault: boolean;
+}
+
+export type UpdateSchedulingSettingsRequest = Omit<SchedulingSettings, 'isDefault'>;

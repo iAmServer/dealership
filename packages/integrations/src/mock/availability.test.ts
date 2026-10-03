@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { findOpenSlots, searchWindowTooLong, zonedInstant } from './availability.js';
-import { mockScheduleRules } from './schedule.js';
+import { defaultScheduleRules } from './schedule.js';
 
-const rules = mockScheduleRules('America/Moncton');
+const rules = defaultScheduleRules('America/Moncton');
 const at = (iso: string) => new Date(iso);
 
 describe('zonedInstant', () => {
@@ -74,6 +74,34 @@ describe('findOpenSlots', () => {
     expect(slots.map((s) => s.startsAt)).toEqual([
       '2026-10-09T12:30:00.000Z',
       '2026-10-09T13:00:00.000Z',
+    ]);
+  });
+});
+
+describe('findOpenSlots with per-day hours', () => {
+  it('uses each weekday’s own hours and treats missing days as closed', () => {
+    const custom = defaultScheduleRules('America/Moncton');
+    custom.types.SERVICE = {
+      durationMinutes: 60,
+      capacity: 1,
+      stepMinutes: 60,
+      hours: {
+        5: { opensAt: 7 * 60 + 30, closesAt: 10 * 60 + 30 },
+        6: { opensAt: 8 * 60, closesAt: 10 * 60 },
+      },
+    };
+    // Friday 9 to Sunday 11 October 2026.
+    const slots = findOpenSlots(
+      custom,
+      { type: 'SERVICE', from: at('2026-10-09T03:00:00Z'), to: at('2026-10-12T03:00:00Z') },
+      [],
+    );
+    expect(slots.map((s) => s.startsAt)).toEqual([
+      '2026-10-09T10:30:00.000Z', // Fri 07:30
+      '2026-10-09T11:30:00.000Z', // Fri 08:30
+      '2026-10-09T12:30:00.000Z', // Fri 09:30
+      '2026-10-10T11:00:00.000Z', // Sat 08:00
+      '2026-10-10T12:00:00.000Z', // Sat 09:00
     ]);
   });
 });

@@ -9,3 +9,36 @@ export const appointmentListSchema = pageQuerySchema.extend({
 });
 
 export type AppointmentListParams = z.infer<typeof appointmentListSchema>;
+
+const appointmentType = z.enum(['SALES_VISIT', 'TEST_DRIVE', 'SERVICE']);
+const instant = z.iso.datetime({ offset: true });
+const id = z.string().min(1).max(64);
+
+export const availabilitySchema = z.object({
+  type: appointmentType,
+  from: instant,
+  to: instant,
+  durationMinutes: z.coerce.number().int().min(15).max(480).optional(),
+});
+
+export const bookAppointmentSchema = z
+  .object({
+    customerId: id,
+    type: appointmentType,
+    startsAt: instant,
+    durationMinutes: z.number().int().min(15).max(480).optional(),
+    vehicleId: id.optional(),
+    customerVehicleId: id.optional(),
+    leadId: id.optional(),
+    notes: z.string().trim().min(1).max(2000).optional(),
+  })
+  .refine((value) => value.type !== 'TEST_DRIVE' || value.vehicleId, {
+    message: 'A test drive needs the vehicle',
+    path: ['vehicleId'],
+  });
+
+export const rescheduleSchema = z.object({ startsAt: instant });
+export const cancelSchema = z.object({ reason: z.string().trim().min(1).max(500).optional() });
+
+export type AvailabilityInput = z.infer<typeof availabilitySchema>;
+export type BookAppointmentInput = z.infer<typeof bookAppointmentSchema>;

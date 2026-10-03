@@ -33,6 +33,8 @@ export async function createUser(
   const user = await prisma.user.create({
     data: {
       ...input,
+      // Stored lowercase, as login normalizes the email it receives.
+      email: input.email.toLowerCase(),
       passwordHash: await hash(TEST_PASSWORD),
       firstName: 'Test',
       lastName: input.role,
@@ -69,7 +71,7 @@ export async function cleanup(
 export async function accessTokenFor(app: INestApplication, email: string): Promise<string> {
   const response = await request(app.getHttpServer())
     .post('/auth/login')
-    .send({ email, password: TEST_PASSWORD })
+    .send({ email: email.toLowerCase(), password: TEST_PASSWORD })
     .expect(200);
   return response.body.accessToken as string;
 }

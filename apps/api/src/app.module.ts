@@ -15,6 +15,7 @@ import { IntegrationsModule } from './integrations/integrations.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { LeadsModule } from './leads/leads.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { SchedulingModule } from './scheduling/scheduling.module.js';
 import { TenantGuard } from './tenancy/tenant.guard.js';
 import { UsersModule } from './users/users.module.js';
 import { VehiclesModule } from './vehicles/vehicles.module.js';
@@ -24,6 +25,7 @@ import { VehiclesModule } from './vehicles/vehicles.module.js';
     ConfigModule,
     PrismaModule,
     AuditModule,
+    SchedulingModule,
     IntegrationsModule,
     AuthModule,
     DealershipsModule,

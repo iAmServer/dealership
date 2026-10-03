@@ -1,15 +1,23 @@
 import type { AppointmentSlot, AppointmentType } from '@dealership/types';
 
+/** Minutes after local midnight. */
+export interface OpeningHours {
+  opensAt: number;
+  closesAt: number;
+}
+
+export interface TypeSchedule {
+  durationMinutes: number;
+  /** How many appointments of this type can overlap (bays, salespeople, demo cars). */
+  capacity: number;
+  stepMinutes: number;
+  /** By ISO weekday, 1 = Monday … 7 = Sunday. A missing day is closed. */
+  hours: Partial<Record<number, OpeningHours>>;
+}
+
 export interface ScheduleRules {
   timeZone: string;
-  /** ISO weekdays that are open: 1 = Monday … 7 = Sunday. */
-  openDays: number[];
-  openHour: number;
-  closeHour: number;
-  stepMinutes: number;
-  /** How many appointments of a type can overlap (bays, salespeople, demo cars). */
-  capacity: Record<AppointmentType, number>;
-  durationMinutes: Record<AppointmentType, number>;
+  types: Record<AppointmentType, TypeSchedule>;
 }
 
 export interface BookedInterval {
@@ -79,30 +87,32 @@ function localDates(from: Date, to: Date, timeZone: string) {
 }
 
 /**
- * Open slots for `type` within [from, to]: slots start every `stepMinutes`
- * during opening hours on open days, and a slot is open while fewer than
- * `capacity` booked appointments overlap it.
+ * Open slots for `type` within [from, to]: slots start every `stepMinutes` during
+ * that type's opening hours, and a slot is open while fewer than `capacity`
+ * booked appointments overlap it.
  */
 export function findOpenSlots(
   rules: ScheduleRules,
   search: { type: AppointmentType; from: Date; to: Date; durationMinutes?: number },
   booked: BookedInterval[],
 ): AppointmentSlot[] {
-  const duration = search.durationMinutes ?? rules.durationMinutes[search.type];
+  const schedule = rules.types[search.type];
+  const duration = search.durationMinutes ?? schedule.durationMinutes;
   const slots: AppointmentSlot[] = [];
 
   for (const date of localDates(search.from, search.to, rules.timeZone)) {
-    if (!rules.openDays.includes(date.isoWeekday)) continue;
+    const hours = schedule.hours[date.isoWeekday];
+    if (!hours) continue;
     for (
-      let minute = rules.openHour * 60;
-      minute + duration <= rules.closeHour * 60;
-      minute += rules.stepMinutes
+      let minute = hours.opensAt;
+      minute + duration <= hours.closesAt;
+      minute += schedule.stepMinutes
     ) {
       const startsAt = zonedInstant(date, minute, rules.timeZone);
       const endsAt = new Date(startsAt.getTime() + duration * 60_000);
       if (startsAt < search.from || endsAt > search.to) continue;
       const overlapping = booked.filter((b) => b.startsAt < endsAt && b.endsAt > startsAt).length;
-      if (overlapping < rules.capacity[search.type]) {
+      if (overlapping < schedule.capacity) {
         slots.push({
           type: search.type,
           startsAt: startsAt.toISOString(),

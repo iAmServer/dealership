@@ -5,11 +5,11 @@ import {
   KeyloopClient,
   KeyloopDealershipProvider,
   MockDealershipProvider,
-  mockScheduleRules,
   type DealershipProvider,
 } from '@dealership/integrations';
 import { API_ENV } from '../config/api-env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SchedulingService } from '../scheduling/scheduling.service.js';
 
 /**
  * Returns the provider configured for a dealership, bound to that dealership
@@ -20,13 +20,14 @@ import { PrismaService } from '../prisma/prisma.service.js';
 export class DealershipProviderFactory {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly scheduling: SchedulingService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
   async forDealership(dealershipId: string): Promise<DealershipProvider> {
     const dealership = await this.prisma.dealership.findUnique({
       where: { id: dealershipId },
-      select: { provider: true, timeZone: true },
+      select: { provider: true },
     });
     if (!dealership) throw new DealershipProviderError('NOT_FOUND', 'Dealership not found');
 
@@ -43,7 +44,7 @@ export class DealershipProviderFactory {
     return new MockDealershipProvider(
       this.prisma,
       dealershipId,
-      mockScheduleRules(dealership.timeZone),
+      await this.scheduling.rules(dealershipId),
     );
   }
 }

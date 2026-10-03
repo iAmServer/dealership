@@ -12,6 +12,8 @@ describe('KeyloopDealershipProvider (placeholder)', () => {
       () => provider.getServiceHistory(),
       () => provider.getAppointments(),
       () => provider.createAppointment(),
+      () => provider.rescheduleAppointment(),
+      () => provider.cancelAppointment(),
       () => provider.createLead(),
       () => provider.updateLead(),
     ];

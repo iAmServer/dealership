@@ -21,7 +21,57 @@ type Db = Pick<
   | 'appointment'
   | 'knowledgeSource'
   | 'document'
+  | 'departmentHours'
+  | 'appointmentTypeSettings'
 >;
+
+const minutes = (hours: number, mins = 0) => hours * 60 + mins;
+
+/** Fictional opening hours for the demo dealership (Stage 2.3 scheduling settings). */
+async function seedScheduling(db: Db, dealershipId: string): Promise<void> {
+  const weekdays = [1, 2, 3, 4, 5];
+  await db.departmentHours.createMany({
+    skipDuplicates: true,
+    data: [
+      ...weekdays.map((weekday) => ({
+        dealershipId,
+        department: 'SALES' as const,
+        weekday,
+        opensAtMinute: minutes(9),
+        closesAtMinute: minutes(20),
+      })),
+      {
+        dealershipId,
+        department: 'SALES',
+        weekday: 6,
+        opensAtMinute: minutes(9),
+        closesAtMinute: minutes(17),
+      },
+      ...weekdays.map((weekday) => ({
+        dealershipId,
+        department: 'SERVICE' as const,
+        weekday,
+        opensAtMinute: minutes(7, 30),
+        closesAtMinute: minutes(17, 30),
+      })),
+      {
+        dealershipId,
+        department: 'SERVICE',
+        weekday: 6,
+        opensAtMinute: minutes(8),
+        closesAtMinute: minutes(12),
+      },
+    ],
+  });
+  await db.appointmentTypeSettings.createMany({
+    skipDuplicates: true,
+    data: [
+      { dealershipId, type: 'SALES_VISIT', durationMinutes: 60, capacity: 3, stepMinutes: 30 },
+      { dealershipId, type: 'TEST_DRIVE', durationMinutes: 30, capacity: 2, stepMinutes: 30 },
+      { dealershipId, type: 'SERVICE', durationMinutes: 90, capacity: 3, stepMinutes: 30 },
+    ],
+  });
+}
 
 /**
  * Create-only upserts keyed on fixed ids: a second run inserts nothing and
@@ -55,6 +105,7 @@ export async function seedDatabase(db: Db, now = new Date()): Promise<void> {
 
   const rallye = buildDealershipSeed(RALLYE_DEMO_NISSAN, now);
   await seedDealership(db, rallye, passwordHash);
+  await seedScheduling(db, rallye.dealership.id);
   const knowledge = buildKnowledge(rallye.dealership.id, RALLYE_DEMO_NISSAN.dealership.website!);
   await insertMissing(knowledge.sources, (args) => db.knowledgeSource.upsert(args));
   // Originals before translations, so translationOfId always points at an existing row.
