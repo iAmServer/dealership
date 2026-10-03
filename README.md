@@ -23,7 +23,7 @@ apps/
   web/       Next.js staff dashboard      http://localhost:3000  (/en, /fr)
   worker/    Background jobs (BullMQ)
 packages/
-  ai/            RAG: vector store (Pinecone / in-memory), embeddings
+  ai/            RAG: vector store (Pinecone / local), embeddings, ingestion pipeline
   config/        Env validation, locales, CAD/date/phone formatting
   database/      Prisma schema, migrations, generated client and demo seed
   integrations/  DealershipProvider interface, mock provider, Keyloop placeholder
@@ -42,6 +42,9 @@ pnpm db:migrate           # apply migrations
 pnpm db:seed              # fictional demo data
 pnpm dev                  # web, api and worker together
 ```
+
+Uploaded knowledge files and, without Pinecone keys, local vectors are stored under `FILE_STORAGE_DIR`
+(default `.data/files`, git-ignored).
 
 Then open http://localhost:3000 and sign in with one of the [demo logins](#demo-data). You'll be redirected to `/en` or `/fr` based on your browser language.
 

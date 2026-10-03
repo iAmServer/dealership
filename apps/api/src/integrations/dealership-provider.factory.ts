@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ApiEnv } from '@dealership/config';
+import type { ApiEnv } from '@dealership/config/node';
 import {
   DealershipProviderError,
   KeyloopClient,

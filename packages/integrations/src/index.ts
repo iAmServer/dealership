@@ -15,3 +15,9 @@ export {
 export { MockDealershipProvider, type ProviderDb } from './mock/mock-dealership.provider.js';
 export { APPOINTMENT_DEPARTMENT, defaultScheduleRules, type Department } from './mock/schedule.js';
 export { toAppointment, toCustomer, toLead, toServiceRecord, toVehicle } from './domain-mappers.js';
+export {
+  documentStorageKey,
+  LocalFileStorage,
+  StorageKeyError,
+  type FileStorage,
+} from './storage/file-storage.js';

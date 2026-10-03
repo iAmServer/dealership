@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
-import type { ApiEnv } from '@dealership/config';
+import type { ApiEnv } from '@dealership/config/node';
 import { API_ENV } from '../config/api-env.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from './auth.constants.js';
 import { AuthController } from './auth.controller.js';

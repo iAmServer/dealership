@@ -4,6 +4,7 @@ export * from './auth.js';
 export * from './customer.js';
 export * from './dealership.js';
 export * from './inventory.js';
+export * from './jobs.js';
 export * from './knowledge.js';
 export * from './lead.js';
 export * from './listing.js';

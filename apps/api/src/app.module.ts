@@ -4,6 +4,7 @@ import { AppointmentsModule } from './appointments/appointments.module.js';
 import { AuditInterceptor } from './audit/audit.interceptor.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { PayloadTooLargeFilter } from './common/payload-too-large.filter.js';
 import { ProviderErrorFilter } from './common/provider-error.filter.js';
 import { JwtAuthGuard } from './auth/jwt-auth.guard.js';
 import { PermissionsGuard } from './auth/permissions.guard.js';
@@ -13,6 +14,7 @@ import { DealershipsModule } from './dealerships/dealerships.module.js';
 import { HealthController } from './health/health.controller.js';
 import { IntegrationsModule } from './integrations/integrations.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
+import { KnowledgeModule } from './knowledge/knowledge.module.js';
 import { LeadsModule } from './leads/leads.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { SchedulingModule } from './scheduling/scheduling.module.js';
@@ -37,6 +39,7 @@ import { VehiclesModule } from './vehicles/vehicles.module.js';
     LeadsModule,
     AppointmentsModule,
     ServiceModule,
+    KnowledgeModule,
   ],
   controllers: [HealthController],
   // Global guards run in this order: authenticate, authorize, then resolve the tenant.
@@ -45,6 +48,7 @@ import { VehiclesModule } from './vehicles/vehicles.module.js';
     { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_GUARD, useClass: TenantGuard },
     { provide: APP_FILTER, useClass: ProviderErrorFilter },
+    { provide: APP_FILTER, useClass: PayloadTooLargeFilter },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],
 })

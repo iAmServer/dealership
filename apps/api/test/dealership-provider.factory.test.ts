@@ -1,3 +1,4 @@
+import { apiEnvSchema, parseEnv } from '@dealership/config/node';
 import { KeyloopDealershipProvider, MockDealershipProvider } from '@dealership/integrations';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -15,12 +16,11 @@ async function factoryWith(
   keyloopEnabled: boolean,
 ): Promise<[INestApplication, DealershipProviderFactory]> {
   const app = await createTestApp((builder) =>
-    builder.overrideProvider(API_ENV).useValue({
-      NODE_ENV: 'test',
-      DATABASE_URL: process.env.DATABASE_URL,
-      JWT_SECRET: 'x'.repeat(32),
-      KEYLOOP_ENABLED: keyloopEnabled,
-    }),
+    builder
+      .overrideProvider(API_ENV)
+      .useValue(
+        parseEnv(apiEnvSchema, { ...process.env, KEYLOOP_ENABLED: String(keyloopEnabled) }),
+      ),
   );
   return [app, app.get(DealershipProviderFactory)];
 }
