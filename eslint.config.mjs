@@ -8,7 +8,13 @@ import tseslint from 'typescript-eslint';
 // The single ESLint config for the whole monorepo. Add app-specific rules as
 // directory-scoped blocks here rather than new config files in each app.
 export default defineConfig([
-  globalIgnores(['**/dist/**', '**/.next/**', '**/coverage/**', '**/next-env.d.ts']),
+  globalIgnores([
+    '**/dist/**',
+    '**/.next/**',
+    '**/coverage/**',
+    '**/next-env.d.ts',
+    'packages/database/src/generated/**',
+  ]),
   js.configs.recommended,
   tseslint.configs.recommended,
   {

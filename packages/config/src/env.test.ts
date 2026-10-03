@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseEnv, workerEnvSchema } from './env.js';
+import { apiEnvSchema, parseEnv, workerEnvSchema } from './env.js';
 
 describe('parseEnv', () => {
   it('returns parsed values when valid', () => {
@@ -22,5 +22,13 @@ describe('parseEnv', () => {
     }
     expect(message).toMatch(/REDIS_URL/);
     expect(message).not.toContain('secret');
+  });
+
+  it('requires a PostgreSQL URL for the API', () => {
+    const url = 'postgresql://user:pass@localhost:5432/db';
+    expect(parseEnv(apiEnvSchema, { DATABASE_URL: url })).toEqual({ DATABASE_URL: url });
+    expect(() => parseEnv(apiEnvSchema, { DATABASE_URL: 'mysql://localhost/db' })).toThrow(
+      /DATABASE_URL/,
+    );
   });
 });
