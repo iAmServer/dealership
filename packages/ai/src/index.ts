@@ -15,3 +15,22 @@ export {
   type VectorStoreFactory,
 } from './rag/vector-store-factory.js';
 export { vectorId, VectorStoreError, type VectorStore } from './rag/vector-store.js';
+export {
+  chunkDocuments,
+  DEFAULT_CHUNK_OPTIONS,
+  type ChunkOptions,
+} from './rag/chunking/chunk-documents.js';
+export { cleanText } from './rag/ingestion/clean-text.js';
+export {
+  prepareDocument,
+  type PreparedChunk,
+  type PreparedDocument,
+  type PrepareInput,
+} from './rag/ingestion/prepare-document.js';
+export { detectLanguage, type DetectedLanguage } from './rag/language/detect-language.js';
+export {
+  loadDocument,
+  UnsupportedDocumentError,
+  type FileDocumentType,
+  type LoadInput,
+} from './rag/loaders/load-document.js';
