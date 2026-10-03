@@ -52,3 +52,28 @@ export { extractPage, languageFromTag, type ExtractedPage } from './rag/crawler/
 export { parseRobots, type RobotsRules } from './rag/crawler/robots.js';
 export { isAllowedHost, normalizeUrl } from './rag/crawler/url.js';
 export { KnowledgeRetriever, type KnowledgeChunk } from './rag/retriever/knowledge-retriever.js';
+export {
+  DealershipAgentState,
+  ScopeViolationError,
+  threadIdFor,
+  type DealershipAgentStateType,
+  type DealershipAgentUpdate,
+} from './agent/state.js';
+export {
+  detectMessageLanguage,
+  resolveConversationLocale,
+  type LocaleInput,
+} from './agent/language.js';
+export {
+  languageInstruction,
+  promptRef,
+  PromptVariableError,
+  renderPrompt,
+  type PromptVersion,
+} from './prompts/prompt.js';
+export { getPrompt, PROMPTS, UnknownPromptError } from './prompts/library.js';
+export {
+  AINotConfiguredError,
+  createChatModel,
+  resolveModelSettings,
+} from './models/chat-model.js';

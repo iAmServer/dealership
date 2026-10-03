@@ -1,3 +1,4 @@
+export * from './agent.js';
 export * from './api-error.js';
 export * from './appointment.js';
 export * from './auth.js';
