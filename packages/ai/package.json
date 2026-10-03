@@ -15,8 +15,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@dealership/config": "workspace:*",
     "@dealership/types": "workspace:*",
     "@langchain/core": "^1.2.14",
+    "@langchain/langgraph": "^1.4.19",
+    "@langchain/langgraph-checkpoint-postgres": "^1.0.5",
     "@langchain/openai": "^1.6.2",
     "@langchain/textsplitters": "^1.0.2",
     "@pinecone-database/pinecone": "^9.0.0",
