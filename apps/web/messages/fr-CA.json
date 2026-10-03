@@ -29,7 +29,11 @@
     "VALIDATION_FAILED": "Certains renseignements ne sont pas valides.",
     "RATE_LIMITED": "Trop de tentatives. Attendez quelques minutes, puis réessayez.",
     "NETWORK": "Impossible de joindre le serveur. Vérifiez votre connexion.",
-    "UNKNOWN": "Un problème est survenu. Veuillez réessayer."
+    "UNKNOWN": "Un problème est survenu. Veuillez réessayer.",
+    "CONFLICT": "Cela entre en conflit avec des renseignements existants.",
+    "INVENTORY_MANAGED_EXTERNALLY": "L'inventaire de ce concessionnaire provient de son système de gestion et ne peut pas être modifié ici.",
+    "PROVIDER_UNAVAILABLE": "Le système du concessionnaire est indisponible pour le moment. Réessayez plus tard.",
+    "NOT_IMPLEMENTED": "Cette fonction n'est pas encore offerte pour ce concessionnaire."
   },
   "Login": {
     "title": "Connexion",

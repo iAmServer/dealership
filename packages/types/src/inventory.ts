@@ -46,3 +46,50 @@ export interface InventoryFilters {
   /** Default 20, maximum 100. */
   limit?: number;
 }
+
+/** Side-by-side comparison of 2–4 vehicles, in the order requested. */
+export interface VehicleComparison {
+  vehicles: Vehicle[];
+  /** One row per attribute; `differs` is true when the vehicles don't all share the value. */
+  attributes: { field: ComparedField; values: (string | number | null)[]; differs: boolean }[];
+  /** Every feature any of the vehicles has, with which vehicles have it. */
+  features: { feature: string; present: boolean[] }[];
+}
+
+export type ComparedField =
+  | 'year'
+  | 'make'
+  | 'model'
+  | 'trim'
+  | 'bodyStyle'
+  | 'condition'
+  | 'status'
+  | 'price'
+  | 'msrp'
+  | 'mileage'
+  | 'exteriorColor'
+  | 'interiorColor';
+
+/** Admin-maintained inventory. Only for dealerships whose provider is MOCK (local data). */
+export interface CreateVehicleRequest {
+  vin: string;
+  stockNumber?: string;
+  year: number;
+  make: string;
+  model: string;
+  trim?: string;
+  bodyStyle?: string;
+  exteriorColor?: string;
+  interiorColor?: string;
+  mileage?: number;
+  condition: VehicleCondition;
+  price?: number;
+  msrp?: number;
+  status?: VehicleStatus;
+  features?: string[];
+}
+
+/** `null` clears an optional field; omitted fields are unchanged. The VIN cannot be changed. */
+export type UpdateVehicleRequest = {
+  [K in Exclude<keyof CreateVehicleRequest, 'vin'>]?: CreateVehicleRequest[K] | null;
+};

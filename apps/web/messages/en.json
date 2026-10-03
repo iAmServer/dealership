@@ -29,7 +29,11 @@
     "VALIDATION_FAILED": "Some of the information isn't valid.",
     "RATE_LIMITED": "Too many attempts. Wait a few minutes and try again.",
     "NETWORK": "Can't reach the server. Check your connection.",
-    "UNKNOWN": "Something went wrong. Please try again."
+    "UNKNOWN": "Something went wrong. Please try again.",
+    "CONFLICT": "That conflicts with existing information.",
+    "INVENTORY_MANAGED_EXTERNALLY": "This dealership's inventory comes from its dealer management system and can't be edited here.",
+    "PROVIDER_UNAVAILABLE": "The dealership system is unavailable right now. Try again later.",
+    "NOT_IMPLEMENTED": "This isn't available for this dealership yet."
   },
   "Login": {
     "title": "Sign in",
