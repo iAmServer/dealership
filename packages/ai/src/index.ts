@@ -38,3 +38,15 @@ export {
   type FileDocumentType,
   type LoadInput,
 } from './rag/loaders/load-document.js';
+export {
+  crawlWebsite,
+  type CrawledPage,
+  type CrawlEvent,
+  type CrawlOptions,
+  type FetchedPage,
+  type PageFetcher,
+  type SkipReason,
+} from './rag/crawler/crawl.js';
+export { extractPage, languageFromTag, type ExtractedPage } from './rag/crawler/extract.js';
+export { parseRobots, type RobotsRules } from './rag/crawler/robots.js';
+export { isAllowedHost, normalizeUrl } from './rag/crawler/url.js';
