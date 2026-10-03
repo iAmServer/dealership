@@ -16,6 +16,7 @@ import { InventoryModule } from './inventory/inventory.module.js';
 import { LeadsModule } from './leads/leads.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { SchedulingModule } from './scheduling/scheduling.module.js';
+import { ServiceModule } from './service/service.module.js';
 import { TenantGuard } from './tenancy/tenant.guard.js';
 import { UsersModule } from './users/users.module.js';
 import { VehiclesModule } from './vehicles/vehicles.module.js';
@@ -35,6 +36,7 @@ import { VehiclesModule } from './vehicles/vehicles.module.js';
     CustomersModule,
     LeadsModule,
     AppointmentsModule,
+    ServiceModule,
   ],
   controllers: [HealthController],
   // Global guards run in this order: authenticate, authorize, then resolve the tenant.

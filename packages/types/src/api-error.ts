@@ -11,6 +11,8 @@ export type ApiErrorCode =
   | 'NOT_FOUND'
   /** The lead can't move from its current status to the requested one. */
   | 'LEAD_INVALID_TRANSITION'
+  /** The service request can't move from its current status to the requested one. */
+  | 'SERVICE_REQUEST_INVALID_TRANSITION'
   /** The request conflicts with existing data, e.g. a duplicate VIN or a booked slot. */
   | 'CONFLICT'
   /** Inventory comes from the dealership's DMS and can't be edited here. */

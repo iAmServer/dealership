@@ -2,6 +2,7 @@ import type { Appointment, AppointmentStatus, AppointmentType } from './appointm
 import type { Customer } from './customer.js';
 import type { VehicleCondition, VehicleStatus } from './inventory.js';
 import type { Lead, LeadSource, LeadStatus } from './lead.js';
+import type { ServiceRequest, ServiceRequestStatus } from './service.js';
 
 /** A page of results. `page` is 1-based. */
 export interface Page<T> {
@@ -78,4 +79,14 @@ export interface AppointmentListQuery extends PageQuery {
   /** ISO instants bounding `startsAt`. */
   from?: string;
   to?: string;
+}
+
+export interface ServiceRequestListItem extends ServiceRequest {
+  customer: PersonRef;
+  vehicle?: VehicleRef;
+}
+
+export interface ServiceRequestListQuery extends PageQuery {
+  status?: ServiceRequestStatus;
+  customerId?: string;
 }

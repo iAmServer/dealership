@@ -60,6 +60,7 @@ export async function cleanup(
   });
   await prisma.appointment.deleteMany(owned);
   await prisma.serviceRecord.deleteMany(owned);
+  await prisma.serviceRequest.deleteMany(owned);
   await prisma.lead.deleteMany(owned);
   await prisma.customerVehicle.deleteMany(owned);
   await prisma.customer.deleteMany(owned);
