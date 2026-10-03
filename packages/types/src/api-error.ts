@@ -19,6 +19,8 @@ export type ApiErrorCode =
   | 'UNSUPPORTED_FILE'
   /** The vector store (Pinecone) couldn't be reached. */
   | 'KNOWLEDGE_UNAVAILABLE'
+  /** The chosen AI provider has no API key on this platform. */
+  | 'AI_PROVIDER_UNAVAILABLE'
   /** The request conflicts with existing data, e.g. a duplicate VIN or a booked slot. */
   | 'CONFLICT'
   /** Inventory comes from the dealership's DMS and can't be edited here. */

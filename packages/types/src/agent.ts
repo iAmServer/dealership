@@ -43,8 +43,32 @@ export interface DealershipAgentStateValues {
   response?: string;
 }
 
+/** LLM vendors a dealership can choose from. */
+export type AIProvider = 'openai' | 'anthropic' | 'groq' | 'google' | 'mistral';
+
+/** A model in the catalog, with what the runtime needs to call it correctly. */
+export interface AIModelOption {
+  id: string;
+  provider: AIProvider;
+  label: string;
+  /** Rough positioning, for the settings UI. */
+  tier: 'fast' | 'balanced' | 'best';
+  /** False when the API rejects `temperature` (e.g. Claude Opus/Sonnet 5.5, which think adaptively). */
+  supportsTemperature: boolean;
+  /** False when `tool_choice` any/tool is rejected; agents must use `auto` (Stage 4.2+). */
+  supportsForcedToolChoice: boolean;
+}
+
+export interface AIProviderStatus {
+  id: AIProvider;
+  label: string;
+  /** The platform has an API key for it; only configured providers can be selected. */
+  configured: boolean;
+}
+
 /** Per-dealership model settings. */
 export interface AIModelSettings {
+  provider: AIProvider;
   model: string;
   /** 0–1. Low by default: answers should be consistent and grounded. */
   temperature: number;
@@ -87,8 +111,10 @@ export interface AIRunRecorder {
 
 export interface AISettingsResponse {
   settings: AIModelSettings;
-  /** Models a dealership may choose from. */
-  models: string[];
+  /** Every provider, and whether it can be used on this platform. */
+  providers: AIProviderStatus[];
+  /** Models a dealership may choose from, across providers. */
+  models: AIModelOption[];
   /** True when the dealership hasn't changed anything (platform defaults apply). */
   isDefault: boolean;
 }

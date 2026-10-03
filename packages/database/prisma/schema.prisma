@@ -787,7 +787,9 @@ model CrawlRun {
 /// A dealership's model choice (Stage 4.1). Missing row = platform defaults.
 model AISettings {
   dealershipId    String   @id
-  /// One of AI_MODELS (@dealership/config).
+  /// 'openai' | 'anthropic' | 'groq' | 'google' | 'mistral' (AI_PROVIDERS, @dealership/config).
+  provider        String   @default("openai")
+  /// A model of that provider in AI_MODEL_CATALOG.
   model           String
   temperature     Float
   maxOutputTokens Int

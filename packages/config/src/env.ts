@@ -14,6 +14,11 @@ const knowledgeEnv = {
   PINECONE_API_KEY: optional,
   PINECONE_INDEX: optional,
   PINECONE_NAMESPACE: optional,
+  /** Chat providers a dealership can pick (OPENAI_API_KEY above also serves chat). Each is optional. */
+  ANTHROPIC_API_KEY: optional,
+  GROQ_API_KEY: optional,
+  GOOGLE_API_KEY: optional,
+  MISTRAL_API_KEY: optional,
 };
 
 export const workerEnvSchema = z.object({
