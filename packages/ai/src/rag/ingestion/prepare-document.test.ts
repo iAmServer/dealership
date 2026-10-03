@@ -7,7 +7,7 @@ import { makeDocx, makePdf, utf8 } from './test-files.test-helper.js';
 describe('cleanText', () => {
   it('normalizes whitespace, control characters and Unicode', () => {
     const decomposed = 'Garantie étendue';
-    expect(cleanText(`  Line\tone  \r\n\n\n\nLine two\u0007\n${decomposed} `)).toBe(
+    expect(cleanText(`  Line\tone  \r\n\n\n\nLine\u00a0two\u0007\n${decomposed} `)).toBe(
       'Line one\n\nLine two\nGarantie étendue',
     );
   });
