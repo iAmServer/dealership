@@ -1,3 +1,5 @@
+import { ChatModule } from './chat/chat.module.js';
+import { ConversationsModule } from './conversations/conversations.module.js';
 import { AIModule } from './ai/ai.module.js';
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
@@ -42,6 +44,8 @@ import { VehiclesModule } from './vehicles/vehicles.module.js';
     ServiceModule,
     KnowledgeModule,
     AIModule,
+    ChatModule,
+    ConversationsModule,
   ],
   controllers: [HealthController],
   // Global guards run in this order: authenticate, authorize, then resolve the tenant.

@@ -23,6 +23,7 @@ describe('seedDatabase (integration — needs a migrated database)', () => {
           documents: await tx.document.count({ where: { dealershipId: 'seed-rallye' } }),
           superAdmins: await tx.user.count({ where: { role: 'SUPER_ADMIN' } }),
           openingHours: await tx.departmentHours.count({ where: { dealershipId: 'seed-rallye' } }),
+          chatWidgets: await tx.chatWidget.count({ where: { dealershipId: 'seed-rallye' } }),
         });
 
         await seedDatabase(tx);
@@ -35,6 +36,7 @@ describe('seedDatabase (integration — needs a migrated database)', () => {
           serviceRecords: 30,
           documents: 10,
           openingHours: 12,
+          chatWidgets: 1,
         });
         expect(first.dealerships).toBeGreaterThanOrEqual(2);
         expect(first.superAdmins).toBeGreaterThanOrEqual(1);

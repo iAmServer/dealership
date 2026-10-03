@@ -214,6 +214,8 @@ model Dealership {
   knowledgeSources        KnowledgeSource[]
   crawlRuns               CrawlRun[]
   aiSettings              AISettings?
+  chatWidget              ChatWidget?
+  chatSessions            ChatSession[]
   documents               Document[]
   documentChunks          DocumentChunk[]
   departmentHours         DepartmentHours[]
@@ -555,6 +557,7 @@ model Conversation {
   messages        Message[]
   serviceRequests ServiceRequest[]
   aiRuns          AIRun[]
+  chatSession     ChatSession?
 
   @@unique([dealershipId, id])
   @@index([dealershipId, status, lastMessageAt])
@@ -797,4 +800,35 @@ model AISettings {
   updatedAt       DateTime @updatedAt
 
   dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+}
+
+/// The web-chat widget a dealership embeds on its site (Stage 4.3). The key is public; origins limit where it works.
+model ChatWidget {
+  dealershipId   String   @id
+  key            String   @unique
+  /// Exact origins (https://www.example.com) allowed to start chats; empty = any.
+  allowedOrigins String[] @default([])
+  enabled        Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+}
+
+/// An anonymous visitor's web-chat session. Only a hash of the token is stored.
+model ChatSession {
+  dealershipId   String
+  id             String   @id @default(cuid())
+  conversationId String   @unique
+  tokenHash      String   @unique
+  ipAddress      String?
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  lastSeenAt     DateTime @default(now())
+
+  dealership   Dealership   @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  conversation Conversation @relation(fields: [dealershipId, conversationId], references: [dealershipId, id], onDelete: Cascade)
+
+  @@unique([dealershipId, conversationId])
+  @@index([dealershipId, expiresAt])
 }

@@ -2,6 +2,7 @@ export * from './agent.js';
 export * from './api-error.js';
 export * from './appointment.js';
 export * from './auth.js';
+export * from './conversation.js';
 export * from './customer.js';
 export * from './dealership.js';
 export * from './inventory.js';

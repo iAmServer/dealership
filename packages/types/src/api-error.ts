@@ -23,6 +23,8 @@ export type ApiErrorCode =
   | 'AI_PROVIDER_UNAVAILABLE'
   /** The request conflicts with existing data, e.g. a duplicate VIN or a booked slot. */
   | 'CONFLICT'
+  /** The web-chat session token is missing, unknown or expired; start a new chat. */
+  | 'CHAT_SESSION_INVALID'
   /** Inventory comes from the dealership's DMS and can't be edited here. */
   | 'INVENTORY_MANAGED_EXTERNALLY'
   /** The dealership's DMS/CRM integration is switched off or unreachable. */
