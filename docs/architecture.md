@@ -86,6 +86,14 @@ go through the DMS: AI tools and writes.
 - Sales staff may book test drives (`test_drives:create`), only for available vehicles; other bookings, reschedules
   and cancellations need `appointments:manage`.
 
+## Service
+
+- `ServiceRequest` has its own lifecycle (`SERVICE_REQUEST_TRANSITIONS`: OPEN → IN_PROGRESS ⇄ AWAITING_CUSTOMER →
+  COMPLETED; CANCELLED from any open state). It stores structured `symptoms` for the Service Agent (Phase 6).
+  Requests live in the platform's database, because the provider interface has no service-request operations.
+- Service history (`GET /service-history`) comes from the provider, per customer vehicle or merged across a
+  customer's vehicles, newest first.
+
 ## Languages
 
 `en` and `fr-CA` everywhere (SPEC §46): URL prefixes `/en` and `/fr`, message catalogs with a key-parity test,
