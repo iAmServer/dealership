@@ -39,7 +39,8 @@
     "SERVICE_REQUEST_INVALID_TRANSITION": "Ce changement de statut n'est pas permis pour cette demande de service.",
     "FILE_TOO_LARGE": "Ce fichier est trop volumineux. La limite est de 20 Mo.",
     "UNSUPPORTED_FILE": "Ce type de fichier n'est pas pris en charge ici. Utilisez un fichier PDF, Word (.docx) ou texte.",
-    "KNOWLEDGE_UNAVAILABLE": "La base de connaissances est indisponible pour le moment. Réessayez plus tard."
+    "KNOWLEDGE_UNAVAILABLE": "La base de connaissances est indisponible pour le moment. Réessayez plus tard.",
+    "AI_PROVIDER_UNAVAILABLE": "Ce fournisseur d'IA n'est pas encore offert sur la plateforme. Choisissez-en un autre."
   },
   "Login": {
     "title": "Connexion",
@@ -205,6 +206,26 @@
     "crawlCounts": "{indexed} indexées · {unchanged} inchangées · {skipped} ignorées · {failed} en échec · {removed} retirées",
     "issues": "Pages ignorées",
     "issueCount": "{count, plural, one {# page} other {# pages}}"
+  },
+  "Settings": {
+    "title": "Paramètres",
+    "aiTitle": "Assistant IA",
+    "aiHint": "Choisissez le fournisseur et le modèle d'IA qui répondent à vos clients. Les réponses proviennent toujours de votre inventaire, de vos horaires et de vos documents, peu importe le modèle choisi.",
+    "usingDefaults": "Vous utilisez les paramètres par défaut de la plateforme.",
+    "provider": "Fournisseur",
+    "notAvailable": "{provider} (non disponible)",
+    "model": "Modèle",
+    "modelOption": "{label} · {tier}",
+    "temperature": "Créativité (0–1)",
+    "temperatureUnsupported": "Ce modèle règle lui-même sa créativité; ce paramètre ne s'applique pas.",
+    "maxOutputTokens": "Longueur maximale des réponses (jetons)",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "tier": {
+      "fast": "Rapide",
+      "balanced": "Équilibré",
+      "best": "Le plus performant"
+    }
   },
   "Enums": {
     "VehicleStatus": {

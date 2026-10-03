@@ -1,15 +1,69 @@
-import type { AIModelSettings } from '@dealership/types';
+import type { AIModelOption, AIModelSettings, AIProvider } from '@dealership/types';
 
-/** Models a dealership may pick. A fixed list, so settings can't name an arbitrary or costly model. */
-export const AI_MODELS = ['gpt-4.1-mini', 'gpt-4.1', 'gpt-4o-mini', 'gpt-4o'] as const;
+export const AI_PROVIDERS: readonly { id: AIProvider; label: string }[] = [
+  { id: 'openai', label: 'OpenAI' },
+  { id: 'anthropic', label: 'Anthropic (Claude)' },
+  { id: 'groq', label: 'Groq' },
+  { id: 'google', label: 'Google (Gemini)' },
+  { id: 'mistral', label: 'Mistral' },
+];
 
-export type AIModelName = (typeof AI_MODELS)[number];
+const model = (
+  provider: AIProvider,
+  id: string,
+  label: string,
+  tier: AIModelOption['tier'],
+  capabilities: Partial<
+    Pick<AIModelOption, 'supportsTemperature' | 'supportsForcedToolChoice'>
+  > = {},
+): AIModelOption => ({
+  id,
+  provider,
+  label,
+  tier,
+  supportsTemperature: capabilities.supportsTemperature ?? true,
+  supportsForcedToolChoice: capabilities.supportsForcedToolChoice ?? true,
+});
+
+/** Claude models with always-on adaptive thinking: no sampling parameters, no forced tool choice. */
+const ADAPTIVE_CLAUDE = { supportsTemperature: false, supportsForcedToolChoice: false };
+
+/**
+ * Models a dealership may pick: a fixed list, so settings can't name an arbitrary
+ * or costly model. All of them support tool calling. Provider catalogs change
+ * often: review this list when a provider retires or adds models. The first
+ * entry of each provider is its default.
+ */
+export const AI_MODEL_CATALOG: readonly AIModelOption[] = [
+  model('openai', 'gpt-4.1-mini', 'GPT-4.1 mini', 'balanced'),
+  model('openai', 'gpt-4.1', 'GPT-4.1', 'best'),
+  model('openai', 'gpt-4o-mini', 'GPT-4o mini', 'fast'),
+  model('openai', 'gpt-4o', 'GPT-4o', 'balanced'),
+  model('anthropic', 'claude-opus-5-5', 'Claude Opus 5.5', 'best', ADAPTIVE_CLAUDE),
+  model('anthropic', 'claude-sonnet-5-5', 'Claude Sonnet 5.5', 'balanced', ADAPTIVE_CLAUDE),
+  model('anthropic', 'claude-haiku-4-5', 'Claude Haiku 4.5', 'fast'),
+  model('groq', 'llama-3.3-70b-versatile', 'Llama 3.3 70B', 'balanced'),
+  model('groq', 'openai/gpt-oss-120b', 'GPT-OSS 120B', 'best'),
+  model('groq', 'openai/gpt-oss-20b', 'GPT-OSS 20B', 'fast'),
+  model('google', 'gemini-2.5-flash', 'Gemini 2.5 Flash', 'balanced'),
+  model('google', 'gemini-2.5-pro', 'Gemini 2.5 Pro', 'best'),
+  model('mistral', 'mistral-large-latest', 'Mistral Large', 'best'),
+  model('mistral', 'mistral-small-latest', 'Mistral Small', 'fast'),
+];
 
 export const DEFAULT_AI_SETTINGS: AIModelSettings = {
+  provider: 'openai',
   model: 'gpt-4.1-mini',
   temperature: 0.2,
   maxOutputTokens: 800,
 };
 
-export const isAIModel = (value: string): value is AIModelName =>
-  (AI_MODELS as readonly string[]).includes(value);
+export const isAIProvider = (value: string): value is AIProvider =>
+  AI_PROVIDERS.some((provider) => provider.id === value);
+
+export const findAIModel = (provider: string, id: string): AIModelOption | undefined =>
+  AI_MODEL_CATALOG.find((option) => option.provider === provider && option.id === id);
+
+/** The first catalog model of a provider. */
+export const defaultModelFor = (provider: AIProvider): AIModelOption =>
+  AI_MODEL_CATALOG.find((option) => option.provider === provider)!;

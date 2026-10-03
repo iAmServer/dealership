@@ -178,8 +178,18 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
   tables. Thread ids are `dealershipId:conversationId` (`threadIdFor`), so tenants never share a thread.
 - **Language** (ADR-0007): the conversation language is detected on the first message and follows the customer.
   Prompts are written in English with an explicit reply-language instruction, and are versioned and immutable.
-- **Models**: each dealership picks from an allowlist (`AI_MODELS`) through `GET`/`PATCH /ai/settings`
-  (`dealership:manage`). Stored values are clamped, and without an OpenAI key no model is built.
+- **Models**: each dealership picks an LLM provider and model in _Settings → AI assistant_
+  (`GET`/`PATCH /ai/settings`, `dealership:manage`). Providers are OpenAI, Anthropic (Claude), Groq, Google
+  (Gemini) and Mistral, all through LangChain's chat-model interface. Models come from a fixed catalog
+  (`AI_MODEL_CATALOG`, `@dealership/config`) that records what each one supports.
+  - API keys are platform-level env vars (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`,
+    `GOOGLE_API_KEY`, `MISTRAL_API_KEY`). A provider without a key is listed as unavailable and can't be
+    selected.
+  - Claude Opus 5.5 and Sonnet 5.5 think adaptively. They are called without sampling parameters
+    (`temperature` is rejected) and with room for thinking in `max_tokens`. They use server-side refusal
+    fallback (`fallbacks: "default"`), and agents must not force `tool_choice` with them
+    (`supportsForcedToolChoice: false`).
+  - Embeddings always use OpenAI, whichever chat model a dealership picks, so vectors stay compatible.
 - **Observability** (SPEC §31): `withAIRun` records an `AIRun` with status, latency, token usage (summed over
   every model call) and prompt version, plus `AgentEvent`s. The Prisma recorder redacts secret-looking keys
   in payloads with the same rule as the audit log.

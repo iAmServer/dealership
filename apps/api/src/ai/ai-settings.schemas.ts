@@ -1,9 +1,10 @@
-import { AI_MODELS } from '@dealership/config';
+import { AI_PROVIDERS } from '@dealership/config';
 import { z } from 'zod';
 
 export const updateAISettingsSchema = z
   .object({
-    model: z.enum(AI_MODELS),
+    provider: z.enum(AI_PROVIDERS.map((provider) => provider.id) as [string, ...string[]]),
+    model: z.string().trim().min(1).max(100),
     temperature: z.number().min(0).max(1),
     maxOutputTokens: z.number().int().min(50).max(4000),
   })

@@ -1,7 +1,9 @@
+import { apiEnvSchema, parseEnv } from '@dealership/config/node';
 import { createAIRunRecorder } from '@dealership/database';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { API_ENV } from '../src/config/api-env.js';
 import { createTestApp } from './app.js';
 import {
   accessTokenFor,
@@ -31,7 +33,17 @@ beforeAll(async () => {
   await createUser(prisma, { email: email('admin'), role: 'DEALERSHIP_ADMIN', dealershipId: A });
   await createUser(prisma, { email: email('manager'), role: 'SALES_MANAGER', dealershipId: A });
   await createUser(prisma, { email: email('admin-b'), role: 'DEALERSHIP_ADMIN', dealershipId: B });
-  app = await createTestApp();
+  // Anthropic and OpenAI have platform keys here; Groq, Google and Mistral don't.
+  app = await createTestApp((builder) =>
+    builder.overrideProvider(API_ENV).useValue(
+      parseEnv(apiEnvSchema, {
+        ...process.env,
+        OPENAI_API_KEY: 'sk-test',
+        ANTHROPIC_API_KEY: 'sk-ant-test',
+        GROQ_API_KEY: '',
+      }),
+    ),
+  );
   for (const who of ['admin', 'manager', 'admin-b'])
     tokens.set(who, await accessTokenFor(app, email(who)));
 });
@@ -45,31 +57,71 @@ afterAll(async () => {
 });
 
 describe('AI settings (integration — needs PostgreSQL)', () => {
-  it('starts from the platform defaults', async () => {
+  it('starts from the platform defaults and lists providers with their availability', async () => {
     const { body } = await call('get').expect(200);
     expect(body).toMatchObject({
       isDefault: true,
-      settings: { model: 'gpt-4.1-mini', temperature: 0.2, maxOutputTokens: 800 },
+      settings: {
+        provider: 'openai',
+        model: 'gpt-4.1-mini',
+        temperature: 0.2,
+        maxOutputTokens: 800,
+      },
     });
-    expect(body.models).toContain('gpt-4o');
+    expect(
+      Object.fromEntries(
+        body.providers.map((p: { id: string; configured: boolean }) => [p.id, p.configured]),
+      ),
+    ).toEqual({ openai: true, anthropic: true, groq: false, google: false, mistral: false });
+    expect(body.models).toContainEqual(
+      expect.objectContaining({
+        provider: 'anthropic',
+        id: 'claude-sonnet-5-5',
+        supportsTemperature: false,
+      }),
+    );
   });
 
-  it('lets an admin change the model for their dealership only', async () => {
-    const { body } = await call('patch').send({ model: 'gpt-4o', temperature: 0.4 }).expect(200);
-    expect(body).toMatchObject({
+  it('switches a dealership to Claude, using the provider default model unless one is given', async () => {
+    const switched = await call('patch').send({ provider: 'anthropic' }).expect(200);
+    expect(switched.body).toMatchObject({
       isDefault: false,
-      settings: { model: 'gpt-4o', temperature: 0.4, maxOutputTokens: 800 },
+      settings: { provider: 'anthropic', model: 'claude-opus-5-5' },
     });
-    expect((await call('get', 'admin-b').expect(200)).body.isDefault).toBe(true);
+    const chosen = await call('patch')
+      .send({ model: 'claude-haiku-4-5', temperature: 0.4 })
+      .expect(200);
+    expect(chosen.body.settings).toEqual({
+      provider: 'anthropic',
+      model: 'claude-haiku-4-5',
+      temperature: 0.4,
+      maxOutputTokens: 800,
+    });
+    // Another dealership keeps its own settings.
+    expect((await call('get', 'admin-b').expect(200)).body.settings.provider).toBe('openai');
     expect(
       await prisma.auditLog.count({ where: { dealershipId: A, action: 'ai_settings.updated' } }),
-    ).toBe(1);
+    ).toBe(2);
   });
 
-  it('rejects unknown models, bad values and other roles', async () => {
-    await call('patch').send({ model: 'some-other-model' }).expect(400);
+  it('refuses providers without a platform key, models of another provider, and bad values', async () => {
+    const unavailable = await call('patch').send({ provider: 'groq' }).expect(400);
+    expect(unavailable.body.code).toBe('AI_PROVIDER_UNAVAILABLE');
+    const mismatch = await call('patch')
+      .send({ provider: 'openai', model: 'claude-opus-5-5' })
+      .expect(400);
+    expect(mismatch.body).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      details: [{ path: 'model' }],
+    });
+    await call('patch').send({ provider: 'some-llm' }).expect(400);
     await call('patch').send({ temperature: 2 }).expect(400);
     await call('patch').send({}).expect(400);
+    // Nothing above changed the stored settings.
+    expect((await call('get').expect(200)).body.settings.model).toBe('claude-haiku-4-5');
+  });
+
+  it('is for dealership admins only', async () => {
     await call('get', 'manager').expect(403);
     await call('patch', 'manager').send({ temperature: 0 }).expect(403);
   });
