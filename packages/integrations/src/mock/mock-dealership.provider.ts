@@ -1,3 +1,4 @@
+import { normalizePhone } from '@dealership/config';
 import type { PrismaClient, Prisma } from '@dealership/database';
 import type {
   Appointment,
@@ -31,12 +32,6 @@ export type ProviderDb = Pick<
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
-
-/** North American numbers are stored as +1XXXXXXXXXX. */
-function normalizePhone(phone: string): string | undefined {
-  const digits = phone.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
-  return /^\d{10}$/.test(digits) ? `+1${digits}` : undefined;
-}
 
 function isForeignKeyViolation(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === 'P2003';

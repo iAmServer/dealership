@@ -9,6 +9,7 @@ import { loginSchema } from './auth.schemas.js';
 import { AuthService, type Session } from './auth.service.js';
 import { CurrentPrincipal } from './current-principal.decorator.js';
 import { AuthenticatedOnly } from './permissions.decorator.js';
+import { NotAudited } from '../audit/audited.decorator.js';
 import { Public } from './public.decorator.js';
 
 @Controller('auth')
@@ -20,6 +21,7 @@ export class AuthController {
 
   @Public()
   @Post('login')
+  @NotAudited('AuthService writes auth.* events')
   @HttpCode(200)
   async login(
     @Body(new ZodValidationPipe(loginSchema)) body: LoginRequest,
@@ -31,6 +33,7 @@ export class AuthController {
 
   @Public()
   @Post('refresh')
+  @NotAudited('AuthService writes auth.* events')
   @HttpCode(200)
   async refresh(
     @Req() req: Request,
@@ -50,6 +53,7 @@ export class AuthController {
   /** Public so a user with an expired access token can still sign out. */
   @Public()
   @Post('logout')
+  @NotAudited('AuthService writes auth.* events')
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     await this.auth.logout(this.refreshCookie(req), req.ip ?? 'unknown');

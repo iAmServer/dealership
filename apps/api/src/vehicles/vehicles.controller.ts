@@ -1,7 +1,6 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
-import type { AuthPrincipal, Page, Vehicle } from '@dealership/types';
-import type { Request } from 'express';
-import { CurrentPrincipal } from '../auth/current-principal.decorator.js';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import type { Page, Vehicle } from '@dealership/types';
+import { Audited } from '../audit/audited.decorator.js';
 import { RequirePermissions } from '../auth/permissions.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { CurrentTenant } from '../tenancy/current-tenant.decorator.js';
@@ -37,30 +36,22 @@ export class VehiclesController {
 
   @Post()
   @RequirePermissions('inventory:manage')
+  @Audited('vehicle.created', 'Vehicle')
   create(
     @CurrentTenant() tenant: TenantContext,
-    @CurrentPrincipal() principal: AuthPrincipal,
     @Body(new ZodValidationPipe(createVehicleSchema)) body: CreateVehicleInput,
-    @Req() req: Request,
   ): Promise<Vehicle> {
-    return this.vehicles.create(tenant.dealershipId, body, {
-      userId: principal.userId,
-      ipAddress: req.ip,
-    });
+    return this.vehicles.create(tenant.dealershipId, body);
   }
 
   @Patch(':id')
   @RequirePermissions('inventory:manage')
+  @Audited('vehicle.updated', 'Vehicle')
   update(
     @CurrentTenant() tenant: TenantContext,
-    @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(updateVehicleSchema)) body: UpdateVehicleInput,
-    @Req() req: Request,
   ): Promise<Vehicle> {
-    return this.vehicles.update(tenant.dealershipId, id, body, {
-      userId: principal.userId,
-      ipAddress: req.ip,
-    });
+    return this.vehicles.update(tenant.dealershipId, id, body);
   }
 }

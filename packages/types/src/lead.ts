@@ -31,3 +31,19 @@ export interface UpdateLeadRequest {
   assignedUserId?: string | null;
   notes?: string | null;
 }
+
+export type LeadActivityType =
+  'CREATED' | 'STATUS_CHANGED' | 'ASSIGNED' | 'VEHICLE_CHANGED' | 'NOTE_ADDED';
+
+export interface LeadActivity {
+  id: string;
+  leadId: string;
+  type: LeadActivityType;
+  /** USER for staff, AI for agents (Phase 4+), SYSTEM for automation. */
+  actorType: 'USER' | 'AI' | 'SYSTEM';
+  actor?: { id: string; firstName: string; lastName: string };
+  fromValue?: string;
+  toValue?: string;
+  note?: string;
+  createdAt: string;
+}

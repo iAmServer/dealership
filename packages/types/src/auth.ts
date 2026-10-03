@@ -25,6 +25,7 @@ export type Permission =
   | 'customers:manage'
   | 'leads:read'
   | 'leads:manage'
+  | 'leads:assign'
   | 'appointments:read'
   | 'appointments:manage'
   | 'test_drives:create'

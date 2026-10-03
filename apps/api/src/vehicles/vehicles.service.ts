@@ -2,7 +2,6 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import type { Prisma } from '@dealership/database';
 import { toVehicle } from '@dealership/integrations';
 import type { Page, Vehicle } from '@dealership/types';
-import { AuditService } from '../audit/audit.service.js';
 import { apiError } from '../common/api-error.js';
 import { notFound } from '../common/not-found.js';
 import { contains, skipTake, toPage } from '../common/pagination.js';
@@ -13,11 +12,6 @@ import type {
   VehicleListParams,
 } from './vehicles.schemas.js';
 
-export interface Actor {
-  userId: string;
-  ipAddress?: string;
-}
-
 function isUniqueViolation(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === 'P2002';
 }
@@ -25,10 +19,7 @@ function isUniqueViolation(error: unknown): boolean {
 /** Reads the local synchronized inventory table (SPEC §8, §29). */
 @Injectable()
 export class VehiclesService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly audit: AuditService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async list(dealershipId: string, query: VehicleListParams): Promise<Page<Vehicle>> {
     const where: Prisma.VehicleWhereInput = {
@@ -61,27 +52,20 @@ export class VehiclesService {
     return toVehicle(row);
   }
 
-  async create(dealershipId: string, input: CreateVehicleInput, actor: Actor): Promise<Vehicle> {
+  async create(dealershipId: string, input: CreateVehicleInput): Promise<Vehicle> {
     await this.assertLocallyManaged(dealershipId);
     const row = await this.withUniqueCheck(() =>
       this.prisma.vehicle.create({ data: { ...input, dealershipId, source: 'MOCK' } }),
     );
-    await this.record('vehicle.created', dealershipId, row.id, input, actor);
     return toVehicle(row);
   }
 
-  async update(
-    dealershipId: string,
-    id: string,
-    input: UpdateVehicleInput,
-    actor: Actor,
-  ): Promise<Vehicle> {
+  async update(dealershipId: string, id: string, input: UpdateVehicleInput): Promise<Vehicle> {
     await this.assertLocallyManaged(dealershipId);
     const { count } = await this.withUniqueCheck(() =>
       this.prisma.vehicle.updateMany({ where: { id, dealershipId }, data: input }),
     );
     if (count === 0) throw notFound('Vehicle');
-    await this.record('vehicle.updated', dealershipId, id, input, actor);
     return this.get(dealershipId, id);
   }
 
@@ -109,24 +93,5 @@ export class VehiclesService {
       }
       throw error;
     }
-  }
-
-  private record(
-    action: string,
-    dealershipId: string,
-    vehicleId: string,
-    changes: object,
-    actor: Actor,
-  ) {
-    return this.audit.record({
-      action,
-      actorType: 'USER',
-      actorUserId: actor.userId,
-      dealershipId,
-      entityType: 'Vehicle',
-      entityId: vehicleId,
-      changes: JSON.parse(JSON.stringify(changes)),
-      ipAddress: actor.ipAddress,
-    });
   }
 }
