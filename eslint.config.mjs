@@ -1,0 +1,33 @@
+import js from '@eslint/js';
+import nextVitals from 'eslint-config-next/core-web-vitals';
+import prettier from 'eslint-config-prettier';
+import { defineConfig, globalIgnores } from 'eslint/config';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+// The single ESLint config for the whole monorepo. Add app-specific rules as
+// directory-scoped blocks here rather than new config files in each app.
+export default defineConfig([
+  globalIgnores(['**/dist/**', '**/.next/**', '**/coverage/**', '**/next-env.d.ts']),
+  js.configs.recommended,
+  tseslint.configs.recommended,
+  {
+    languageOptions: { globals: globals.node },
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/consistent-type-imports': 'error',
+    },
+  },
+  {
+    files: ['apps/web/**/*.{ts,tsx}'],
+    extends: [nextVitals],
+    settings: { next: { rootDir: 'apps/web' } },
+  },
+  {
+    // Nest resolves constructor dependencies from emitted type metadata, so
+    // type-only imports would break dependency injection.
+    files: ['apps/api/**/*.ts'],
+    rules: { '@typescript-eslint/consistent-type-imports': 'off' },
+  },
+  prettier,
+]);

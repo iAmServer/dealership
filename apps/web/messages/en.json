@@ -1,0 +1,19 @@
+{
+  "Metadata": {
+    "title": "Dealership AI",
+    "description": "AI platform for automotive dealerships"
+  },
+  "Home": {
+    "heading": "Dealership AI",
+    "intro": "The platform foundation is running. Sign-in and the staff dashboard arrive in the next stages.",
+    "apiStatus": "API status",
+    "apiOk": "Online",
+    "apiDown": "Unreachable",
+    "apiChecking": "Checking…"
+  },
+  "LanguageSwitcher": {
+    "label": "Language",
+    "en": "English",
+    "fr-CA": "Français"
+  }
+}
