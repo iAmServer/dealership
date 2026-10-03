@@ -40,6 +40,23 @@ export const updateDocumentSchema = z
   .strict()
   .refine((value) => Object.keys(value).length > 0, 'Nothing to update');
 
+export const searchSchema = z
+  .object({
+    query: z.string().trim().min(1).max(500),
+    topK: z.number().int().min(1).max(20).optional(),
+    documentTypes: z
+      .array(z.enum(['WEBSITE', 'PDF', 'DOCX', 'TEXT', 'FAQ', 'INTERNAL_DOCUMENT']))
+      .min(1)
+      .optional(),
+    languages: z
+      .array(z.enum(['en', 'fr-CA']))
+      .min(1)
+      .optional(),
+    minScore: z.number().min(-1).max(1).optional(),
+  })
+  .strict();
+
+export type SearchInput = z.infer<typeof searchSchema>;
 export type CreateSourceInput = z.infer<typeof createSourceSchema>;
 export type UpdateSourceInput = z.infer<typeof updateSourceSchema>;
 export type UploadFields = z.infer<typeof uploadFieldsSchema>;

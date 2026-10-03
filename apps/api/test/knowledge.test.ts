@@ -240,3 +240,65 @@ describe('knowledge sources and uploads (integration — needs PostgreSQL and Re
     await call('get', `/knowledge/sources/${sourceId}`).expect(404);
   });
 });
+
+describe('POST /knowledge/search (integration)', () => {
+  const vector = (dealershipId: string, documentId: string, text: string, language: string) => ({
+    id: vectorId(documentId, 0),
+    text,
+    metadata: {
+      dealershipId,
+      documentId,
+      sourceId: 'src',
+      documentType: 'FAQ' as const,
+      title: documentId,
+      chunkIndex: 0,
+      language,
+    },
+  });
+
+  beforeAll(async () => {
+    await vectorStores(A).upsert([
+      vector(A, 'warranty-en', 'Every new vehicle has a five year powertrain warranty.', 'en'),
+      vector(A, 'warranty-fr', 'Chaque véhicule neuf a une garantie de cinq ans.', 'fr-CA'),
+    ]);
+    await vectorStores(B).upsert([
+      vector(B, 'warranty-b', 'Our powertrain warranty lasts ten years.', 'en'),
+    ]);
+  });
+
+  it("returns the caller's dealership's chunks with scores and metadata", async () => {
+    const { body } = await call('post', '/knowledge/search')
+      .send({ query: 'powertrain warranty', topK: 5 })
+      .expect(200);
+    const ids = body.results.map(
+      (r: { metadata: { documentId: string } }) => r.metadata.documentId,
+    );
+    expect(ids).toContain('warranty-en');
+    expect(ids).not.toContain('warranty-b');
+    expect(body.results[0]).toMatchObject({
+      score: expect.any(Number),
+      text: expect.any(String),
+      metadata: { dealershipId: A, documentType: 'FAQ' },
+    });
+  });
+
+  it('applies language and type filters, and validates the request', async () => {
+    const { body } = await call('post', '/knowledge/search')
+      .send({ query: 'garantie', languages: ['fr-CA'] })
+      .expect(200);
+    expect(
+      body.results.map((r: { metadata: { language: string } }) => r.metadata.language),
+    ).toEqual(['fr-CA']);
+    const none = await call('post', '/knowledge/search')
+      .send({ query: 'warranty', documentTypes: ['WEBSITE'] })
+      .expect(200);
+    expect(none.body.results).toEqual([]);
+    await call('post', '/knowledge/search').send({ query: ' ' }).expect(400);
+    await call('post', '/knowledge/search').send({ query: 'x', topK: 50 }).expect(400);
+    await call('post', '/knowledge/search').send({ query: 'x', dealershipId: B }).expect(400);
+  });
+
+  it('is for knowledge managers only', async () => {
+    await call('post', '/knowledge/search', 'manager').send({ query: 'warranty' }).expect(403);
+  });
+});

@@ -51,3 +51,4 @@ export {
 export { extractPage, languageFromTag, type ExtractedPage } from './rag/crawler/extract.js';
 export { parseRobots, type RobotsRules } from './rag/crawler/robots.js';
 export { isAllowedHost, normalizeUrl } from './rag/crawler/url.js';
+export { KnowledgeRetriever, type KnowledgeChunk } from './rag/retriever/knowledge-retriever.js';

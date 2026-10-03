@@ -13,20 +13,23 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import type {
   KnowledgeDocumentSummary,
+  KnowledgeSearchResponse,
   KnowledgeSourceDetail,
   KnowledgeSourceSummary,
 } from '@dealership/types';
-import { Audited } from '../audit/audited.decorator.js';
+import { Audited, NotAudited } from '../audit/audited.decorator.js';
 import { RequirePermissions } from '../auth/permissions.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { CurrentTenant } from '../tenancy/current-tenant.decorator.js';
 import type { TenantContext } from '../tenancy/tenant-context.js';
 import {
   createSourceSchema,
+  searchSchema,
   updateDocumentSchema,
   updateSourceSchema,
   uploadFieldsSchema,
   type CreateSourceInput,
+  type SearchInput,
   type UpdateDocumentInput,
   type UpdateSourceInput,
   type UploadFields,
@@ -41,6 +44,18 @@ export class KnowledgeController {
     private readonly knowledge: KnowledgeService,
     private readonly websites: WebsiteSourcesService,
   ) {}
+
+  /** Internal: shows what retrieval returns for a question, with scores (debugging, SPEC §25). */
+  @Post('search')
+  @HttpCode(200)
+  @RequirePermissions('knowledge:manage')
+  @NotAudited('Read-only search; nothing changes')
+  search(
+    @CurrentTenant() tenant: TenantContext,
+    @Body(new ZodValidationPipe(searchSchema)) body: SearchInput,
+  ): Promise<KnowledgeSearchResponse> {
+    return this.knowledge.search(tenant.dealershipId, body);
+  }
 
   @Get('sources')
   @RequirePermissions('knowledge:read')
