@@ -14,6 +14,8 @@ export default defineConfig([
     '**/coverage/**',
     '**/next-env.d.ts',
     'packages/database/src/generated/**',
+    '**/playwright-report/**',
+    '**/test-results/**',
   ]),
   js.configs.recommended,
   tseslint.configs.recommended,

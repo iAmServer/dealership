@@ -1,0 +1,70 @@
+'use client';
+
+import type { Vehicle } from '@dealership/types';
+import { useTranslations } from 'next-intl';
+import { Badge } from '@/components/ui/Badge';
+import { DetailList } from '@/components/ui/DetailList';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { QueryState } from '@/components/ui/QueryState';
+import uiStyles from '@/components/ui/ui.module.scss';
+import { useApiQuery } from '@/hooks/useApiQuery';
+import { useFormat } from '@/hooks/useFormat';
+import { Link } from '@/i18n/navigation';
+import { VEHICLE_STATUS_TONE, vehicleName } from '@/lib/format';
+
+export function VehicleDetailView({ id }: { id: string }) {
+  const t = useTranslations('Vehicles');
+  const tCommon = useTranslations('Common');
+  const tStatus = useTranslations('Enums.VehicleStatus');
+  const tCondition = useTranslations('Enums.VehicleCondition');
+  const format = useFormat();
+  const query = useApiQuery<Vehicle>(`/vehicles/${encodeURIComponent(id)}`);
+
+  return (
+    <QueryState query={query}>
+      {(v) => (
+        <>
+          <PageHeader title={vehicleName(v)}>
+            <Link href="/vehicles">{tCommon('backToList')}</Link>
+          </PageHeader>
+          <section className={uiStyles.card}>
+            <DetailList
+              items={[
+                [
+                  t('status'),
+                  <Badge key="status" tone={VEHICLE_STATUS_TONE[v.status]}>
+                    {tStatus(v.status)}
+                  </Badge>,
+                ],
+                [t('condition'), tCondition(v.condition)],
+                [t('price'), format.money(v.price)],
+                [t('msrp'), format.money(v.msrp)],
+                [
+                  t('mileage'),
+                  v.mileage === undefined ? '—' : t('km', { value: format.number(v.mileage) }),
+                ],
+                [t('stock'), v.stockNumber ?? '—'],
+                [t('vin'), v.vin],
+                [t('bodyStyle'), v.bodyStyle ?? '—'],
+                [t('exterior'), v.exteriorColor ?? '—'],
+                [t('interior'), v.interiorColor ?? '—'],
+              ]}
+            />
+          </section>
+          <section className={uiStyles.card}>
+            <h2>{t('features')}</h2>
+            {v.features.length ? (
+              <ul>
+                {v.features.map((feature) => (
+                  <li key={feature}>{feature}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className={uiStyles.muted}>{t('noFeatures')}</p>
+            )}
+          </section>
+        </>
+      )}
+    </QueryState>
+  );
+}

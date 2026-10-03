@@ -41,20 +41,27 @@ export async function createUser(
   return user.id;
 }
 
-/** Removes everything a test created. Audit rows reference users and dealerships, so they go first. */
+/** Removes everything a test created, children before parents. */
 export async function cleanup(
   prisma: PrismaClient,
   dealershipIds: string[],
   emails: string[],
 ): Promise<void> {
   const users = await prisma.user.findMany({
-    where: { email: { in: emails } },
+    where: { OR: [{ email: { in: emails } }, { dealershipId: { in: dealershipIds } }] },
     select: { id: true },
   });
   const userIds = users.map((user) => user.id);
+  const owned = { where: { dealershipId: { in: dealershipIds } } };
   await prisma.auditLog.deleteMany({
     where: { OR: [{ dealershipId: { in: dealershipIds } }, { actorUserId: { in: userIds } }] },
   });
+  await prisma.appointment.deleteMany(owned);
+  await prisma.serviceRecord.deleteMany(owned);
+  await prisma.lead.deleteMany(owned);
+  await prisma.customerVehicle.deleteMany(owned);
+  await prisma.customer.deleteMany(owned);
+  await prisma.vehicle.deleteMany(owned);
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   await prisma.dealership.deleteMany({ where: { id: { in: dealershipIds } } });
 }

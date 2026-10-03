@@ -5,5 +5,6 @@ export * from './customer.js';
 export * from './dealership.js';
 export * from './inventory.js';
 export * from './lead.js';
+export * from './listing.js';
 export * from './locale.js';
 export * from './service.js';
