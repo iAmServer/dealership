@@ -1,3 +1,4 @@
+/** Maps database rows to domain types. Shared by the mock provider and the API read endpoints. */
 import { DEFAULT_LOCALE, isLocale } from '@dealership/config';
 import type * as Db from '@dealership/database';
 import type { Appointment, Customer, Lead, ServiceRecord, Vehicle } from '@dealership/types';

@@ -3,17 +3,186 @@
     "title": "Dealership AI",
     "description": "AI platform for automotive dealerships"
   },
-  "Home": {
-    "heading": "Dealership AI",
-    "intro": "The platform foundation is running. Sign-in and the staff dashboard arrive in the next stages.",
-    "apiStatus": "API status",
-    "apiOk": "Online",
-    "apiDown": "Unreachable",
-    "apiChecking": "Checking…"
+  "Common": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "empty": "Nothing to show yet.",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {pages}",
+    "results": "{total, plural, =0 {No results} one {# result} other {# results}}",
+    "notSet": "—",
+    "all": "All",
+    "search": "Search",
+    "demoData": "Demo data",
+    "backToList": "Back to list",
+    "details": "Details",
+    "notFound": "We couldn't find that record."
+  },
+  "Errors": {
+    "AUTH_INVALID_CREDENTIALS": "That email and password don't match.",
+    "AUTH_UNAUTHENTICATED": "Your session has ended. Please sign in again.",
+    "AUTH_REFRESH_INVALID": "Your session has ended. Please sign in again.",
+    "AUTH_FORBIDDEN": "You don't have access to this.",
+    "TENANT_REQUIRED": "Choose a dealership first.",
+    "NOT_FOUND": "We couldn't find that record.",
+    "VALIDATION_FAILED": "Some of the information isn't valid.",
+    "RATE_LIMITED": "Too many attempts. Wait a few minutes and try again.",
+    "NETWORK": "Can't reach the server. Check your connection.",
+    "UNKNOWN": "Something went wrong. Please try again."
+  },
+  "Login": {
+    "title": "Sign in",
+    "subtitle": "Staff access to the dealership dashboard",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…"
+  },
+  "Nav": {
+    "dashboard": "Dashboard",
+    "conversations": "Conversations",
+    "leads": "Leads",
+    "customers": "Customers",
+    "inventory": "Inventory",
+    "appointments": "Appointments",
+    "service": "Service",
+    "knowledge": "Knowledge",
+    "aiActivity": "AI activity",
+    "settings": "Settings",
+    "comingSoon": "Coming soon",
+    "menu": "Menu",
+    "signOut": "Sign out"
+  },
+  "Roles": {
+    "SUPER_ADMIN": "Super admin",
+    "DEALERSHIP_ADMIN": "Dealership admin",
+    "SALES_MANAGER": "Sales manager",
+    "SALES_AGENT": "Sales agent",
+    "SERVICE_MANAGER": "Service manager",
+    "SERVICE_ADVISOR": "Service advisor",
+    "FINANCE_USER": "Finance"
   },
   "LanguageSwitcher": {
     "label": "Language",
     "en": "English",
     "fr-CA": "Français"
+  },
+  "Dashboard": {
+    "title": "Dashboard",
+    "availableVehicles": "Available vehicles",
+    "newLeads": "New leads",
+    "upcomingAppointments": "Upcoming appointments",
+    "customers": "Customers",
+    "dealership": "Dealership",
+    "address": "Address",
+    "phone": "Phone",
+    "email": "Email",
+    "website": "Website",
+    "timeZone": "Time zone",
+    "languages": "Languages"
+  },
+  "Vehicles": {
+    "title": "Inventory",
+    "searchPlaceholder": "VIN, stock number, make or model",
+    "stock": "Stock #",
+    "vehicle": "Vehicle",
+    "condition": "Condition",
+    "status": "Status",
+    "price": "Price",
+    "msrp": "MSRP",
+    "mileage": "Mileage",
+    "km": "{value} km",
+    "vin": "VIN",
+    "bodyStyle": "Body style",
+    "exterior": "Exterior",
+    "interior": "Interior",
+    "features": "Features",
+    "noFeatures": "No features listed."
+  },
+  "Customers": {
+    "title": "Customers",
+    "searchPlaceholder": "Name, email or phone",
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone",
+    "language": "Language",
+    "vehicles": "Vehicles",
+    "noVehicles": "No vehicles on file.",
+    "vin": "VIN",
+    "mileage": "Mileage"
+  },
+  "Leads": {
+    "title": "Leads",
+    "created": "Created",
+    "customer": "Customer",
+    "vehicle": "Vehicle of interest",
+    "status": "Status",
+    "source": "Source",
+    "assignedTo": "Assigned to",
+    "unassigned": "Unassigned",
+    "notes": "Notes"
+  },
+  "Appointments": {
+    "title": "Appointments",
+    "when": "When",
+    "upcoming": "Upcoming",
+    "past": "Past",
+    "starts": "Starts",
+    "ends": "Ends",
+    "type": "Type",
+    "customer": "Customer",
+    "vehicle": "Vehicle",
+    "status": "Status",
+    "assignedTo": "Assigned to",
+    "notes": "Notes"
+  },
+  "Enums": {
+    "VehicleStatus": {
+      "AVAILABLE": "Available",
+      "RESERVED": "Reserved",
+      "SOLD": "Sold",
+      "IN_TRANSIT": "In transit",
+      "UNAVAILABLE": "Unavailable"
+    },
+    "VehicleCondition": {
+      "NEW": "New",
+      "USED": "Used",
+      "CERTIFIED": "Certified pre-owned"
+    },
+    "LeadStatus": {
+      "NEW": "New",
+      "CONTACTED": "Contacted",
+      "QUALIFIED": "Qualified",
+      "APPOINTMENT_SET": "Appointment set",
+      "WON": "Won",
+      "LOST": "Lost"
+    },
+    "LeadSource": {
+      "WEB_CHAT": "Web chat",
+      "SMS": "SMS",
+      "VOICE": "Phone (AI)",
+      "WEBSITE_FORM": "Website form",
+      "PHONE": "Phone",
+      "WALK_IN": "Walk-in",
+      "REFERRAL": "Referral",
+      "OTHER": "Other"
+    },
+    "AppointmentType": {
+      "SALES_VISIT": "Sales visit",
+      "TEST_DRIVE": "Test drive",
+      "SERVICE": "Service"
+    },
+    "AppointmentStatus": {
+      "SCHEDULED": "Scheduled",
+      "CONFIRMED": "Confirmed",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled",
+      "NO_SHOW": "No-show"
+    },
+    "Locale": {
+      "en": "English",
+      "fr-CA": "French"
+    }
   }
 }

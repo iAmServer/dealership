@@ -1,13 +1,37 @@
 :root {
-  color-scheme: light dark;
-  --color-bg: #ffffff;
+  color-scheme: light;
+  --color-bg: #f5f6f8;
+  --color-surface: #ffffff;
   --color-fg: #111827;
+  --color-muted: #5b6474;
+  --color-border: #dfe3ea;
+  --color-accent: #b4142d;
+  --color-accent-fg: #ffffff;
+  --color-negative: #b42318;
+  --color-badge-neutral: #e9ecf1;
+  --color-badge-positive: #d8f2e0;
+  --color-badge-warning: #fdefc8;
+  --color-badge-negative: #fbdcd9;
+  --color-badge-info: #dbe8fb;
+  --radius: 8px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #0b0f17;
-    --color-fg: #e5e7eb;
+    color-scheme: dark;
+    --color-bg: #0e1116;
+    --color-surface: #161b22;
+    --color-fg: #e6e9ef;
+    --color-muted: #9aa4b2;
+    --color-border: #2a313c;
+    --color-accent: #ff6b7f;
+    --color-accent-fg: #0e1116;
+    --color-negative: #ff8a80;
+    --color-badge-neutral: #2a313c;
+    --color-badge-positive: #1d3b2a;
+    --color-badge-warning: #463a13;
+    --color-badge-negative: #4a1f1c;
+    --color-badge-info: #1c2f4a;
   }
 }
 
@@ -17,7 +41,15 @@
 
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
   background: var(--color-bg);
   color: var(--color-fg);
+}
+
+a {
+  color: inherit;
 }

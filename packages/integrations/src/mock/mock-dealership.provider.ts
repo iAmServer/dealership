@@ -15,7 +15,13 @@ import type {
 } from '@dealership/types';
 import { DealershipProviderError, type DealershipProvider } from '../dealership-provider.js';
 import { findOpenSlots, searchWindowTooLong, type ScheduleRules } from './availability.js';
-import { toAppointment, toCustomer, toLead, toServiceRecord, toVehicle } from './mappers.js';
+import {
+  toAppointment,
+  toCustomer,
+  toLead,
+  toServiceRecord,
+  toVehicle,
+} from '../domain-mappers.js';
 
 /** Works with the full client or a transaction client. */
 export type ProviderDb = Pick<

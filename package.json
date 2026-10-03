@@ -14,6 +14,7 @@
     "typecheck": "pnpm build:packages && pnpm -r typecheck",
     "lint": "eslint .",
     "test": "pnpm build:packages && pnpm -r test",
+    "test:e2e": "pnpm --filter @dealership/web e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "pnpm --filter @dealership/database generate",

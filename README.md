@@ -43,21 +43,22 @@ pnpm db:seed              # fictional demo data
 pnpm dev                  # web, api and worker together
 ```
 
-Then open http://localhost:3000. You'll be redirected to `/en` or `/fr` based on your browser language.
+Then open http://localhost:3000 and sign in with one of the [demo logins](#demo-data). You'll be redirected to `/en` or `/fr` based on your browser language.
 
-| Command                             | What it does                                                                             |
-| ----------------------------------- | ---------------------------------------------------------------------------------------- |
-| `pnpm dev`                          | Builds shared packages, then runs web, API and worker in watch mode                      |
-| `pnpm build`                        | Production build of every package and app                                                |
-| `pnpm lint`                         | ESLint across the whole repo (single root config)                                        |
-| `pnpm format` / `pnpm format:check` | Prettier                                                                                 |
-| `pnpm typecheck`                    | TypeScript across the whole repo                                                         |
-| `pnpm test`                         | Unit and integration tests. Needs PostgreSQL and Redis running; applies migrations first |
-| `pnpm db:migrate`                   | Apply migrations; after a schema change, also creates a new migration                    |
-| `pnpm db:seed`                      | Load fictional demo data. Safe to re-run: it only inserts missing records                |
-| `pnpm db:deploy`                    | Apply existing migrations only (CI / production)                                         |
-| `pnpm db:reset`                     | Drop and recreate the local database                                                     |
-| `pnpm db:studio`                    | Browse the database in Prisma Studio                                                     |
+| Command                             | What it does                                                                                                    |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                          | Builds shared packages, then runs web, API and worker in watch mode                                             |
+| `pnpm build`                        | Production build of every package and app                                                                       |
+| `pnpm lint`                         | ESLint across the whole repo (single root config)                                                               |
+| `pnpm format` / `pnpm format:check` | Prettier                                                                                                        |
+| `pnpm typecheck`                    | TypeScript across the whole repo                                                                                |
+| `pnpm test`                         | Unit and integration tests. Needs PostgreSQL and Redis running; applies migrations first                        |
+| `pnpm test:e2e`                     | Playwright end-to-end tests (English and French). Needs a seeded database; reuses `pnpm dev` servers if running |
+| `pnpm db:migrate`                   | Apply migrations; after a schema change, also creates a new migration                                           |
+| `pnpm db:seed`                      | Load fictional demo data. Safe to re-run: it only inserts missing records                                       |
+| `pnpm db:deploy`                    | Apply existing migrations only (CI / production)                                                                |
+| `pnpm db:reset`                     | Drop and recreate the local database                                                                            |
+| `pnpm db:studio`                    | Browse the database in Prisma Studio                                                                            |
 
 ## Demo data
 
