@@ -252,6 +252,9 @@ importers:
       docx:
         specifier: ^9.8.1
         version: 9.8.1
+      dotenv:
+        specifier: ^17.4.2
+        version: 17.4.2
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -277,6 +280,12 @@ importers:
 
   packages/database:
     dependencies:
+      '@dealership/config':
+        specifier: workspace:*
+        version: link:../config
+      '@dealership/types':
+        specifier: workspace:*
+        version: link:../types
       '@prisma/adapter-pg':
         specifier: ~7.10.0
         version: 7.10.0

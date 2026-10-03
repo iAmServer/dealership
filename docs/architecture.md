@@ -170,6 +170,20 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
 - Uploads go through the web app's `/api` rewrite. `proxyClientMaxBodySize` (25 MB) is above the API's 20 MB
   limit, so the API itself answers `413 FILE_TOO_LARGE`. The form also refuses larger files before sending.
 
+## AI runtime (Phase 4)
+
+- **State**: `DealershipAgentState` (`packages/ai/src/agent/state.ts`) is SPEC §12 plus `locale`, as plain data.
+  `dealershipId`, `conversationId` and `channel` are fixed for a run, and a node that changes them throws.
+- **Checkpoints**: LangGraph's Postgres saver keeps graph state in its own `langgraph` schema, outside Prisma's
+  tables. Thread ids are `dealershipId:conversationId` (`threadIdFor`), so tenants never share a thread.
+- **Language** (ADR-0007): the conversation language is detected on the first message and follows the customer.
+  Prompts are written in English with an explicit reply-language instruction, and are versioned and immutable.
+- **Models**: each dealership picks from an allowlist (`AI_MODELS`) through `GET`/`PATCH /ai/settings`
+  (`dealership:manage`). Stored values are clamped, and without an OpenAI key no model is built.
+- **Observability** (SPEC §31): `withAIRun` records an `AIRun` with status, latency, token usage (summed over
+  every model call) and prompt version, plus `AgentEvent`s. The Prisma recorder redacts secret-looking keys
+  in payloads with the same rule as the audit log.
+
 ## Languages
 
 `en` and `fr-CA` everywhere (SPEC §46): URL prefixes `/en` and `/fr`, message catalogs with a key-parity test,

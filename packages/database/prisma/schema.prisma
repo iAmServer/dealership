@@ -213,6 +213,7 @@ model Dealership {
   messages                Message[]
   knowledgeSources        KnowledgeSource[]
   crawlRuns               CrawlRun[]
+  aiSettings              AISettings?
   documents               Document[]
   documentChunks          DocumentChunk[]
   departmentHours         DepartmentHours[]
@@ -672,6 +673,8 @@ model AIRun {
   conversationId   String?
   agent            AgentType
   model            String
+  /// `id@vN` of the system prompt used (ADR-0007).
+  promptVersion    String?
   status           AIRunStatus @default(RUNNING)
   startedAt        DateTime    @default(now())
   completedAt      DateTime?
@@ -779,4 +782,17 @@ model CrawlRun {
   knowledgeSource KnowledgeSource @relation(fields: [dealershipId, knowledgeSourceId], references: [dealershipId, id], onDelete: Cascade)
 
   @@index([dealershipId, knowledgeSourceId, startedAt])
+}
+
+/// A dealership's model choice (Stage 4.1). Missing row = platform defaults.
+model AISettings {
+  dealershipId    String   @id
+  /// One of AI_MODELS (@dealership/config).
+  model           String
+  temperature     Float
+  maxOutputTokens Int
+  updatedById     String?
+  updatedAt       DateTime @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
 }

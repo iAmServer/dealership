@@ -50,3 +50,47 @@ export interface AIModelSettings {
   temperature: number;
   maxOutputTokens: number;
 }
+
+export interface TokenUsage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
+export interface AIRunStart {
+  dealershipId: string;
+  conversationId?: string;
+  agent: AgentName;
+  model: string;
+  /** `id@vN` (ADR-0007). */
+  promptVersion?: string;
+}
+
+export interface AIRunOutcome {
+  status: 'SUCCEEDED' | 'FAILED';
+  usage?: TokenUsage;
+  latencyMs: number;
+  errorMessage?: string;
+}
+
+/** One recorded run (SPEC §31). Bound to its dealership; events and the outcome can't move it. */
+export interface AIRunHandle {
+  readonly id: string;
+  event(type: string, payload?: unknown): Promise<void>;
+  finish(outcome: AIRunOutcome): Promise<void>;
+}
+
+/** Port for recording AI runs; `@dealership/database` implements it with Prisma. */
+export interface AIRunRecorder {
+  start(run: AIRunStart): Promise<AIRunHandle>;
+}
+
+export interface AISettingsResponse {
+  settings: AIModelSettings;
+  /** Models a dealership may choose from. */
+  models: string[];
+  /** True when the dealership hasn't changed anything (platform defaults apply). */
+  isDefault: boolean;
+}
+
+export type UpdateAISettingsRequest = Partial<AIModelSettings>;

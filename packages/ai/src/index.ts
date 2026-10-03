@@ -77,3 +77,6 @@ export {
   createChatModel,
   resolveModelSettings,
 } from './models/chat-model.js';
+export { CHECKPOINT_SCHEMA, createCheckpointer } from './agent/checkpointer.js';
+export { withAIRun, type RunContext } from './observability/run.js';
+export { TokenUsageCollector } from './observability/usage.js';

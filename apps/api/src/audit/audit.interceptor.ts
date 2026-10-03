@@ -5,7 +5,7 @@ import type { Request } from 'express';
 import { from, mergeMap, type Observable } from 'rxjs';
 import { AUDIT_ACTION, type AuditMetadata } from './audited.decorator.js';
 import { AuditService } from './audit.service.js';
-import { redactSecrets } from './redact.js';
+import { redactSecrets } from '@dealership/config';
 
 /** Writes one audit event after each successful @Audited request. */
 @Injectable()
