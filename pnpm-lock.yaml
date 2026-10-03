@@ -47,6 +47,9 @@ importers:
       '@dealership/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@dealership/integrations':
+        specifier: workspace:*
+        version: link:../../packages/integrations
       '@dealership/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -211,6 +214,28 @@ importers:
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.3
+        version: 5.0.3(@types/node@22.20.5)(vite@8.3.2(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.105.1)(tsx@4.23.15))
+
+  packages/integrations:
+    dependencies:
+      '@dealership/config':
+        specifier: workspace:*
+        version: link:../config
+      '@dealership/database':
+        specifier: workspace:*
+        version: link:../database
+      '@dealership/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      dotenv:
+        specifier: ^17.0.0
+        version: 17.4.2
       typescript:
         specifier: ~6.0.3
         version: 6.0.3

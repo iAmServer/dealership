@@ -158,14 +158,16 @@ enum ActorType {
 // ─── Tenancy & users ────────────────────────────────────────────────────────
 
 model Dealership {
-  id               String   @id @default(cuid())
+  id               String     @id @default(cuid())
   name             String
-  slug             String   @unique
+  slug             String     @unique
   /// Seeded demo dealerships are flagged so they are never presented as real.
-  isDemo           Boolean  @default(false)
-  timeZone         String   @default("America/Moncton")
-  defaultLocale    String   @default("en")
-  supportedLocales String[] @default(["en", "fr-CA"])
+  isDemo           Boolean    @default(false)
+  /// Which DMS/CRM backs this dealership's inventory, customers and appointments (ADR-0002).
+  provider         DataSource @default(MOCK)
+  timeZone         String     @default("America/Moncton")
+  defaultLocale    String     @default("en")
+  supportedLocales String[]   @default(["en", "fr-CA"])
   phone            String?
   email            String?
   website          String?
@@ -173,8 +175,8 @@ model Dealership {
   city             String?
   province         String?
   postalCode       String?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
 
   users            User[]
   customers        Customer[]

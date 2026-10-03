@@ -11,6 +11,11 @@ export const apiEnvSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   /** Signs access tokens. At least 32 characters; never shared with the frontend. */
   JWT_SECRET: z.string().min(32),
+  /** Phase 10. While false, no dealership can use the Keyloop provider. */
+  KEYLOOP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;

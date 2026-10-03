@@ -29,7 +29,14 @@ describe('parseEnv', () => {
       DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
       JWT_SECRET: 'x'.repeat(32),
     };
-    expect(parseEnv(apiEnvSchema, valid)).toEqual({ ...valid, NODE_ENV: 'development' });
+    expect(parseEnv(apiEnvSchema, valid)).toEqual({
+      ...valid,
+      NODE_ENV: 'development',
+      KEYLOOP_ENABLED: false,
+    });
+    expect(parseEnv(apiEnvSchema, { ...valid, KEYLOOP_ENABLED: 'true' }).KEYLOOP_ENABLED).toBe(
+      true,
+    );
     expect(() =>
       parseEnv(apiEnvSchema, { ...valid, DATABASE_URL: 'mysql://localhost/db' }),
     ).toThrow(/DATABASE_URL/);
