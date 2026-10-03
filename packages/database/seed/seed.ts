@@ -23,9 +23,21 @@ type Db = Pick<
   | 'document'
   | 'departmentHours'
   | 'appointmentTypeSettings'
+  | 'chatWidget'
 >;
 
 const minutes = (hours: number, mins = 0) => hours * 60 + mins;
+
+/** Public widget key for the demo dealership's web chat (fixed, so local pages can embed it). */
+export const DEMO_WIDGET_KEY = 'wk_demo_rallye_nissan';
+
+async function seedChatWidget(db: Db, dealershipId: string): Promise<void> {
+  await db.chatWidget.upsert({
+    where: { dealershipId },
+    create: { dealershipId, key: DEMO_WIDGET_KEY },
+    update: {},
+  });
+}
 
 /** Fictional opening hours for the demo dealership (Stage 2.3 scheduling settings). */
 async function seedScheduling(db: Db, dealershipId: string): Promise<void> {
@@ -106,6 +118,7 @@ export async function seedDatabase(db: Db, now = new Date()): Promise<void> {
   const rallye = buildDealershipSeed(RALLYE_DEMO_NISSAN, now);
   await seedDealership(db, rallye, passwordHash);
   await seedScheduling(db, rallye.dealership.id);
+  await seedChatWidget(db, rallye.dealership.id);
   const knowledge = buildKnowledge(rallye.dealership.id, RALLYE_DEMO_NISSAN.dealership.website!);
   await insertMissing(knowledge.sources, (args) => db.knowledgeSource.upsert(args));
   // Originals before translations, so translationOfId always points at an existing row.

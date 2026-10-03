@@ -1,0 +1,131 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import type { ChatSession } from '@dealership/database';
+import type { ChatMessage, Locale, StartChatResponse } from '@dealership/types';
+import { createHash, randomBytes } from 'node:crypto';
+import { apiError } from '../common/api-error.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { ChatRateLimiter } from './chat-rate-limiter.js';
+import { CUSTOMER_VISIBLE_ROLES, toChatMessage } from './chat-mapping.js';
+import type { SendChatMessageInput, StartChatInput } from './chat.schemas.js';
+
+/** Sliding: a session stays valid for a day after the visitor's last message. */
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+export interface ChatRequestMeta {
+  clientIp: string;
+  origin?: string;
+}
+
+/**
+ * Anonymous web-chat sessions (Stage 4.3). The dealership comes from the widget
+ * key, never from the visitor; a session can only read and write its own
+ * conversation.
+ */
+@Injectable()
+export class ChatSessionService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly limiter: ChatRateLimiter,
+  ) {}
+
+  async start(input: StartChatInput, meta: ChatRequestMeta): Promise<StartChatResponse> {
+    const widget = await this.prisma.chatWidget.findUnique({
+      where: { key: input.widgetKey },
+      include: { dealership: true },
+    });
+    // A disabled or unknown widget looks the same: nothing to chat with.
+    if (!widget?.enabled)
+      throw new NotFoundException(apiError('NOT_FOUND', 'Chat is not available'));
+    const origin = meta.origin?.toLowerCase();
+    if (widget.allowedOrigins.length && (!origin || !widget.allowedOrigins.includes(origin)))
+      throw new ForbiddenException(
+        apiError('AUTH_FORBIDDEN', 'Chat is not enabled on this website'),
+      );
+    await this.limiter.assertSessionAllowed(meta.clientIp);
+
+    const { dealership } = widget;
+    const locale: Locale = input.locale ?? (dealership.defaultLocale === 'fr-CA' ? 'fr-CA' : 'en');
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+    const conversation = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.conversation.create({
+        data: { dealershipId: dealership.id, channel: 'WEB_CHAT', locale },
+      });
+      await tx.chatSession.create({
+        data: {
+          dealershipId: dealership.id,
+          conversationId: created.id,
+          tokenHash: hashToken(token),
+          ipAddress: meta.clientIp,
+          expiresAt,
+        },
+      });
+      return created;
+    });
+    return {
+      sessionToken: token,
+      conversationId: conversation.id,
+      locale,
+      dealershipName: dealership.name,
+      expiresAt: expiresAt.toISOString(),
+    };
+  }
+
+  /** The session for a token, or 401: unknown, expired, or its conversation was deleted. */
+  async authenticate(token: string | undefined): Promise<ChatSession> {
+    const session = token
+      ? await this.prisma.chatSession.findUnique({ where: { tokenHash: hashToken(token) } })
+      : null;
+    if (!session || session.expiresAt <= new Date())
+      throw new UnauthorizedException(
+        apiError('CHAT_SESSION_INVALID', 'Chat session is invalid or has expired'),
+      );
+    return session;
+  }
+
+  async transcript(session: ChatSession): Promise<ChatMessage[]> {
+    const rows = await this.prisma.message.findMany({
+      where: {
+        dealershipId: session.dealershipId,
+        conversationId: session.conversationId,
+        role: { in: [...CUSTOMER_VISIBLE_ROLES] },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(toChatMessage);
+  }
+
+  /** Stores the visitor's message. The agents answer it (Stage 4.3, part 2). */
+  async send(session: ChatSession, input: SendChatMessageInput): Promise<ChatMessage> {
+    await this.limiter.assertMessageAllowed(session.id);
+    const { dealershipId, conversationId } = session;
+    const conversation = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, dealershipId },
+      select: { status: true },
+    });
+    if (!conversation || conversation.status === 'CLOSED')
+      throw new ConflictException(apiError('CONFLICT', 'This conversation is closed'));
+    const now = new Date();
+    const [message] = await this.prisma.$transaction([
+      this.prisma.message.create({
+        data: { dealershipId, conversationId, role: 'USER', content: input.content },
+      }),
+      this.prisma.conversation.update({
+        where: { id: conversationId },
+        data: { lastMessageAt: now },
+      }),
+      this.prisma.chatSession.update({
+        where: { id: session.id },
+        data: { lastSeenAt: now, expiresAt: new Date(now.getTime() + SESSION_TTL_MS) },
+      }),
+    ]);
+    return toChatMessage(message);
+  }
+}

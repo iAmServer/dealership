@@ -198,6 +198,23 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
   every model call) and prompt version, plus `AgentEvent`s. The Prisma recorder redacts secret-looking keys
   in payloads with the same rule as the audit log.
 
+## Web chat
+
+- A dealership's site embeds the web-chat widget with a **public widget key**. Admins get, rotate and restrict
+  it through `GET`/`PATCH /chat/widget` and `POST /chat/widget/rotate` (`dealership:manage`). Optional
+  `allowedOrigins` limit which websites can start chats. A disabled or unknown key looks the same (404).
+- `POST /chat/sessions` (public) creates a `WEB_CHAT` conversation for the key's dealership. Its language is
+  the page's or the dealership default, and the conversation then follows the customer (ADR-0007). It
+  returns a session token, of which only a hash is stored. The visitor sends it as `X-Chat-Session` to
+  `GET`/`POST /chat/messages`. A session reaches only its own conversation and expires a day after its
+  last message. Visitors never see tool or system messages.
+- **Rate limits** are Redis counters shared by all API instances: new sessions per IP per hour, and messages
+  per session per minute and per day. These public endpoints are anonymous, so this is what stops abuse and
+  runaway LLM cost.
+- Staff read conversations through `GET /conversations` and `GET /conversations/:id` (`conversations:read`),
+  scoped to their dealership. The detail includes tool messages, so staff can see what the agent did.
+- The demo dealership's widget key is `wk_demo_rallye_nissan`.
+
 ## Languages
 
 `en` and `fr-CA` everywhere (SPEC §46): URL prefixes `/en` and `/fr`, message catalogs with a key-parity test,
