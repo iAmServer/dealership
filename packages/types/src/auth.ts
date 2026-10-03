@@ -10,6 +10,35 @@ export type UserRole =
   | 'SERVICE_ADVISOR'
   | 'FINANCE_USER';
 
+/**
+ * Server-enforced capabilities (SPEC §6). `read` permissions view data;
+ * `manage` permissions create, update or delete it.
+ */
+export type Permission =
+  | 'dealership:read'
+  | 'dealership:manage'
+  | 'users:read'
+  | 'users:manage'
+  | 'inventory:read'
+  | 'inventory:manage'
+  | 'customers:read'
+  | 'customers:manage'
+  | 'leads:read'
+  | 'leads:manage'
+  | 'appointments:read'
+  | 'appointments:manage'
+  | 'test_drives:create'
+  | 'service:read'
+  | 'service:manage'
+  | 'conversations:read'
+  | 'conversations:manage'
+  | 'knowledge:read'
+  | 'knowledge:manage'
+  | 'ai:configure'
+  | 'analytics:read'
+  | 'integrations:manage'
+  | 'audit:read';
+
 /** The authenticated caller, derived only from a verified access token. */
 export interface AuthPrincipal {
   userId: string;

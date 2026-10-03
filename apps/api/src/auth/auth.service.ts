@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { User } from '@dealership/database';
 import type { AuthTokenResponse, AuthUser, LoginRequest } from '@dealership/types';
+import { AuditService } from '../audit/audit.service.js';
 import { apiError } from '../common/api-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from './auth.constants.js';
@@ -23,6 +24,7 @@ export class AuthService {
     private readonly passwords: PasswordService,
     private readonly refreshTokens: RefreshTokenService,
     private readonly limiter: LoginAttemptLimiter,
+    private readonly audit: AuditService,
   ) {}
 
   async login({ email, password }: LoginRequest, clientIp: string): Promise<Session> {
@@ -34,6 +36,16 @@ export class AuthService {
     const passwordMatches = await this.passwords.verify(user?.passwordHash, password);
     if (!user || !passwordMatches || !user.isActive) {
       this.limiter.recordFailure(limiterKey);
+      await this.audit.record({
+        action: 'auth.login.failed',
+        actorType: user ? 'USER' : 'SYSTEM',
+        actorUserId: user?.id,
+        dealershipId: user?.dealershipId,
+        changes: {
+          reason: !user ? 'unknown_email' : !passwordMatches ? 'wrong_password' : 'inactive',
+        },
+        ipAddress: clientIp,
+      });
       // One message for every case, so callers can't tell which part was wrong.
       throw new UnauthorizedException(
         apiError('AUTH_INVALID_CREDENTIALS', 'Invalid email or password'),
@@ -41,14 +53,21 @@ export class AuthService {
     }
     this.limiter.reset(limiterKey);
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    await this.audit.record({
+      action: 'auth.login.succeeded',
+      actorType: 'USER',
+      actorUserId: user.id,
+      dealershipId: user.dealershipId,
+      ipAddress: clientIp,
+    });
     return this.session(user, await this.refreshTokens.issue(user.id));
   }
 
-  async refresh(token: string | undefined): Promise<Session> {
+  async refresh(token: string | undefined, clientIp: string): Promise<Session> {
     if (!token) {
       throw new UnauthorizedException(apiError('AUTH_REFRESH_INVALID', 'Refresh token is missing'));
     }
-    const rotated = await this.refreshTokens.rotate(token);
+    const rotated = await this.refreshTokens.rotate(token, clientIp);
     const user = await this.prisma.user.findUnique({ where: { id: rotated.userId } });
     if (!user?.isActive) {
       await this.refreshTokens.revokeFamily(rotated.familyId);
@@ -57,8 +76,16 @@ export class AuthService {
     return this.session(user, rotated);
   }
 
-  async logout(token: string | undefined): Promise<void> {
-    if (token) await this.refreshTokens.revokeByToken(token);
+  async logout(token: string | undefined, clientIp: string): Promise<void> {
+    if (!token) return;
+    const userId = await this.refreshTokens.revokeByToken(token);
+    if (userId)
+      await this.audit.record({
+        action: 'auth.logout',
+        actorType: 'USER',
+        actorUserId: userId,
+        ipAddress: clientIp,
+      });
   }
 
   async currentUser(userId: string): Promise<AuthUser> {

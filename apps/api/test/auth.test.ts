@@ -1,14 +1,18 @@
-import { createPrismaClient } from '@dealership/database';
 import type { INestApplication } from '@nestjs/common';
-import { hash } from '@node-rs/argon2';
-import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestApp } from './app.js';
+import {
+  cleanup,
+  createDealership,
+  createUser,
+  TEST_PASSWORD as PASSWORD,
+  testPrisma,
+  testRunId,
+} from './fixtures.js';
 
-const prisma = createPrismaClient(process.env.DATABASE_URL!);
-const runId = randomUUID().slice(0, 8);
-const PASSWORD = 'correct horse battery staple';
+const prisma = testPrisma();
+const runId = testRunId();
 const emails = {
   active: `active-${runId}@auth-test.example.com`,
   inactive: `inactive-${runId}@auth-test.example.com`,
@@ -31,31 +35,17 @@ function login(email = emails.active, password = PASSWORD) {
 }
 
 beforeAll(async () => {
-  await prisma.dealership.create({
-    data: { id: dealershipId, name: 'Auth test', slug: dealershipId, isDemo: true },
-  });
-  const passwordHash = await hash(PASSWORD);
-  const base = {
-    dealershipId,
-    passwordHash,
-    firstName: 'Test',
-    lastName: 'User',
-    role: 'SALES_AGENT' as const,
-  };
-  await prisma.user.createMany({
-    data: [
-      { ...base, email: emails.active, locale: 'fr-CA' },
-      { ...base, email: emails.inactive, isActive: false },
-      { ...base, email: emails.throttled },
-    ],
-  });
+  await createDealership(prisma, dealershipId);
+  const role = 'SALES_AGENT' as const;
+  await createUser(prisma, { email: emails.active, role, dealershipId, locale: 'fr-CA' });
+  await createUser(prisma, { email: emails.inactive, role, dealershipId, isActive: false });
+  await createUser(prisma, { email: emails.throttled, role, dealershipId });
   app = await createTestApp();
 });
 
 afterAll(async () => {
   await app?.close();
-  await prisma.user.deleteMany({ where: { dealershipId } });
-  await prisma.dealership.delete({ where: { id: dealershipId } });
+  await cleanup(prisma, [dealershipId], Object.values(emails));
   await prisma.$disconnect();
 });
 
@@ -78,6 +68,21 @@ describe('POST /auth/login (integration — needs PostgreSQL)', () => {
     await login(emails.active, 'wrong password').expect(401, expected);
     await login(`nobody-${runId}@auth-test.example.com`).expect(401, expected);
     await login(emails.inactive).expect(401, expected);
+  });
+
+  it('audits failed and successful logins without storing the password', async () => {
+    await login(emails.active, 'audit-me-wrong').expect(401);
+    await login().expect(200);
+    const events = await prisma.auditLog.findMany({
+      where: { dealershipId, action: { startsWith: 'auth.login' } },
+      orderBy: { createdAt: 'desc' },
+      take: 2,
+    });
+    expect(events.map((event) => event.action)).toEqual([
+      'auth.login.succeeded',
+      'auth.login.failed',
+    ]);
+    expect(JSON.stringify(events)).not.toContain('audit-me-wrong');
   });
 
   it('rejects malformed input with a validation error code', async () => {
@@ -129,6 +134,11 @@ describe('refresh tokens (integration — needs PostgreSQL)', () => {
 
     const reuse = await http().post('/auth/refresh').set('Cookie', original).expect(401);
     expect(reuse.body.code).toBe('AUTH_REFRESH_INVALID');
+    expect(
+      await prisma.auditLog.count({
+        where: { action: 'auth.refresh.reuse_detected', actorUser: { email: emails.active } },
+      }),
+    ).toBeGreaterThan(0);
     // The legitimate newer token is revoked too, forcing a fresh login.
     await http().post('/auth/refresh').set('Cookie', next).expect(401);
   });

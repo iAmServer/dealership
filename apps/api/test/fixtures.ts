@@ -1,0 +1,68 @@
+import { createPrismaClient, type PrismaClient, type UserRole } from '@dealership/database';
+import { hash } from '@node-rs/argon2';
+import type { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+
+export const TEST_PASSWORD = 'correct horse battery staple';
+
+export function testPrisma(): PrismaClient {
+  return createPrismaClient(process.env.DATABASE_URL!);
+}
+
+/** Unique per test file, so files can run in parallel against one database. */
+export function testRunId(): string {
+  return randomUUID().slice(0, 8);
+}
+
+export async function createDealership(prisma: PrismaClient, id: string): Promise<string> {
+  await prisma.dealership.create({ data: { id, name: `Test ${id}`, slug: id, isDemo: true } });
+  return id;
+}
+
+export async function createUser(
+  prisma: PrismaClient,
+  input: {
+    email: string;
+    role: UserRole;
+    dealershipId: string | null;
+    isActive?: boolean;
+    locale?: string;
+  },
+): Promise<string> {
+  const user = await prisma.user.create({
+    data: {
+      ...input,
+      passwordHash: await hash(TEST_PASSWORD),
+      firstName: 'Test',
+      lastName: input.role,
+    },
+  });
+  return user.id;
+}
+
+/** Removes everything a test created. Audit rows reference users and dealerships, so they go first. */
+export async function cleanup(
+  prisma: PrismaClient,
+  dealershipIds: string[],
+  emails: string[],
+): Promise<void> {
+  const users = await prisma.user.findMany({
+    where: { email: { in: emails } },
+    select: { id: true },
+  });
+  const userIds = users.map((user) => user.id);
+  await prisma.auditLog.deleteMany({
+    where: { OR: [{ dealershipId: { in: dealershipIds } }, { actorUserId: { in: userIds } }] },
+  });
+  await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+  await prisma.dealership.deleteMany({ where: { id: { in: dealershipIds } } });
+}
+
+export async function accessTokenFor(app: INestApplication, email: string): Promise<string> {
+  const response = await request(app.getHttpServer())
+    .post('/auth/login')
+    .send({ email, password: TEST_PASSWORD })
+    .expect(200);
+  return response.body.accessToken as string;
+}

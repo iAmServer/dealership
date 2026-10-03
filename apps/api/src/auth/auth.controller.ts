@@ -8,6 +8,7 @@ import { REFRESH_COOKIE } from './auth.constants.js';
 import { loginSchema } from './auth.schemas.js';
 import { AuthService, type Session } from './auth.service.js';
 import { CurrentPrincipal } from './current-principal.decorator.js';
+import { AuthenticatedOnly } from './permissions.decorator.js';
 import { Public } from './public.decorator.js';
 
 @Controller('auth')
@@ -36,7 +37,10 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthTokenResponse> {
     try {
-      return this.respond(res, await this.auth.refresh(this.refreshCookie(req)));
+      return this.respond(
+        res,
+        await this.auth.refresh(this.refreshCookie(req), req.ip ?? 'unknown'),
+      );
     } catch (error) {
       res.clearCookie(REFRESH_COOKIE, this.cookieOptions());
       throw error;
@@ -48,11 +52,12 @@ export class AuthController {
   @Post('logout')
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
-    await this.auth.logout(this.refreshCookie(req));
+    await this.auth.logout(this.refreshCookie(req), req.ip ?? 'unknown');
     res.clearCookie(REFRESH_COOKIE, this.cookieOptions());
   }
 
   @Get('me')
+  @AuthenticatedOnly()
   me(@CurrentPrincipal() principal: AuthPrincipal): Promise<AuthUser> {
     return this.auth.currentUser(principal.userId);
   }
