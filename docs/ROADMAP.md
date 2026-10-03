@@ -338,6 +338,54 @@ Goal: the whole app works without Keyloop, including writes.
 - Settings: users and roles, AI config, escalation rules, integrations (Keyloop toggle stays disabled).
 - Dashboard home metrics (§32) and the `AnalyticsModule` / `analytics` queue.
 
+### Stage 8.4 — Model per agent (#57)
+
+**Depends on:** 8.3, 5.2, 6.2, 7.1
+
+- Each agent (router/orchestrator, sales, service, reception, follow-up) can use its own provider and model,
+  for example a fast, cheap model for routing and a stronger one for sales. An agent without its own setting
+  uses the dealership default.
+- Same catalog and rules as today: allowlisted models only, and a provider without an available key can't be
+  picked. Capability flags (temperature, forced tool choice) are respected per agent.
+- Settings → AI assistant shows the default plus per-agent overrides, in both languages.
+- `AIRun` keeps recording the model actually used, so cost and quality can be compared per agent.
+- Tests: an override applies only to its agent, removing it falls back to the default, and an
+  unavailable provider is refused.
+
+### Stage 8.5 — Backup provider (#58)
+
+**Depends on:** 8.3 (8.4 if per-agent settings exist)
+
+- A dealership picks a backup provider and model. It is used automatically when the chosen one is down or
+  rate-limited: 429, 5xx, timeouts, connection errors or a missing key.
+- It never switches on 4xx validation errors. A model's own safety refusal follows the provider's rules
+  (Claude's server-side fallback is separate).
+- Circuit breaker per dealership and provider: after repeated failures, go straight to the backup for a
+  cool-down period, then retry the primary.
+- The backup must support tool calling and stay within the catalog. Capability differences (temperature,
+  forced tool choice) are handled by the model factory.
+- Every switch is an `AgentEvent` (`model.fallback`, with reason). AI Activity shows how often it happens.
+- Tests with a scripted failing model: a rate limit switches to the backup, a validation error doesn't,
+  the breaker opens and closes, and the conversation continues in the customer's language.
+
+### Stage 8.6 — Dealership-provided API keys (#59)
+
+**Depends on:** 8.3
+
+- A dealership can enter its own API key per provider in Settings. The key is then used instead of the
+  platform's, so usage is billed to the dealership. Whether a dealership without its own key may use the
+  platform key is a platform setting.
+- **Encrypted at rest**: AES-256-GCM envelope encryption with a key from the environment, or a KMS in
+  production. Each record stores a key id so keys can be rotated. An ADR records the design.
+- **Never readable back**: the API returns only the provider, the last 4 characters, a status and the
+  date it was last verified. Keys are never logged, audited in plain text, or sent to the browser after
+  saving. A redaction test covers logs, audit and errors.
+- The key is checked with a cheap test call when saved, and can be replaced or removed. Only
+  `dealership:manage` can manage keys, and every change is audited without the secret.
+- Usage per dealership and provider (tokens from `AIRun`) is reported in AI Activity for billing.
+- Tests: tenant isolation (a dealership's key is never used for another), encryption round trip and
+  rotation, and fallback behaviour when a dealership key is revoked.
+
 ---
 
 ## Phase 9 — Automated follow-up
@@ -391,6 +439,7 @@ auth method confirmed, approved docs available, and data mappings understood (SP
 4.3 → 5.1 → 5.2
 4.3 → 6.1 → 6.2
 4.3 + 3.4 → 7.1 → 8.1 → 8.2, 8.3 → 9.1 → 9.2
+8.3 → 8.6; 8.3 → 8.5; (8.3 + 5.2 + 6.2 + 7.1) → 8.4
 (gated) → 10.x
 ```
 
