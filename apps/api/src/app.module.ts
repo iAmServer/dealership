@@ -1,3 +1,4 @@
+import { AIModule } from './ai/ai.module.js';
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AppointmentsModule } from './appointments/appointments.module.js';
@@ -40,6 +41,7 @@ import { VehiclesModule } from './vehicles/vehicles.module.js';
     AppointmentsModule,
     ServiceModule,
     KnowledgeModule,
+    AIModule,
   ],
   controllers: [HealthController],
   // Global guards run in this order: authenticate, authorize, then resolve the tenant.

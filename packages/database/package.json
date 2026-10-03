@@ -22,6 +22,8 @@
     "seed": "prisma db seed"
   },
   "dependencies": {
+    "@dealership/config": "workspace:*",
+    "@dealership/types": "workspace:*",
     "@prisma/adapter-pg": "~7.10.0",
     "@prisma/client": "~7.10.0"
   },
