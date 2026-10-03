@@ -23,7 +23,7 @@ apps/
   worker/    Background jobs (BullMQ)
 packages/
   config/    Env validation, locales, CAD/date/phone formatting
-  database/  Prisma schema, migrations and generated client
+  database/  Prisma schema, migrations, generated client and demo seed
   types/     Shared plain TypeScript types
 ```
 
@@ -44,16 +44,57 @@ pnpm dev                  # web, api and worker together
 
 Then open http://localhost:3000. You'll be redirected to `/en` or `/fr` based on your browser language.
 
-| Command                             | What it does                                                             |
-| ----------------------------------- | ------------------------------------------------------------------------ |
-| `pnpm dev`                          | Builds shared packages, then runs web, API and worker in watch mode      |
-| `pnpm build`                        | Production build of every package and app                                |
-| `pnpm lint`                         | ESLint across the whole repo (single root config)                        |
-| `pnpm format` / `pnpm format:check` | Prettier                                                                 |
-| `pnpm typecheck`                    | TypeScript across the whole repo                                         |
-| `pnpm test`                         | Unit and integration tests (the worker's Redis test needs Redis running) |
+| Command                             | What it does                                                                             |
+| ----------------------------------- | ---------------------------------------------------------------------------------------- |
+| `pnpm dev`                          | Builds shared packages, then runs web, API and worker in watch mode                      |
+| `pnpm build`                        | Production build of every package and app                                                |
+| `pnpm lint`                         | ESLint across the whole repo (single root config)                                        |
+| `pnpm format` / `pnpm format:check` | Prettier                                                                                 |
+| `pnpm typecheck`                    | TypeScript across the whole repo                                                         |
+| `pnpm test`                         | Unit and integration tests. Needs PostgreSQL and Redis running; applies migrations first |
+| `pnpm db:migrate`                   | Apply migrations; after a schema change, also creates a new migration                    |
+| `pnpm db:seed`                      | Load fictional demo data. Safe to re-run: it only inserts missing records                |
+| `pnpm db:deploy`                    | Apply existing migrations only (CI / production)                                         |
+| `pnpm db:reset`                     | Drop and recreate the local database                                                     |
+| `pnpm db:studio`                    | Browse the database in Prisma Studio                                                     |
 
-`pnpm db:migrate` and `pnpm db:seed` arrive in Stages 1.2 and 1.3.
+## Demo data
+
+`pnpm db:seed` loads two **fictional** dealerships. Every name, address, email (`example.com`) and phone
+number (`506-555-01xx`) is invented, and both dealerships are flagged `isDemo`. The seed refuses to run
+with `NODE_ENV=production`.
+
+| Dealership                   | Vehicles | Customers | Leads | Appointments | Service records | Knowledge docs                        |
+| ---------------------------- | -------- | --------- | ----- | ------------ | --------------- | ------------------------------------- |
+| Rallye Demo Nissan (Moncton) | 50       | 25        | 20    | 30           | 30              | 10 (EN + FR, not yet indexed)         |
+| Riverview Demo Motors        | 5        | 3         | 2     | 2            | 2               | 0 (second tenant for isolation tests) |
+
+About a third of the customers prefer French. Development logins all use the password `DemoPassword!2026`:
+
+| Email                                        | Role                             | Language   |
+| -------------------------------------------- | -------------------------------- | ---------- |
+| `admin@rallye-demo.example.com`              | Dealership admin                 | en         |
+| `sales.manager@rallye-demo.example.com`      | Sales manager                    | fr-CA      |
+| `sales@rallye-demo.example.com` / `sales2@…` | Sales agent                      | en / fr-CA |
+| `service.manager@rallye-demo.example.com`    | Service manager                  | en         |
+| `service@rallye-demo.example.com`            | Service advisor                  | fr-CA      |
+| `finance@rallye-demo.example.com`            | Finance                          | en         |
+| `admin@riverview-demo.example.com`           | Dealership admin (second tenant) | en         |
+| `superadmin@platform.example.com`            | Super admin (all dealerships)    | en         |
+
+## Authentication (API)
+
+| Endpoint             | Purpose                                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| `POST /auth/login`   | Email + password. Returns a 15-minute access token and sets an httpOnly `refresh_token` cookie |
+| `POST /auth/refresh` | Exchanges the cookie for a new access token and a new cookie (rotation)                        |
+| `POST /auth/logout`  | Revokes the refresh token family and clears the cookie                                         |
+| `GET /auth/me`       | The signed-in user                                                                             |
+
+Every route requires `Authorization: Bearer <accessToken>` unless marked `@Public()`. Reusing an
+already-rotated refresh token revokes the whole session family. After 5 failed logins for the same
+email and IP within 15 minutes, further attempts get `429` until the window passes. Errors carry a
+stable `code` (for example `AUTH_INVALID_CREDENTIALS`) for the frontend to translate.
 
 ## Status
 

@@ -215,9 +215,29 @@ model User {
   assignedAppointments  Appointment[]
   assignedConversations Conversation[]
   auditLogs             AuditLog[]
+  refreshTokens         RefreshToken[]
 
   @@unique([dealershipId, id])
   @@index([dealershipId, role])
+}
+
+/// Rotating refresh tokens (Stage 1.4). Only a SHA-256 hash of the token is stored.
+/// Tokens issued from the same login share a familyId; presenting a revoked token
+/// revokes the whole family (reuse detection).
+model RefreshToken {
+  id           String    @id @default(cuid())
+  userId       String
+  familyId     String
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
 }
 
 // ─── Customers & vehicles ───────────────────────────────────────────────────

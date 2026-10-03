@@ -32,6 +32,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://dealership:dealership@localhost:5432/dealership
       REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-else-0123
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
