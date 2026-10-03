@@ -95,7 +95,7 @@ deliverables, which is too much for one review.
 
 **Depends on:** 1.4
 
-- Permission map role → permissions (SPEC §6) in `packages/types`, single source of truth.
+- Permission map role → permissions (SPEC §6) in `packages/config` (runtime data; the `Permission` type is in `packages/types`), single source of truth.
 - `@RequirePermissions()` decorator + `PermissionsGuard`.
 - `TenantContext` resolved **only** from the authenticated principal, never from the request body or query.
 - Repository/service convention: every query takes `dealershipId` first (SPEC §5 example).

@@ -91,7 +91,11 @@ About a third of the customers prefer French. Development logins all use the pas
 | `POST /auth/logout`  | Revokes the refresh token family and clears the cookie                                         |
 | `GET /auth/me`       | The signed-in user                                                                             |
 
-Every route requires `Authorization: Bearer <accessToken>` unless marked `@Public()`. Reusing an
+Every route requires `Authorization: Bearer <accessToken>` unless marked `@Public()`, and declares the
+permissions it needs with `@RequirePermissions(...)` (role → permission map in
+`packages/config/src/permissions.ts`). Requests always operate on the caller's own dealership. A super admin
+must choose one with the `X-Dealership-Id` header, and that access is audited
+([ADR-0003](docs/adr/0003-tenant-context-and-rbac.md)). Reusing an
 already-rotated refresh token revokes the whole session family. After 5 failed logins for the same
 email and IP within 15 minutes, further attempts get `429` until the window passes. Errors carry a
 stable `code` (for example `AUTH_INVALID_CREDENTIALS`) for the frontend to translate.

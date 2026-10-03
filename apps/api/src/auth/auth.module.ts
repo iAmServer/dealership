@@ -1,12 +1,10 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import type { ApiEnv } from '@dealership/config';
 import { API_ENV } from '../config/api-env.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from './auth.constants.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
-import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { LoginAttemptLimiter } from './login-attempt-limiter.js';
 import { PasswordService } from './password.service.js';
 import { RefreshTokenService } from './refresh-token.service.js';
@@ -23,12 +21,8 @@ import { RefreshTokenService } from './refresh-token.service.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [
-    AuthService,
-    LoginAttemptLimiter,
-    PasswordService,
-    RefreshTokenService,
-    { provide: APP_GUARD, useClass: JwtAuthGuard },
-  ],
+  providers: [AuthService, LoginAttemptLimiter, PasswordService, RefreshTokenService],
+  // JwtAuthGuard is registered globally in AppModule and needs JwtService.
+  exports: [JwtModule],
 })
 export class AuthModule {}
