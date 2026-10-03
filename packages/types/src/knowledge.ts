@@ -138,3 +138,18 @@ export interface UpdateKnowledgeDocumentRequest {
   languageOverride?: 'en' | 'fr-CA' | null;
   translationOfId?: string | null;
 }
+
+/** Internal knowledge search, for checking what the agents would retrieve (SPEC §25). */
+export interface KnowledgeSearchRequest {
+  query: string;
+  /** Default 5, maximum 20. */
+  topK?: number;
+  documentTypes?: KnowledgeDocumentType[];
+  /** Omit to search across languages, as the agents do. */
+  languages?: ('en' | 'fr-CA')[];
+  minScore?: number;
+}
+
+export interface KnowledgeSearchResponse {
+  results: RetrievedDocument[];
+}

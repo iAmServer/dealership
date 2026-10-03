@@ -148,6 +148,18 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
   tests only). Chromium resolves DNS itself, so a host that changes its answer between the check and the
   load is not fully covered. Run the worker without access to internal services in production.
 
+### Retrieval
+
+- `KnowledgeRetriever` (`packages/ai`) is a LangChain `BaseRetriever` built from one dealership's
+  `VectorStore`. Its filters (document types, languages, `topK`, `minScore`) are fixed when it is built, so a
+  query, or an LLM tool argument later, can't widen the search. It also drops any match whose `dealershipId`
+  isn't the store's own.
+- Retrieval is cross-lingual: no language filter by default, so a French question can use an English source
+  (SPEC §46).
+- `POST /knowledge/search` (`knowledge:manage`) runs the same retriever for the caller's dealership and returns
+  chunks with scores and metadata. It is for checking what the agents would see. The body cannot name a
+  dealership.
+
 ## Languages
 
 `en` and `fr-CA` everywhere (SPEC §46): URL prefixes `/en` and `/fr`, message catalogs with a key-parity test,

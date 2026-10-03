@@ -6,13 +6,14 @@ import {
   PayloadTooLargeException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import type { VectorStoreFactory } from '@dealership/ai';
+import { KnowledgeRetriever, type VectorStoreFactory } from '@dealership/ai';
 import { INDEXING_JOB_OPTIONS } from '@dealership/config';
 import { refreshSourceStatus } from '@dealership/database';
 import { documentStorageKey, type FileStorage } from '@dealership/integrations';
 import type {
   KnowledgeDocumentSummary,
   KnowledgeIndexingJob,
+  KnowledgeSearchResponse,
   KnowledgeSourceDetail,
   KnowledgeSourceSummary,
 } from '@dealership/types';
@@ -24,6 +25,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { toDocumentSummary, toSourceSummary } from './knowledge-mapping.js';
 import type {
   CreateSourceInput,
+  SearchInput,
   UpdateDocumentInput,
   UpdateSourceInput,
   UploadFields,
@@ -228,6 +230,20 @@ export class KnowledgeService {
         document.storageKey ? this.storage.delete(document.storageKey) : undefined,
       ),
     );
+  }
+
+  /** What the agents would retrieve for this question, scoped to the caller's dealership. */
+  async search(dealershipId: string, input: SearchInput): Promise<KnowledgeSearchResponse> {
+    const { query, ...options } = input;
+    const retriever = new KnowledgeRetriever(this.vectorStores(dealershipId), options);
+    try {
+      return { results: await retriever.search(query) };
+    } catch (error) {
+      this.logger.error('Knowledge search failed', error as Error);
+      throw new ServiceUnavailableException(
+        apiError('KNOWLEDGE_UNAVAILABLE', 'The vector store is unavailable'),
+      );
+    }
   }
 
   private async findDocument(dealershipId: string, id: string) {
