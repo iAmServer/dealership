@@ -14,12 +14,16 @@ export function testClient(): PrismaClient {
 export async function withRollback(
   prisma: PrismaClient,
   fn: (tx: TransactionClient) => Promise<void>,
+  timeoutMs = 5_000,
 ): Promise<void> {
   try {
-    await prisma.$transaction(async (tx) => {
-      await fn(tx);
-      throw new Rollback();
-    });
+    await prisma.$transaction(
+      async (tx) => {
+        await fn(tx);
+        throw new Rollback();
+      },
+      { timeout: timeoutMs },
+    );
   } catch (error) {
     if (!(error instanceof Rollback)) throw error;
   }

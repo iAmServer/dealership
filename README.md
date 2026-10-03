@@ -38,6 +38,7 @@ pnpm install
 cp .env.example .env
 docker compose up -d      # PostgreSQL :5432, Redis :6379
 pnpm db:migrate           # apply migrations
+pnpm db:seed              # fictional demo data
 pnpm dev                  # web, api and worker together
 ```
 
