@@ -190,6 +190,10 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
     fallback (`fallbacks: "default"`), and agents must not force `tool_choice` with them
     (`supportsForcedToolChoice: false`).
   - Embeddings always use OpenAI, whichever chat model a dealership picks, so vectors stay compatible.
+- **Tools** (ADR-0005): typed definitions with zod input schemas. The model sees only the input schema;
+  `ToolContext` carries the dealership. `ToolExecutor` refuses tenant arguments, validates before any
+  service runs, times out, normalizes errors to codes and records a `ToolCall`. It counts failures toward
+  handoff. Handlers call the `ToolServices` port, which `apps/api` implements with its Nest services.
 - **Observability** (SPEC §31): `withAIRun` records an `AIRun` with status, latency, token usage (summed over
   every model call) and prompt version, plus `AgentEvent`s. The Prisma recorder redacts secret-looking keys
   in payloads with the same rule as the audit log.

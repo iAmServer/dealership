@@ -58,7 +58,7 @@ import {
       useFactory: (env: ApiEnv) => new LocalFileStorage(env.FILE_STORAGE_DIR),
     },
   ],
-  exports: [VECTOR_STORES],
+  exports: [VECTOR_STORES, KnowledgeService],
 })
 export class KnowledgeModule implements OnModuleDestroy {
   constructor(
