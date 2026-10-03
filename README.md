@@ -44,7 +44,8 @@ pnpm dev                  # web, api and worker together
 ```
 
 Uploaded knowledge files and, without Pinecone keys, local vectors are stored under `FILE_STORAGE_DIR`
-(default `.data/files`, git-ignored).
+(default `.data/files`, git-ignored). The worker crawls dealership websites with headless Chromium:
+install it once with `pnpm --filter @dealership/worker exec playwright-core install chromium`.
 
 Then open http://localhost:3000 and sign in with one of the [demo logins](#demo-data). You'll be redirected to `/en` or `/fr` based on your browser language.
 

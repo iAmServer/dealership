@@ -9,7 +9,9 @@ import { join } from 'node:path';
 import { API_ENV } from '../config/api-env.js';
 import { KnowledgeController } from './knowledge.controller.js';
 import { KnowledgeService } from './knowledge.service.js';
+import { WebsiteSourcesService } from './website-sources.service.js';
 import {
+  CRAWL_QUEUE,
   FILE_STORAGE,
   KNOWLEDGE_QUEUE,
   KNOWLEDGE_REDIS,
@@ -20,6 +22,7 @@ import {
   controllers: [KnowledgeController],
   providers: [
     KnowledgeService,
+    WebsiteSourcesService,
     {
       provide: KNOWLEDGE_REDIS,
       inject: [API_ENV],
@@ -29,6 +32,11 @@ import {
       provide: KNOWLEDGE_QUEUE,
       inject: [KNOWLEDGE_REDIS],
       useFactory: (connection: Redis) => new Queue(QUEUES.knowledgeIndexing, { connection }),
+    },
+    {
+      provide: CRAWL_QUEUE,
+      inject: [KNOWLEDGE_REDIS],
+      useFactory: (connection: Redis) => new Queue(QUEUES.websiteCrawl, { connection }),
     },
     {
       provide: VECTOR_STORES,
@@ -55,11 +63,13 @@ import {
 export class KnowledgeModule implements OnModuleDestroy {
   constructor(
     @Inject(KNOWLEDGE_QUEUE) private readonly queue: Queue,
+    @Inject(CRAWL_QUEUE) private readonly crawlQueue: Queue,
     @Inject(KNOWLEDGE_REDIS) private readonly redis: Redis,
   ) {}
 
   async onModuleDestroy(): Promise<void> {
     await this.queue.close();
+    await this.crawlQueue.close();
     await this.redis.quit();
   }
 }

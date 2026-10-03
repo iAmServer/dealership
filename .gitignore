@@ -16,3 +16,4 @@ packages/database/src/generated/
 
 # Local uploads and the development vector store
 .data/
+dump.rdb

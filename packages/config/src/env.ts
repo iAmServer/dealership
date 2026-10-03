@@ -21,6 +21,16 @@ export const workerEnvSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   ...knowledgeEnv,
+  /** Pause between page loads of one crawl. */
+  CRAWLER_DELAY_MS: z.coerce.number().int().min(0).default(1000),
+  /**
+   * Lets the crawler load private and loopback addresses. Only for local testing:
+   * in production a dealership's URL must never reach internal services (SSRF).
+   */
+  CRAWLER_ALLOW_PRIVATE_HOSTS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
 });
 
 export type WorkerEnv = z.infer<typeof workerEnvSchema>;

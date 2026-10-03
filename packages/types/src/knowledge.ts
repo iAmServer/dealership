@@ -75,14 +75,61 @@ export interface KnowledgeDocumentSummary {
   createdAt: string;
 }
 
-export interface KnowledgeSourceDetail extends KnowledgeSourceSummary {
-  documents: KnowledgeDocumentSummary[];
+/** Crawl settings of a WEBSITE source (SPEC §23). Omitted fields take defaults. */
+export interface WebsiteSourceConfig {
+  /** Hosts the crawler may visit; each also allows its subdomains. Default: the site's own domain. */
+  allowedDomains: string[];
+  /** Where crawling starts. Default: the source URL. Add the French home page if it isn't linked. */
+  startUrls: string[];
+  /** Link hops from a start URL (0–10, default 3). */
+  maxDepth: number;
+  /** Pages fetched per crawl (1–1000, default 200). */
+  maxPages: number;
+  /** Re-crawl every N hours (6–720), or 0 for manual only. Default 168 (weekly). */
+  recrawlIntervalHours: number;
 }
 
-export interface CreateKnowledgeSourceRequest {
-  /** Website sources are added in Stage 3.3. */
-  type: Exclude<KnowledgeDocumentType, 'WEBSITE'>;
-  name: string;
+export type CrawlTrigger = 'created' | 'manual' | 'scheduled';
+export type CrawlStatus = 'RUNNING' | 'COMPLETED' | 'FAILED';
+
+/** A page the crawler skipped or could not load. */
+export interface CrawlIssue {
+  url: string;
+  reason: string;
+}
+
+export interface CrawlRunSummary {
+  id: string;
+  trigger: CrawlTrigger;
+  status: CrawlStatus;
+  pagesFetched: number;
+  pagesIndexed: number;
+  pagesUnchanged: number;
+  pagesSkipped: number;
+  pagesFailed: number;
+  pagesRemoved: number;
+  issues: CrawlIssue[];
+  errorMessage?: string;
+  startedAt: string;
+  finishedAt?: string;
+}
+
+export interface KnowledgeSourceDetail extends KnowledgeSourceSummary {
+  documents: KnowledgeDocumentSummary[];
+  /** WEBSITE sources only. */
+  config?: WebsiteSourceConfig;
+  /** WEBSITE sources only: the latest crawls, newest first. */
+  crawls?: CrawlRunSummary[];
+}
+
+export type CreateKnowledgeSourceRequest =
+  | { type: Exclude<KnowledgeDocumentType, 'WEBSITE'>; name: string }
+  | { type: 'WEBSITE'; name: string; url: string; config?: Partial<WebsiteSourceConfig> };
+
+export interface UpdateKnowledgeSourceRequest {
+  name?: string;
+  /** WEBSITE sources only; replaces the given settings. */
+  config?: Partial<WebsiteSourceConfig>;
 }
 
 /** `null` clears the override or the translation link. Changing these re-indexes the document. */

@@ -17,7 +17,8 @@
     "@dealership/integrations": "workspace:*",
     "@dealership/types": "workspace:*",
     "bullmq": "^6.3.11",
-    "ioredis": "^6.0.0"
+    "ioredis": "^6.0.0",
+    "playwright-core": "1.56.1"
   },
   "devDependencies": {
     "dotenv": "^17.0.0",

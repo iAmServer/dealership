@@ -1,7 +1,12 @@
 import { QUEUES } from '@dealership/config';
-import type { EmbeddingGenerationJob, KnowledgeIndexingJob } from '@dealership/types';
+import type {
+  EmbeddingGenerationJob,
+  KnowledgeIndexingJob,
+  WebsiteCrawlJob,
+} from '@dealership/types';
 import { UnrecoverableError, Worker, type Job } from 'bullmq';
 import type { Redis } from 'ioredis';
+import { crawlSource, type CrawlDeps } from './crawl.processor.js';
 import { PermanentIngestionError, type KnowledgeDeps } from './deps.js';
 import { embedDocument, markFailed } from './embedding.processor.js';
 import { indexDocument } from './indexing.processor.js';
@@ -28,7 +33,7 @@ function processor<T extends KnowledgeIndexingJob>(
   };
 }
 
-export function startKnowledgeWorkers(deps: KnowledgeDeps, connection: Redis): Worker[] {
+export function startKnowledgeWorkers(deps: CrawlDeps, connection: Redis): Worker[] {
   return [
     new Worker<KnowledgeIndexingJob>(
       QUEUES.knowledgeIndexing,
@@ -46,5 +51,10 @@ export function startKnowledgeWorkers(deps: KnowledgeDeps, connection: Redis): W
         concurrency: 4,
       },
     ),
+    // One crawl at a time per worker: each runs a browser and is polite to the site.
+    new Worker<WebsiteCrawlJob>(QUEUES.websiteCrawl, (job) => crawlSource(deps, job.data), {
+      connection,
+      concurrency: 1,
+    }),
   ];
 }

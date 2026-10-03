@@ -196,6 +196,9 @@ importers:
       ioredis:
         specifier: ^6.0.0
         version: 6.0.0
+      playwright-core:
+        specifier: 1.56.1
+        version: 1.56.1
     devDependencies:
       dotenv:
         specifier: ^17.0.0

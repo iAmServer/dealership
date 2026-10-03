@@ -24,17 +24,23 @@ import type { TenantContext } from '../tenancy/tenant-context.js';
 import {
   createSourceSchema,
   updateDocumentSchema,
+  updateSourceSchema,
   uploadFieldsSchema,
   type CreateSourceInput,
   type UpdateDocumentInput,
+  type UpdateSourceInput,
   type UploadFields,
 } from './knowledge.schemas.js';
 import { KnowledgeService, type UploadedFile } from './knowledge.service.js';
 import { MAX_UPLOAD_BYTES } from './upload-format.js';
+import { WebsiteSourcesService } from './website-sources.service.js';
 
 @Controller('knowledge')
 export class KnowledgeController {
-  constructor(private readonly knowledge: KnowledgeService) {}
+  constructor(
+    private readonly knowledge: KnowledgeService,
+    private readonly websites: WebsiteSourcesService,
+  ) {}
 
   @Get('sources')
   @RequirePermissions('knowledge:read')
@@ -59,6 +65,30 @@ export class KnowledgeController {
     @Body(new ZodValidationPipe(createSourceSchema)) body: CreateSourceInput,
   ): Promise<KnowledgeSourceSummary> {
     return this.knowledge.createSource(tenant.dealershipId, body);
+  }
+
+  @Patch('sources/:id')
+  @RequirePermissions('knowledge:manage')
+  @Audited('knowledge_source.updated', 'KnowledgeSource')
+  updateSource(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateSourceSchema)) body: UpdateSourceInput,
+  ): Promise<KnowledgeSourceSummary> {
+    return this.knowledge.updateSource(tenant.dealershipId, id, body);
+  }
+
+  /** Queues a crawl of a website source now. Asking again while one is queued does nothing. */
+  @Post('sources/:id/crawl')
+  @HttpCode(202)
+  @RequirePermissions('knowledge:manage')
+  @Audited('knowledge_source.crawl_requested', 'KnowledgeSource')
+  async crawl(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id') id: string,
+  ): Promise<{ queued: true }> {
+    await this.websites.crawlNow(tenant.dealershipId, id);
+    return { queued: true };
   }
 
   @Delete('sources/:id')

@@ -47,11 +47,18 @@ export type SkipReason =
   | 'robots'
   | 'noindex'
   | 'not-html'
+  | 'not-found'
   | 'http-error'
   | 'empty'
   | 'duplicate-content'
   | 'canonical'
   | 'outside-domains';
+
+export interface CrawlResult {
+  fetched: number;
+  /** Every reachable page was visited; false when the page limit stopped the crawl. */
+  complete: boolean;
+}
 
 export type CrawlEvent =
   | { type: 'page'; page: CrawledPage }
@@ -70,7 +77,7 @@ const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(r
 export async function* crawlWebsite(
   options: CrawlOptions,
   fetcher: PageFetcher,
-): AsyncGenerator<CrawlEvent, { fetched: number }> {
+): AsyncGenerator<CrawlEvent, CrawlResult> {
   const sleep = options.sleep ?? defaultSleep;
   const robotsByOrigin = new Map<string, RobotsRules>();
   const seen = new Set<string>();
@@ -140,7 +147,8 @@ export async function* crawlWebsite(
       seen.add(finalUrl);
     }
     if (response.status >= 400) {
-      yield { type: 'skipped', url: finalUrl, reason: 'http-error' };
+      const gone = response.status === 404 || response.status === 410;
+      yield { type: 'skipped', url: finalUrl, reason: gone ? 'not-found' : 'http-error' };
       continue;
     }
     if (!/html/i.test(response.contentType)) {
@@ -187,5 +195,5 @@ export async function* crawlWebsite(
       },
     };
   }
-  return { fetched };
+  return { fetched, complete: queue.length === 0 };
 }

@@ -13,6 +13,8 @@ const LOADER: Partial<Record<DocumentFormat, FileDocumentType>> = {
   DOCX: 'DOCX',
   TEXT: 'TEXT',
   FAQ: 'FAQ',
+  // Crawled pages are stored as the page's readable text.
+  HTML: 'TEXT',
 };
 
 const asLanguage = (value: string | null): DetectedLanguage | undefined =>
@@ -46,7 +48,10 @@ export async function indexDocument(
     data: await deps.storage.get(document.storageKey),
     fileName: document.fileName ?? document.title,
     title: document.title,
-    languageOverride: asLanguage(document.languageOverride),
+    // A crawled page's declared language (<html lang>) is more reliable than detection.
+    languageOverride:
+      asLanguage(document.languageOverride) ??
+      (document.format === 'HTML' ? asLanguage(document.language) : undefined),
   }).catch((error: unknown) => {
     throw error instanceof UnsupportedDocumentError
       ? new PermanentIngestionError(error.message)
