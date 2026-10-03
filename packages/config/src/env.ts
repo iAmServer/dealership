@@ -6,6 +6,12 @@ export const workerEnvSchema = z.object({
 
 export type WorkerEnv = z.infer<typeof workerEnvSchema>;
 
+export const apiEnvSchema = z.object({
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+});
+
+export type ApiEnv = z.infer<typeof apiEnvSchema>;
+
 /**
  * Validates environment variables against a schema and fails fast with a
  * readable list of problems. Never echoes values, since they may be secrets.

@@ -1,0 +1,635 @@
+// System of record for all application and dealership data (SPEC §29).
+// Vectors live in Pinecone, never here (no pgvector).
+//
+// Tenant integrity: every dealership-owned model exposes @@unique([dealershipId, id]),
+// and relations between dealership-owned models use composite foreign keys
+// (dealershipId, <parent>Id). The database therefore rejects any row that points
+// at another dealership's record, independently of the service-layer checks.
+// See docs/adr/0001-database-and-tenant-integrity.md.
+//
+// Locale columns are plain strings ('en' | 'fr-CA') validated by the application,
+// because Prisma enum values cannot contain '-'.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ──────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  SUPER_ADMIN
+  DEALERSHIP_ADMIN
+  SALES_MANAGER
+  SALES_AGENT
+  SERVICE_MANAGER
+  SERVICE_ADVISOR
+  FINANCE_USER
+}
+
+enum DataSource {
+  MOCK
+  KEYLOOP
+}
+
+enum VehicleCondition {
+  NEW
+  USED
+  CERTIFIED
+}
+
+enum VehicleStatus {
+  AVAILABLE
+  RESERVED
+  SOLD
+  IN_TRANSIT
+  UNAVAILABLE
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  APPOINTMENT_SET
+  WON
+  LOST
+}
+
+enum LeadSource {
+  WEB_CHAT
+  SMS
+  VOICE
+  WEBSITE_FORM
+  PHONE
+  WALK_IN
+  REFERRAL
+  OTHER
+}
+
+enum AppointmentType {
+  SALES_VISIT
+  TEST_DRIVE
+  SERVICE
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum ServiceRequestStatus {
+  OPEN
+  IN_PROGRESS
+  AWAITING_CUSTOMER
+  COMPLETED
+  CANCELLED
+}
+
+enum Channel {
+  WEB_CHAT
+  SMS
+  VOICE
+}
+
+enum ConversationStatus {
+  ACTIVE
+  AWAITING_HUMAN
+  HUMAN_ACTIVE
+  CLOSED
+}
+
+enum AgentType {
+  ORCHESTRATOR
+  SALES
+  SERVICE
+  RECEPTION
+  FOLLOW_UP
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+  TOOL
+  HUMAN_AGENT
+}
+
+enum KnowledgeSourceType {
+  WEBSITE
+  PDF
+  DOCX
+  TEXT
+  FAQ
+  INTERNAL_DOCUMENT
+}
+
+enum IngestionStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum AIRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum ToolCallStatus {
+  SUCCEEDED
+  FAILED
+}
+
+enum ActorType {
+  USER
+  AI
+  SYSTEM
+}
+
+// ─── Tenancy & users ────────────────────────────────────────────────────────
+
+model Dealership {
+  id               String   @id @default(cuid())
+  name             String
+  slug             String   @unique
+  /// Seeded demo dealerships are flagged so they are never presented as real.
+  isDemo           Boolean  @default(false)
+  timeZone         String   @default("America/Moncton")
+  defaultLocale    String   @default("en")
+  supportedLocales String[] @default(["en", "fr-CA"])
+  phone            String?
+  email            String?
+  website          String?
+  addressLine      String?
+  city             String?
+  province         String?
+  postalCode       String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  users            User[]
+  customers        Customer[]
+  vehicles         Vehicle[]
+  customerVehicles CustomerVehicle[]
+  leads            Lead[]
+  appointments     Appointment[]
+  serviceRequests  ServiceRequest[]
+  serviceRecords   ServiceRecord[]
+  conversations    Conversation[]
+  messages         Message[]
+  knowledgeSources KnowledgeSource[]
+  documents        Document[]
+  documentChunks   DocumentChunk[]
+  aiRuns           AIRun[]
+  agentEvents      AgentEvent[]
+  toolCalls        ToolCall[]
+  auditLogs        AuditLog[]
+}
+
+model User {
+  /// Null only for SUPER_ADMIN, who is not bound to a dealership.
+  dealershipId String?
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         UserRole
+  locale       String    @default("en")
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  dealership            Dealership?    @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  assignedLeads         Lead[]
+  assignedAppointments  Appointment[]
+  assignedConversations Conversation[]
+  auditLogs             AuditLog[]
+
+  @@unique([dealershipId, id])
+  @@index([dealershipId, role])
+}
+
+// ─── Customers & vehicles ───────────────────────────────────────────────────
+
+model Customer {
+  dealershipId    String
+  id              String     @id @default(cuid())
+  firstName       String
+  lastName        String
+  email           String?
+  phone           String?
+  preferredLocale String     @default("en")
+  source          DataSource @default(MOCK)
+  /// Identifier in the external DMS/CRM once one is connected.
+  externalId      String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  dealership      Dealership        @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  vehicles        CustomerVehicle[]
+  leads           Lead[]
+  appointments    Appointment[]
+  serviceRequests ServiceRequest[]
+  serviceRecords  ServiceRecord[]
+  conversations   Conversation[]
+
+  @@unique([dealershipId, id])
+  @@unique([dealershipId, email])
+  @@index([dealershipId, phone])
+  @@index([dealershipId, lastName])
+}
+
+/// Dealership inventory (SPEC §8). Customer-owned vehicles are CustomerVehicle,
+/// so they can never appear in inventory search.
+model Vehicle {
+  dealershipId  String
+  id            String           @id @default(cuid())
+  vin           String
+  stockNumber   String?
+  year          Int
+  make          String
+  model         String
+  trim          String?
+  bodyStyle     String?
+  exteriorColor String?
+  interiorColor String?
+  mileage       Int?
+  condition     VehicleCondition
+  price         Decimal?         @db.Decimal(12, 2)
+  msrp          Decimal?         @db.Decimal(12, 2)
+  status        VehicleStatus    @default(AVAILABLE)
+  features      String[]         @default([])
+  images        String[]         @default([])
+  source        DataSource       @default(MOCK)
+  externalId    String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  dealership   Dealership    @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  leads        Lead[]
+  appointments Appointment[]
+
+  @@unique([dealershipId, id])
+  @@unique([dealershipId, vin])
+  @@unique([dealershipId, stockNumber])
+  @@index([dealershipId, status])
+  @@index([dealershipId, make, model])
+  @@index([dealershipId, price])
+}
+
+/// A vehicle owned by a customer, used for service history and service requests.
+model CustomerVehicle {
+  dealershipId String
+  id           String     @id @default(cuid())
+  customerId   String
+  vin          String
+  year         Int
+  make         String
+  model        String
+  trim         String?
+  mileage      Int?
+  source       DataSource @default(MOCK)
+  externalId   String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  dealership      Dealership       @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  customer        Customer         @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Restrict)
+  appointments    Appointment[]
+  serviceRequests ServiceRequest[]
+  serviceRecords  ServiceRecord[]
+
+  @@unique([dealershipId, id])
+  @@unique([dealershipId, vin])
+  @@index([dealershipId, customerId])
+}
+
+// ─── Sales ──────────────────────────────────────────────────────────────────
+
+model Lead {
+  dealershipId   String
+  id             String     @id @default(cuid())
+  customerId     String
+  vehicleId      String?
+  assignedUserId String?
+  status         LeadStatus @default(NEW)
+  source         LeadSource
+  notes          String?
+  dataSource     DataSource @default(MOCK)
+  externalId     String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  dealership   Dealership    @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  customer     Customer      @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Restrict)
+  vehicle      Vehicle?      @relation(fields: [dealershipId, vehicleId], references: [dealershipId, id], onDelete: Restrict)
+  assignedUser User?         @relation(fields: [dealershipId, assignedUserId], references: [dealershipId, id], onDelete: Restrict)
+  appointments Appointment[]
+
+  @@unique([dealershipId, id])
+  @@index([dealershipId, status])
+  @@index([dealershipId, assignedUserId])
+  @@index([dealershipId, customerId])
+}
+
+// ─── Appointments & service ─────────────────────────────────────────────────
+
+model Appointment {
+  dealershipId      String
+  id                String            @id @default(cuid())
+  customerId        String
+  type              AppointmentType
+  status            AppointmentStatus @default(SCHEDULED)
+  startsAt          DateTime
+  endsAt            DateTime
+  /// Inventory vehicle, for test drives and sales visits.
+  vehicleId         String?
+  /// Customer-owned vehicle, for service appointments.
+  customerVehicleId String?
+  leadId            String?
+  serviceRequestId  String?
+  assignedUserId    String?
+  notes             String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  dealership      Dealership       @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  customer        Customer         @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Restrict)
+  vehicle         Vehicle?         @relation(fields: [dealershipId, vehicleId], references: [dealershipId, id], onDelete: Restrict)
+  customerVehicle CustomerVehicle? @relation(fields: [dealershipId, customerVehicleId], references: [dealershipId, id], onDelete: Restrict)
+  lead            Lead?            @relation(fields: [dealershipId, leadId], references: [dealershipId, id], onDelete: Restrict)
+  serviceRequest  ServiceRequest?  @relation(fields: [dealershipId, serviceRequestId], references: [dealershipId, id], onDelete: Restrict)
+  assignedUser    User?            @relation(fields: [dealershipId, assignedUserId], references: [dealershipId, id], onDelete: Restrict)
+
+  @@unique([dealershipId, id])
+  @@index([dealershipId, startsAt])
+  @@index([dealershipId, type, startsAt])
+  @@index([dealershipId, customerId])
+}
+
+model ServiceRequest {
+  dealershipId      String
+  id                String               @id @default(cuid())
+  customerId        String
+  customerVehicleId String?
+  conversationId    String?
+  status            ServiceRequestStatus @default(OPEN)
+  category          String?
+  description       String
+  /// Structured symptoms collected by the Service Agent (SPEC §14).
+  symptoms          Json?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  dealership      Dealership       @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  customer        Customer         @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Restrict)
+  customerVehicle CustomerVehicle? @relation(fields: [dealershipId, customerVehicleId], references: [dealershipId, id], onDelete: Restrict)
+  conversation    Conversation?    @relation(fields: [dealershipId, conversationId], references: [dealershipId, id], onDelete: Restrict)
+  appointments    Appointment[]
+
+  @@unique([dealershipId, id])
+  @@index([dealershipId, status])
+  @@index([dealershipId, customerId])
+}
+
+/// Completed service work (service history).
+model ServiceRecord {
+  dealershipId      String
+  id                String     @id @default(cuid())
+  customerVehicleId String
+  customerId        String
+  serviceDate       DateTime
+  mileage           Int?
+  description       String
+  workPerformed     String?
+  totalCost         Decimal?   @db.Decimal(12, 2)
+  source            DataSource @default(MOCK)
+  externalId        String?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  dealership      Dealership      @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  customerVehicle CustomerVehicle @relation(fields: [dealershipId, customerVehicleId], references: [dealershipId, id], onDelete: Restrict)
+  customer        Customer        @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Restrict)
+
+  @@unique([dealershipId, id])
+  @@index([dealershipId, customerVehicleId, serviceDate])
+  @@index([dealershipId, customerId])
+}
+
+// ─── Conversations ──────────────────────────────────────────────────────────
+
+model Conversation {
+  dealershipId   String
+  id             String             @id @default(cuid())
+  customerId     String?
+  channel        Channel
+  status         ConversationStatus @default(ACTIVE)
+  locale         String             @default("en")
+  /// AI agent currently handling the conversation.
+  activeAgent    AgentType?
+  /// Staff member assigned after a handoff.
+  assignedUserId String?
+  handoffReason  String?
+  /// Structured handoff summary (SPEC §27).
+  handoffSummary Json?
+  lastMessageAt  DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  dealership      Dealership       @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  customer        Customer?        @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Restrict)
+  assignedUser    User?            @relation(fields: [dealershipId, assignedUserId], references: [dealershipId, id], onDelete: Restrict)
+  messages        Message[]
+  serviceRequests ServiceRequest[]
+  aiRuns          AIRun[]
+
+  @@unique([dealershipId, id])
+  @@index([dealershipId, status, lastMessageAt])
+  @@index([dealershipId, customerId])
+}
+
+/// Messages are immutable once written, so there is no updatedAt.
+model Message {
+  dealershipId   String
+  id             String      @id @default(cuid())
+  conversationId String
+  role           MessageRole
+  content        String
+  toolCalls      Json?
+  metadata       Json?
+  createdAt      DateTime    @default(now())
+
+  dealership   Dealership   @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  conversation Conversation @relation(fields: [dealershipId, conversationId], references: [dealershipId, id], onDelete: Cascade)
+
+  @@index([dealershipId, conversationId, createdAt])
+}
+
+// ─── Knowledge ──────────────────────────────────────────────────────────────
+
+model KnowledgeSource {
+  dealershipId  String
+  id            String              @id @default(cuid())
+  type          KnowledgeSourceType
+  name          String
+  url           String?
+  /// Type-specific settings, e.g. allowed domains and crawl limits for WEBSITE.
+  config        Json?
+  status        IngestionStatus     @default(PENDING)
+  lastIndexedAt DateTime?
+  errorMessage  String?
+  documentCount Int                 @default(0)
+  chunkCount    Int                 @default(0)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  documents  Document[]
+
+  @@unique([dealershipId, id])
+  @@index([dealershipId, status])
+}
+
+model Document {
+  dealershipId      String
+  id                String          @id @default(cuid())
+  knowledgeSourceId String
+  title             String
+  url               String?
+  /// 'en' | 'fr-CA', detected at ingestion (SPEC §46).
+  language          String?
+  /// Links an EN/FR pair of the same document.
+  translationOfId   String?
+  contentHash       String?
+  status            IngestionStatus @default(PENDING)
+  errorMessage      String?
+  chunkCount        Int             @default(0)
+  lastIndexedAt     DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  dealership      Dealership      @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  knowledgeSource KnowledgeSource @relation(fields: [dealershipId, knowledgeSourceId], references: [dealershipId, id], onDelete: Cascade)
+  translationOf   Document?       @relation("DocumentTranslation", fields: [dealershipId, translationOfId], references: [dealershipId, id], onDelete: Restrict)
+  translations    Document[]      @relation("DocumentTranslation")
+  chunks          DocumentChunk[]
+
+  @@unique([dealershipId, id])
+  @@index([dealershipId, knowledgeSourceId])
+}
+
+/// Chunk text and its Pinecone vector id. The vector itself lives only in Pinecone.
+model DocumentChunk {
+  dealershipId String
+  id           String   @id @default(cuid())
+  documentId   String
+  chunkIndex   Int
+  content      String
+  tokenCount   Int?
+  vectorId     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  document   Document   @relation(fields: [dealershipId, documentId], references: [dealershipId, id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex])
+  @@index([dealershipId, documentId])
+}
+
+// ─── AI observability ───────────────────────────────────────────────────────
+
+model AIRun {
+  dealershipId     String
+  id               String      @id @default(cuid())
+  conversationId   String?
+  agent            AgentType
+  model            String
+  status           AIRunStatus @default(RUNNING)
+  startedAt        DateTime    @default(now())
+  completedAt      DateTime?
+  promptTokens     Int?
+  completionTokens Int?
+  totalTokens      Int?
+  latencyMs        Int?
+  errorMessage     String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  dealership   Dealership    @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  conversation Conversation? @relation(fields: [dealershipId, conversationId], references: [dealershipId, id], onDelete: Restrict)
+  events       AgentEvent[]
+  toolCalls    ToolCall[]
+
+  @@unique([dealershipId, id])
+  @@index([dealershipId, startedAt])
+  @@index([dealershipId, conversationId])
+}
+
+model AgentEvent {
+  dealershipId String
+  id           String   @id @default(cuid())
+  aiRunId      String
+  type         String
+  payload      Json?
+  createdAt    DateTime @default(now())
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  aiRun      AIRun      @relation(fields: [dealershipId, aiRunId], references: [dealershipId, id], onDelete: Cascade)
+
+  @@index([dealershipId, aiRunId, createdAt])
+}
+
+/// Arguments and results must never contain credentials (SPEC §31).
+model ToolCall {
+  dealershipId String
+  id           String         @id @default(cuid())
+  aiRunId      String
+  tool         String
+  arguments    Json
+  result       Json?
+  status       ToolCallStatus
+  durationMs   Int
+  errorMessage String?
+  createdAt    DateTime       @default(now())
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  aiRun      AIRun      @relation(fields: [dealershipId, aiRunId], references: [dealershipId, id], onDelete: Cascade)
+
+  @@index([dealershipId, aiRunId])
+  @@index([dealershipId, tool, createdAt])
+}
+
+// ─── Audit ──────────────────────────────────────────────────────────────────
+
+/// Append-only. dealershipId is null for platform-level (SUPER_ADMIN) actions.
+model AuditLog {
+  dealershipId String?
+  id           String    @id @default(cuid())
+  actorType    ActorType
+  actorUserId  String?
+  action       String
+  entityType   String?
+  entityId     String?
+  changes      Json?
+  ipAddress    String?
+  createdAt    DateTime  @default(now())
+
+  dealership Dealership? @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  actorUser  User?       @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([dealershipId, createdAt])
+  @@index([dealershipId, entityType, entityId])
+}

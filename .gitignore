@@ -10,3 +10,6 @@ coverage/
 .DS_Store
 playwright-report/
 test-results/
+
+# Prisma client is generated at build time
+packages/database/src/generated/

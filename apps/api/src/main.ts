@@ -1,6 +1,10 @@
 import 'reflect-metadata';
+import { config } from 'dotenv';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
+
+// Local development reads the repo-root .env; deployed environments set real variables.
+config({ path: new URL('../../../.env', import.meta.url), quiet: true });
 
 const PORT = 3001;
 

@@ -23,10 +23,11 @@ apps/
   worker/    Background jobs (BullMQ)
 packages/
   config/    Env validation, locales, CAD/date/phone formatting
+  database/  Prisma schema, migrations and generated client
   types/     Shared plain TypeScript types
 ```
 
-More packages (`database`, `integrations`, `ai`) are added by the roadmap stage that first needs them.
+More packages (`integrations`, `ai`) are added by the roadmap stage that first needs them.
 
 ## Local development
 
@@ -36,6 +37,7 @@ Requirements: Node.js 22+, pnpm 10 (`corepack enable`), Docker.
 pnpm install
 cp .env.example .env
 docker compose up -d      # PostgreSQL :5432, Redis :6379
+pnpm db:migrate           # apply migrations
 pnpm dev                  # web, api and worker together
 ```
 
