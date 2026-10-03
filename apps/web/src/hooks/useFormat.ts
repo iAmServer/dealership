@@ -16,5 +16,12 @@ export function useFormat() {
     dateTime: (iso: string) =>
       format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' }),
     phone: (value: string | undefined) => (value ? formatPhone(value, locale) : '—'),
+    /** "2.5 MB" / "2,5 Mo". */
+    bytes: (value: number | undefined) => {
+      if (value === undefined) return '—';
+      const [amount, unit] =
+        value >= 1_000_000 ? [value / 1_000_000, 'megabyte'] : [value / 1_000, 'kilobyte'];
+      return format.number(amount, { style: 'unit', unit, maximumFractionDigits: 1 });
+    },
   };
 }

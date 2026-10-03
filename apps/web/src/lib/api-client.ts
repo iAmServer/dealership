@@ -33,7 +33,8 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
       ...init,
       credentials: 'same-origin',
       headers: {
-        'Content-Type': 'application/json',
+        // FormData sets its own multipart boundary.
+        ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...init.headers,
       },
@@ -78,6 +79,28 @@ export async function apiGet<T>(path: string, params?: QueryParams): Promise<T> 
   if (response.status === 401 && (await refreshSession())) response = await send(url);
   if (!response.ok) throw await errorFrom(response);
   return (await response.json()) as T;
+}
+
+export type MutationMethod = 'POST' | 'PATCH' | 'DELETE';
+
+/**
+ * A write with the current access token: JSON bodies, or FormData for uploads.
+ * On 401 it refreshes once and retries. Empty responses (204) resolve to undefined.
+ */
+export async function apiSend<T = void>(
+  method: MutationMethod,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const init: RequestInit = {
+    method,
+    body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
+  };
+  let response = await send(path, init);
+  if (response.status === 401 && (await refreshSession())) response = await send(path, init);
+  if (!response.ok) throw await errorFrom(response);
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export async function login(email: string, password: string): Promise<void> {

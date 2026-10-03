@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { DocumentFormat, KnowledgeSourceType } from '@dealership/database';
 import { apiError } from '../common/api-error.js';
 
-export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+export { MAX_UPLOAD_BYTES } from '@dealership/config';
 
 const startsWith = (bytes: Uint8Array, signature: string) =>
   signature.split('').every((char, i) => bytes[i] === char.charCodeAt(0));

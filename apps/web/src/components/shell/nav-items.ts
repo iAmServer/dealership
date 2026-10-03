@@ -32,7 +32,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'inventory', href: '/vehicles', permission: 'inventory:read' },
   { key: 'appointments', href: '/appointments', permission: 'appointments:read' },
   { key: 'service', href: '/service', permission: 'service:read', comingSoon: true },
-  { key: 'knowledge', href: '/knowledge', permission: 'knowledge:read', comingSoon: true },
+  { key: 'knowledge', href: '/knowledge', permission: 'knowledge:read' },
   { key: 'aiActivity', href: '/ai-activity', permission: 'analytics:read', comingSoon: true },
   { key: 'settings', href: '/settings', permission: 'dealership:manage', comingSoon: true },
 ];

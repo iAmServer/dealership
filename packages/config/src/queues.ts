@@ -27,3 +27,6 @@ export const CRAWL_JOB_OPTIONS = {
 
 /** One repeatable crawl schedule per website source, and at most one queued crawl at a time. */
 export const crawlJobKey = (sourceId: string) => `crawl:${sourceId}`;
+
+/** Largest knowledge upload, checked by the API and, before sending, by the dashboard. */
+export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
