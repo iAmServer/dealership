@@ -73,6 +73,19 @@ The dashboard's paginated list endpoints read the local tables directly. These a
 (SPEC §29) and, once Keyloop exists, the synchronized copy. The provider interface is for operations that must
 go through the DMS: AI tools and writes.
 
+## Scheduling and booking
+
+- Each dealership has opening hours per department (`DepartmentHours`; sales visits and test drives use SALES,
+  service uses SERVICE) and booking rules per appointment type (`AppointmentTypeSettings`: length, capacity, step).
+  Missing settings fall back to defaults (weekdays 9–5). Admins replace them with `PUT /scheduling/settings`.
+- Availability and bookings go through the dealership provider. A booking is confirmed only after the provider
+  stores it (SPEC §28).
+- **No double-booking:** the mock provider checks capacity and inserts inside one transaction holding a Postgres
+  advisory lock on `(dealership, appointment type)`. A test fires five simultaneous requests for a two-place slot
+  and expects exactly two bookings. Without the lock it fails.
+- Sales staff may book test drives (`test_drives:create`), only for available vehicles; other bookings, reschedules
+  and cancellations need `appointments:manage`.
+
 ## Languages
 
 `en` and `fr-CA` everywhere (SPEC §46): URL prefixes `/en` and `/fr`, message catalogs with a key-parity test,

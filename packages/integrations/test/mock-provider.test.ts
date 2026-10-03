@@ -2,7 +2,7 @@ import { createPrismaClient, type PrismaClient } from '@dealership/database';
 import { afterAll, describe, expect, it } from 'vitest';
 import { DealershipProviderError } from '../src/dealership-provider.js';
 import { MockDealershipProvider, type ProviderDb } from '../src/mock/mock-dealership.provider.js';
-import { mockScheduleRules } from '../src/mock/schedule.js';
+import { defaultScheduleRules } from '../src/mock/schedule.js';
 
 const prisma = createPrismaClient(process.env.DATABASE_URL!);
 afterAll(() => prisma.$disconnect());
@@ -140,7 +140,7 @@ async function withProvider(
       async (tx) => {
         await seedFixture(tx);
         await fn(
-          new MockDealershipProvider(tx, A, mockScheduleRules('America/Moncton'), () => NOW),
+          new MockDealershipProvider(tx, A, defaultScheduleRules('America/Moncton'), () => NOW),
         );
         throw new Rollback();
       },
@@ -245,6 +245,64 @@ describe('MockDealershipProvider (integration — needs PostgreSQL)', () => {
       });
       await provider.createAppointment(request);
       await expect(provider.createAppointment(request)).rejects.toEqual(providerError('CONFLICT'));
+    }));
+
+  it('reschedules into an open slot and keeps capacity rules', () =>
+    withProvider(async (provider) => {
+      const base = { customerId: 'a-customer', type: 'TEST_DRIVE' as const };
+      const first = await provider.createAppointment({
+        ...base,
+        startsAt: '2026-10-06T13:00:00.000Z',
+      });
+      await provider.createAppointment({ ...base, startsAt: '2026-10-06T14:00:00.000Z' });
+      await provider.createAppointment({ ...base, startsAt: '2026-10-06T14:00:00.000Z' });
+
+      const moved = await provider.rescheduleAppointment(first.id, '2026-10-06T15:00:00.000Z');
+      expect(moved).toMatchObject({
+        startsAt: '2026-10-06T15:00:00.000Z',
+        endsAt: '2026-10-06T15:30:00.000Z',
+      });
+      // Its own old booking doesn't block moving within the same slot.
+      await expect(
+        provider.rescheduleAppointment(first.id, '2026-10-06T15:00:00.000Z'),
+      ).resolves.toBeDefined();
+      await expect(
+        provider.rescheduleAppointment(first.id, '2026-10-06T14:00:00.000Z'),
+      ).rejects.toEqual(providerError('CONFLICT'));
+      await expect(
+        provider.rescheduleAppointment(first.id, '2026-10-04T14:00:00.000Z'),
+      ).rejects.toEqual(providerError('CONFLICT'));
+    }));
+
+  it('cancels an appointment, which frees its place and can’t be undone by rescheduling', () =>
+    withProvider(async (provider) => {
+      const base = {
+        customerId: 'a-customer',
+        type: 'TEST_DRIVE' as const,
+        startsAt: '2026-10-06T13:00:00.000Z',
+      };
+      const one = await provider.createAppointment(base);
+      await provider.createAppointment(base);
+      const cancelled = await provider.cancelAppointment(one.id, 'Customer called');
+      expect(cancelled.status).toBe('CANCELLED');
+      await expect(provider.createAppointment(base)).resolves.toBeDefined();
+      await expect(
+        provider.rescheduleAppointment(one.id, '2026-10-06T16:00:00.000Z'),
+      ).rejects.toEqual(providerError('CONFLICT'));
+      await expect(provider.cancelAppointment('missing')).rejects.toEqual(
+        providerError('NOT_FOUND'),
+      );
+    }));
+
+  it('refuses times in the past', () =>
+    withProvider(async (provider) => {
+      await expect(
+        provider.createAppointment({
+          customerId: 'a-customer',
+          type: 'TEST_DRIVE',
+          startsAt: '2026-10-02T13:00:00.000Z',
+        }),
+      ).rejects.toEqual(providerError('CONFLICT'));
     }));
 
   it('refuses times outside opening hours', () =>

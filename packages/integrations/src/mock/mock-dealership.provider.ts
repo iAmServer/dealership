@@ -24,11 +24,19 @@ import {
   toVehicle,
 } from '../domain-mappers.js';
 
-/** Works with the full client or a transaction client. */
-export type ProviderDb = Pick<
+type TransactionClient = Pick<
   PrismaClient,
-  'vehicle' | 'customer' | 'serviceRecord' | 'appointment' | 'lead'
+  'vehicle' | 'customer' | 'serviceRecord' | 'appointment' | 'lead' | '$executeRaw'
 >;
+
+/**
+ * Works with the full client or a transaction client. With the full client,
+ * bookings run in their own transaction; with a transaction client (tests),
+ * they join the caller's.
+ */
+export type ProviderDb = TransactionClient & Partial<Pick<PrismaClient, '$transaction'>>;
+
+const ACTIVE_STATUSES = ['SCHEDULED', 'CONFIRMED'] as const;
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
@@ -110,39 +118,56 @@ export class MockDealershipProvider implements DealershipProvider {
     if (searchWindowTooLong(from, to)) {
       throw new DealershipProviderError('INVALID_REQUEST', 'Search at most 14 days at a time');
     }
-    const booked = await this.bookedBetween(request.type, from, to);
+    const booked = await this.bookedBetween(this.db, request.type, from, to);
     return findOpenSlots(this.schedule, { ...request, from, to }, booked);
   }
 
   async createAppointment(request: CreateAppointmentRequest): Promise<Appointment> {
     await this.assertCustomer(request.customerId);
-    const duration = request.durationMinutes ?? this.schedule.durationMinutes[request.type];
     const startsAt = new Date(request.startsAt);
-    const endsAt = new Date(startsAt.getTime() + duration * 60_000);
-    const open = await this.getAppointments({
-      type: request.type,
-      from: startsAt.toISOString(),
-      to: endsAt.toISOString(),
-      durationMinutes: duration,
+    const endsAt = this.endFor(request.type, startsAt, request.durationMinutes);
+    const row = await this.withBookingLock(request.type, async (db) => {
+      await this.assertSlotOpen(db, request.type, startsAt, endsAt);
+      return this.withReferenceCheck(() =>
+        db.appointment.create({
+          data: {
+            dealershipId: this.dealershipId,
+            customerId: request.customerId,
+            type: request.type,
+            startsAt,
+            endsAt,
+            vehicleId: request.vehicleId,
+            customerVehicleId: request.customerVehicleId,
+            leadId: request.leadId,
+            notes: request.notes,
+          },
+        }),
+      );
     });
-    if (!open.some((slot) => slot.startsAt === startsAt.toISOString())) {
-      throw new DealershipProviderError('CONFLICT', 'That time is not available');
-    }
-    const row = await this.withReferenceCheck(() =>
-      this.db.appointment.create({
-        data: {
-          dealershipId: this.dealershipId,
-          customerId: request.customerId,
-          type: request.type,
-          startsAt,
-          endsAt,
-          vehicleId: request.vehicleId,
-          customerVehicleId: request.customerVehicleId,
-          leadId: request.leadId,
-          notes: request.notes,
-        },
-      }),
-    );
+    return toAppointment(row);
+  }
+
+  async rescheduleAppointment(appointmentId: string, startsAtIso: string): Promise<Appointment> {
+    const current = await this.activeAppointment(appointmentId);
+    const startsAt = new Date(startsAtIso);
+    const duration = (current.endsAt.getTime() - current.startsAt.getTime()) / 60_000;
+    const endsAt = new Date(startsAt.getTime() + duration * 60_000);
+    const row = await this.withBookingLock(current.type, async (db) => {
+      await this.assertSlotOpen(db, current.type, startsAt, endsAt, appointmentId);
+      return db.appointment.update({
+        where: { id: appointmentId },
+        data: { startsAt, endsAt, status: 'SCHEDULED' },
+      });
+    });
+    return toAppointment(row);
+  }
+
+  async cancelAppointment(appointmentId: string, reason?: string): Promise<Appointment> {
+    await this.activeAppointment(appointmentId);
+    const row = await this.db.appointment.update({
+      where: { id: appointmentId },
+      data: { status: 'CANCELLED', cancellationReason: reason },
+    });
     return toAppointment(row);
   }
 
@@ -171,17 +196,83 @@ export class MockDealershipProvider implements DealershipProvider {
     return toLead(row);
   }
 
-  private async bookedBetween(type: Appointment['type'], from: Date, to: Date) {
-    return this.db.appointment.findMany({
+  private async bookedBetween(
+    db: TransactionClient,
+    type: Appointment['type'],
+    from: Date,
+    to: Date,
+    excludeId?: string,
+  ) {
+    return db.appointment.findMany({
       where: {
         dealershipId: this.dealershipId,
         type,
-        status: { notIn: ['CANCELLED', 'NO_SHOW'] },
+        status: { in: [...ACTIVE_STATUSES] },
         startsAt: { lt: to },
         endsAt: { gt: from },
+        id: excludeId ? { not: excludeId } : undefined,
       },
       select: { startsAt: true, endsAt: true },
     });
+  }
+
+  private endFor(type: Appointment['type'], startsAt: Date, durationMinutes?: number): Date {
+    const minutes = durationMinutes ?? this.schedule.types[type].durationMinutes;
+    return new Date(startsAt.getTime() + minutes * 60_000);
+  }
+
+  /** The exact slot must be offered (opening hours, step, capacity, not in the past). */
+  private async assertSlotOpen(
+    db: TransactionClient,
+    type: Appointment['type'],
+    startsAt: Date,
+    endsAt: Date,
+    excludeId?: string,
+  ): Promise<void> {
+    if (Number.isNaN(startsAt.getTime()) || startsAt < this.now()) {
+      throw new DealershipProviderError('CONFLICT', 'That time is not available');
+    }
+    const booked = await this.bookedBetween(db, type, startsAt, endsAt, excludeId);
+    const durationMinutes = (endsAt.getTime() - startsAt.getTime()) / 60_000;
+    const open = findOpenSlots(
+      this.schedule,
+      { type, from: startsAt, to: endsAt, durationMinutes },
+      booked,
+    );
+    if (!open.some((slot) => slot.startsAt === startsAt.toISOString())) {
+      throw new DealershipProviderError('CONFLICT', 'That time is not available');
+    }
+  }
+
+  /**
+   * Serializes bookings per dealership and appointment type: the capacity check and
+   * the insert happen under a transaction-scoped Postgres advisory lock, so two
+   * concurrent requests can't both take the last place in a slot.
+   */
+  private async withBookingLock<T>(
+    type: Appointment['type'],
+    work: (db: TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    const key = `booking:${this.dealershipId}:${type}`;
+    const run = async (db: TransactionClient) => {
+      await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+      return work(db);
+    };
+    return this.db.$transaction ? this.db.$transaction((tx) => run(tx)) : run(this.db);
+  }
+
+  private async activeAppointment(appointmentId: string) {
+    const appointment = await this.db.appointment.findFirst({
+      where: { id: appointmentId, dealershipId: this.dealershipId },
+    });
+    if (!appointment) throw notFound('Appointment');
+    if (!(ACTIVE_STATUSES as readonly string[]).includes(appointment.status)) {
+      throw new DealershipProviderError(
+        'CONFLICT',
+        `A ${appointment.status} appointment can't be changed`,
+      );
+    }
+    return appointment;
   }
 
   private async assertCustomer(customerId: string): Promise<void> {

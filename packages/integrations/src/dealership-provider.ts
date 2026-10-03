@@ -28,6 +28,9 @@ export interface DealershipProvider {
   /** Open slots, not existing bookings. */
   getAppointments(request: AppointmentSearch): Promise<AppointmentSlot[]>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
+  /** Moves a scheduled or confirmed appointment to another open slot. */
+  rescheduleAppointment(appointmentId: string, startsAt: string): Promise<Appointment>;
+  cancelAppointment(appointmentId: string, reason?: string): Promise<Appointment>;
   createLead(request: CreateLeadRequest): Promise<Lead>;
   updateLead(leadId: string, request: UpdateLeadRequest): Promise<Lead>;
 }
