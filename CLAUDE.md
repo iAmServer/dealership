@@ -18,6 +18,8 @@ Guidance for Claude Code when working in this repository.
   writes its own events); a test enforces it. The interceptor stores the request body with secrets redacted.
 - Lead status changes must follow `LEAD_STATUS_TRANSITIONS` (`@dealership/config`); writes go through
   `LeadWorkflowService`, which records `LeadActivity` history.
+- Knowledge search goes through a `VectorStore` bound to one dealership (`packages/ai`, ADR-0004). Never query
+  Pinecone directly. Inventory, availability, prices and customer data never come from RAG (SPEC §20).
 - API errors are `{ code, message }` with `ApiErrorCode` from `@dealership/types`. Add a new code there and
   translate it in both web catalogs.
 - Integration tests use a real PostgreSQL. Create data with unique ids (`testRunId()`) and remove it in `afterAll`
