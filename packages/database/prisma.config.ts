@@ -6,7 +6,7 @@ config({ path: '../../.env', quiet: true });
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
-  migrations: { path: 'prisma/migrations' },
+  migrations: { path: 'prisma/migrations', seed: 'tsx seed/seed.ts' },
   // Not needed for `prisma generate`, so builds work without a database.
   datasource: { url: process.env.DATABASE_URL },
 });
