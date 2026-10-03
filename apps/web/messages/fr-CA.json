@@ -33,7 +33,8 @@
     "CONFLICT": "Cela entre en conflit avec des renseignements existants.",
     "INVENTORY_MANAGED_EXTERNALLY": "L'inventaire de ce concessionnaire provient de son système de gestion et ne peut pas être modifié ici.",
     "PROVIDER_UNAVAILABLE": "Le système du concessionnaire est indisponible pour le moment. Réessayez plus tard.",
-    "NOT_IMPLEMENTED": "Cette fonction n'est pas encore offerte pour ce concessionnaire."
+    "NOT_IMPLEMENTED": "Cette fonction n'est pas encore offerte pour ce concessionnaire.",
+    "LEAD_INVALID_TRANSITION": "Ce changement de statut n'est pas permis pour ce client potentiel."
   },
   "Login": {
     "title": "Connexion",

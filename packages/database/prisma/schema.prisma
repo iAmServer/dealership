@@ -60,6 +60,14 @@ enum LeadStatus {
   LOST
 }
 
+enum LeadActivityType {
+  CREATED
+  STATUS_CHANGED
+  ASSIGNED
+  VEHICLE_CHANGED
+  NOTE_ADDED
+}
+
 enum LeadSource {
   WEB_CHAT
   SMS
@@ -183,6 +191,7 @@ model Dealership {
   vehicles         Vehicle[]
   customerVehicles CustomerVehicle[]
   leads            Lead[]
+  leadActivities   LeadActivity[]
   appointments     Appointment[]
   serviceRequests  ServiceRequest[]
   serviceRecords   ServiceRecord[]
@@ -216,6 +225,7 @@ model User {
   assignedLeads         Lead[]
   assignedAppointments  Appointment[]
   assignedConversations Conversation[]
+  leadActivities        LeadActivity[]
   auditLogs             AuditLog[]
   refreshTokens         RefreshToken[]
 
@@ -353,16 +363,38 @@ model Lead {
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
-  dealership   Dealership    @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
-  customer     Customer      @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Restrict)
-  vehicle      Vehicle?      @relation(fields: [dealershipId, vehicleId], references: [dealershipId, id], onDelete: Restrict)
-  assignedUser User?         @relation(fields: [dealershipId, assignedUserId], references: [dealershipId, id], onDelete: Restrict)
+  dealership   Dealership     @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  customer     Customer       @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Restrict)
+  vehicle      Vehicle?       @relation(fields: [dealershipId, vehicleId], references: [dealershipId, id], onDelete: Restrict)
+  assignedUser User?          @relation(fields: [dealershipId, assignedUserId], references: [dealershipId, id], onDelete: Restrict)
   appointments Appointment[]
+  activities   LeadActivity[]
 
   @@unique([dealershipId, id])
   @@index([dealershipId, status])
   @@index([dealershipId, assignedUserId])
   @@index([dealershipId, customerId])
+}
+
+/// Append-only history of a lead (Stage 2.2). Values are stored as text so the
+/// history stays readable even if the referenced record changes later.
+model LeadActivity {
+  dealershipId String
+  id           String           @id @default(cuid())
+  leadId       String
+  type         LeadActivityType
+  actorType    ActorType
+  actorUserId  String?
+  fromValue    String?
+  toValue      String?
+  note         String?
+  createdAt    DateTime         @default(now())
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  lead       Lead       @relation(fields: [dealershipId, leadId], references: [dealershipId, id], onDelete: Cascade)
+  actorUser  User?      @relation(fields: [dealershipId, actorUserId], references: [dealershipId, id], onDelete: Restrict)
+
+  @@index([dealershipId, leadId, createdAt])
 }
 
 // ─── Appointments & service ─────────────────────────────────────────────────

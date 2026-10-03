@@ -1,5 +1,7 @@
+import { RequestMethod } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { AUDIT_ACTION } from '../src/audit/audited.decorator.js';
 import { REQUIRED_PERMISSIONS } from '../src/auth/permissions.decorator.js';
 import { IS_PUBLIC } from '../src/auth/public.decorator.js';
 
@@ -51,6 +53,18 @@ describe('route access declarations', () => {
     }
 
     expect(routes).toBeGreaterThan(5);
+    expect(undeclared).toEqual([]);
+  });
+
+  it('every mutating route is @Audited or explicitly @NotAudited', () => {
+    const undeclared: string[] = [];
+    for (const controller of controllersOf(AppModule)) {
+      for (const [name, handler] of routeHandlers(controller)) {
+        if (Reflect.getMetadata(ROUTE_METHOD, handler) === RequestMethod.GET) continue;
+        if (Reflect.getMetadata(AUDIT_ACTION, handler) === undefined)
+          undeclared.push(`${controller.name}.${name}`);
+      }
+    }
     expect(undeclared).toEqual([]);
   });
 });

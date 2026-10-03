@@ -55,6 +55,15 @@ NestJS services through typed tools, never the database or Keyloop.
   API is scaled out.
 - Logins, logouts, refresh-token reuse, permission denials and super-admin access are written to `AuditLog`.
 
+## Audit trail
+
+- Every mutating route declares `@Audited(action, entity)`. `AuditInterceptor` writes one `AuditLog` row after
+  each successful call, with the actor, dealership, entity ID and request body (keys that look like secrets are
+  redacted). Auth routes are `@NotAudited` because `AuthService` writes more specific `auth.*` events.
+- Leads also have a business-facing history, `LeadActivity` (created, status changed, assigned, vehicle changed,
+  note), which the dashboard and agents can show. Status changes follow `LEAD_STATUS_TRANSITIONS`. Assigning a
+  lead to someone else needs `leads:assign`.
+
 ## Dealership data
 
 `Dealership.provider` selects the implementation through `DealershipProviderFactory`. A dealership marked

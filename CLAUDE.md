@@ -14,6 +14,10 @@ Guidance for Claude Code when working in this repository.
   Every API route needs `@RequirePermissions(...)`, `@AuthenticatedOnly()` or `@Public()`; a test enforces it.
   Read the dealership with `@CurrentTenant()` and pass `tenant.dealershipId` as the first service argument.
   Another dealership's record is `404 NOT_FOUND`, never `403`. See `docs/architecture.md` and ADRs 0001–0003.
+- Every mutating route needs `@Audited('entity.action', 'Entity')` (or `@NotAudited(reason)` when the service
+  writes its own events); a test enforces it. The interceptor stores the request body with secrets redacted.
+- Lead status changes must follow `LEAD_STATUS_TRANSITIONS` (`@dealership/config`); writes go through
+  `LeadWorkflowService`, which records `LeadActivity` history.
 - API errors are `{ code, message }` with `ApiErrorCode` from `@dealership/types`. Add a new code there and
   translate it in both web catalogs.
 - Integration tests use a real PostgreSQL. Create data with unique ids (`testRunId()`) and remove it in `afterAll`

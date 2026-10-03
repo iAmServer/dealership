@@ -11,6 +11,8 @@ export const ALL_PERMISSIONS = [
   'customers:manage',
   'leads:read',
   'leads:manage',
+  /** Assign leads to other people. Without it, users can only take a lead themselves. */
+  'leads:assign',
   'appointments:read',
   'appointments:manage',
   'test_drives:create',
@@ -42,6 +44,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'customers:manage',
     'leads:read',
     'leads:manage',
+    'leads:assign',
     'appointments:read',
     'appointments:manage',
     'test_drives:create',

@@ -73,6 +73,13 @@ describe('ROLE_PERMISSIONS (SPEC §6)', () => {
     }
   });
 
+  it('only managers and admins assign leads to other people', () => {
+    expect(can('SALES_MANAGER', 'leads:assign') && can('DEALERSHIP_ADMIN', 'leads:assign')).toBe(
+      true,
+    );
+    expect(cannot('SALES_AGENT', 'leads:assign')).toBe(true);
+  });
+
   it('finance users are read-only', () => {
     expect(ROLE_PERMISSIONS.FINANCE_USER.every((permission) => permission.endsWith(':read'))).toBe(
       true,

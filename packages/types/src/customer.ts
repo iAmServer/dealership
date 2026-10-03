@@ -18,3 +18,20 @@ export interface CustomerLookup {
   email?: string;
   phone?: string;
 }
+
+export interface CreateCustomerRequest {
+  firstName: string;
+  lastName: string;
+  email?: string;
+  phone?: string;
+  preferredLocale?: Locale;
+}
+
+/** `null` clears email or phone; omitted fields are unchanged. */
+export interface UpdateCustomerRequest {
+  firstName?: string;
+  lastName?: string;
+  email?: string | null;
+  phone?: string | null;
+  preferredLocale?: Locale;
+}
