@@ -422,6 +422,97 @@ auth method confirmed, approved docs available, and data mappings understood (SP
 
 ---
 
+## Phase 11 — Third-party CRM & DMS integrations
+
+Each dealership picks the systems it already uses. Agents and tools never change: only the provider
+behind them does (SPEC §9, §18–19). Partner systems come first, as the dealerships we target use them;
+each of those stages is **gated** like Phase 10.
+
+**Gate** for the partner stages (11.2–11.5): partner or dealership API access granted, capabilities and
+auth method confirmed, approved documentation available, and data mappings understood. Until then a
+stage may only prepare: no client is written against guessed endpoints.
+
+### Stage 11.1 — Separate CRM and DMS providers, integration settings (#68)
+
+**Depends on:** 8.6 (encrypted credentials), 6.2
+
+- Split `DealershipProvider` into a `CrmProvider` (customers, leads, lead activities) and a `DmsProvider`
+  (inventory, appointments, service history), so a dealership can pair, for example, VinSolutions with CDK.
+  The mock and Keyloop implement both; `DealershipProviderFactory` composes the dealership's choices.
+- Per-dealership `crmProvider` and `dmsProvider` settings, each with its own connection credentials.
+  These are encrypted at rest with Stage 8.6's design, and never readable back.
+- Settings → Integrations, in both languages:
+  - pick a provider for each side;
+  - enter credentials, then a **Test connection** call;
+  - see the status and the last sync time.
+- Sync foundation (`crm-sync`, `inventory-sync` queues):
+  - external id mapping, so a record is never imported twice;
+  - idempotent upserts;
+  - the system of record wins on conflict;
+  - per-provider rate limits;
+  - failures shown in the dashboard instead of failing silently.
+- Contract test suite every provider must pass, run against the mock.
+- Tests:
+  - tenant isolation of credentials and synced records;
+  - a provider outage turns tool calls into `UNAVAILABLE` (and handoff), never into invented data.
+
+### Stage 11.2 — VinSolutions CRM (gated) (#69)
+
+**Depends on:** 11.1 · **Gate:** Cox Automotive partner access
+
+- `VinSolutionsClient` (auth, retries, rate limits) and types from the official docs.
+- Mapper and contract tests against recorded fixtures.
+- `VinSolutionsCrmProvider`: customer lookup, lead create/update, lead activities. The lead source is
+  recorded as the AI assistant.
+
+### Stage 11.3 — Elead / CDK via Fortellis (gated) (#70)
+
+**Depends on:** 11.1 · **Gate:** CDK Fortellis marketplace approval
+
+- Fortellis client (OAuth, subscriptions, retries) and types from the official API specs.
+- `EleadCrmProvider` (customers, leads, activities) and `CdkDmsProvider` (inventory, service appointments,
+  repair order history), each usable on its own.
+- Mappers and contract tests against recorded fixtures.
+
+### Stage 11.4 — DealerSocket / Reynolds (gated) (#71)
+
+**Depends on:** 11.1 · **Gate:** DealerSocket or Reynolds partner access
+
+- Client, types, mapper and contract tests, as above.
+- `DealerSocketCrmProvider`. A Reynolds DMS provider only if the access granted covers it.
+
+### Stage 11.5 — PBS and Dealertrack DMS (gated) (#72)
+
+**Depends on:** 11.1 · **Gate:** PBS / Dealertrack partner access
+
+- Common Canadian DMS systems.
+- `PbsDmsProvider` and `DealertrackDmsProvider` cover inventory, service appointments and service history.
+- Mappers handle French data and Canadian formats: postal codes, phone numbers, kilometres, and
+  amounts in CAD.
+
+### Stage 11.6 — ADF/XML lead delivery (#73)
+
+**Depends on:** 11.1
+
+- Works with almost any dealer CRM, with no partner program: every lead the assistant creates or updates
+  is also sent as an ADF/XML email to the CRM's lead address.
+- The email is sent through the `notifications` queue, with retries and idempotency.
+- Delivery-only: the CRM provider for lookups stays the mock or another provider.
+- XML escaping, schema validation, and a test covering both languages.
+
+### Stage 11.7 — HubSpot and Salesforce adapters (#74)
+
+**Depends on:** 11.1
+
+- Open APIs, so not gated:
+  - HubSpot uses a private-app token;
+  - Salesforce uses OAuth 2.0 with a connected app, and supports Automotive Cloud objects where enabled.
+- `HubSpotCrmProvider` and `SalesforceCrmProvider`: contact lookup, deal or lead create/update, notes.
+- Custom field mapping is configured per dealership.
+- Contract tests against recorded fixtures (this environment can't reach the live APIs).
+
+---
+
 ## Later channels (after Phase 9)
 
 - SMS inbound/outbound channel (Twilio provider), then voice. Both reuse the same graphs and set `channel` in state.
@@ -441,6 +532,7 @@ auth method confirmed, approved docs available, and data mappings understood (SP
 4.3 + 3.4 → 7.1 → 8.1 → 8.2, 8.3 → 9.1 → 9.2
 8.3 → 8.6; 8.3 → 8.5; (8.3 + 5.2 + 6.2 + 7.1) → 8.4
 (gated) → 10.x
+(8.6 + 6.2) → 11.1 → (gated) 11.2, 11.3, 11.4, 11.5; 11.1 → 11.6, 11.7
 ```
 
 Phases 2 and 3 can run in parallel after Stage 1.8. Phases 5, 6, and 7 can run in parallel after Stage 4.3.
