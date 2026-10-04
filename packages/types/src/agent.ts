@@ -59,6 +59,11 @@ export interface AIModelOption {
   supportsTemperature: boolean;
   /** False when `tool_choice` any/tool is rejected; agents must use `auto` (Stage 4.2+). */
   supportsForcedToolChoice: boolean;
+  /**
+   * Reasons before answering, and the reasoning counts against the output limit
+   * (e.g. GPT-OSS on Groq), so it is called with room beyond the reply itself.
+   */
+  reasoning: boolean;
 }
 
 export interface AIProviderStatus {
