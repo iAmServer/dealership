@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ALL_TOOLS } from './catalog.js';
 import { ToolExecutor } from './executor.js';
 import { fakeInventory } from './fake-inventory.js';
+import { fakeSales } from './fake-sales.js';
 import type { ToolServices } from './services.js';
 
 const context: ToolContext = { dealershipId: 'dealer-a', conversationId: 'conv-1', locale: 'en' };
@@ -14,6 +15,7 @@ function setup() {
     dealership: { getProfile: vi.fn() },
     knowledge: { search: vi.fn(async () => []) },
     inventory,
+    ...fakeSales(),
   };
   const executor = new ToolExecutor(ALL_TOOLS, { services });
   return { search, executor, session: executor.session(context) };

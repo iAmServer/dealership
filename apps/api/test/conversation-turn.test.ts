@@ -13,6 +13,7 @@ const prisma = testPrisma();
 const runId = testRunId();
 const A = `test-turn-a-${runId}`;
 const widgetKey = `wk_test_turn_${runId}`;
+const leaEmail = `lea-${runId}@turn-test.example.com`;
 
 /** Scripted model: answers by the customer's latest words. */
 let failModel = false;
@@ -21,7 +22,8 @@ const lastHuman = (call: ScriptedCall) =>
 const model = new ScriptedChatModel((call) => {
   if (failModel) throw new Error('provider timeout');
   const said = lastHuman(call);
-  if (call.system.startsWith('Classify')) return said.includes('Rogue') ? 'SALES' : 'RECEPTION';
+  if (call.system.startsWith('Classify')) return /Rogue|contact/.test(said) ? 'SALES' : 'RECEPTION';
+  if (call.system.startsWith('Extract')) return '{"topic": "OTHER"}';
   if (call.system.startsWith('Summarize')) return 'Le client veut parler à une personne.';
   const usedTool = call.messages.at(-1)?.constructor.name === 'ToolMessage';
   if (said.includes('fermez') && !usedTool)
@@ -30,6 +32,18 @@ const model = new ScriptedChatModel((call) => {
       tool_calls: [{ id: 'c1', name: 'getDealershipInfo', args: {} }],
     });
   if (said.includes('fermez')) return 'Nous fermons à 17 h le samedi.';
+  if (said.includes('contact') && !usedTool)
+    return new AIMessage({
+      content: '',
+      tool_calls: [
+        {
+          id: 'c2',
+          name: 'createLead',
+          args: { firstName: 'Léa', lastName: 'Gauvin', email: leaEmail },
+        },
+      ],
+    });
+  if (said.includes('contact')) return 'Thanks Léa, our sales team will reach out soon.';
   if (said.includes('Rogue')) return 'The 2024 Rogue is only $19,999 today!';
   return 'Happy to help.';
 });
@@ -127,6 +141,20 @@ describe('assistant replies through the web chat (integration — needs PostgreS
     const after = await conversation.say('Hello?');
     expect(after.body).toMatchObject({ handedOff: true });
     expect(after.body.reply).toBeUndefined();
+  });
+
+  it('saves a lead from the chat and links the conversation to the new customer', async () => {
+    const conversation = await chat('en');
+    const { body } = await conversation.say(`Please contact me, Léa Gauvin, ${leaEmail}`);
+    expect(body.reply.content).toBe('Thanks Léa, our sales team will reach out soon.');
+    const saved = await prisma.conversation.findUniqueOrThrow({
+      where: { id: conversation.id },
+      include: { customer: { include: { leads: true } } },
+    });
+    expect(saved.customer).toMatchObject({ email: leaEmail, preferredLocale: 'en' });
+    expect(saved.customer!.leads).toEqual([
+      expect.objectContaining({ source: 'WEB_CHAT', status: 'NEW' }),
+    ]);
   });
 
   it('replaces an invented price with a safe answer and marks it', async () => {

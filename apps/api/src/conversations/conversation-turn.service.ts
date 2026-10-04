@@ -201,6 +201,8 @@ export class ConversationTurnService {
           locale: state.locale,
           activeAgent: AGENT_FOR_INTENT[state.intent ?? ''] ?? 'ORCHESTRATOR',
           lastMessageAt: now,
+          // Identified or created by a tool this turn (findCustomer, createLead); later turns' tools use it.
+          ...(state.customerId && { customerId: state.customerId }),
           ...(state.requiresHuman && {
             status: 'AWAITING_HUMAN',
             handoffReason: state.handoffReason,

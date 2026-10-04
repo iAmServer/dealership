@@ -250,6 +250,22 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
     follow-up question about whatever is still unknown.
   - The inventory tools only return vehicles for sale unless asked otherwise, and mark each one with
     `availableNow`.
+- **Sales actions** (Stage 5.2), in `SalesToolsService`, always for the conversation's dealership:
+  - `findCustomer` only says whether a customer with that email or phone is on file. The person chatting
+    is unverified, so nothing stored about the customer is ever read back.
+  - `createLead` uses the conversation's customer, else the one with that contact, else a new customer.
+    It then creates a WEB_CHAT lead, or updates the customer's open lead instead of duplicating it.
+  - `updateLead` may only qualify a lead, change its vehicle or add a note. Winning or losing a lead is
+    up to staff. Lead history records these changes with actor `AI`.
+  - Booking takes two steps: `findAppointmentAvailability` (real slots, in the dealership's local time),
+    then `createAppointment`. `createAppointment` needs `customerConfirmed: true` and a customer on file.
+    Once booked, it moves the open lead through valid transitions to APPOINTMENT_SET.
+  - `recordTradeIn` notes the trade-in details for the appraiser and returns no valuation.
+  - The customer and lead that tools identify or create are kept in the run's `ToolContext`
+    (`remember`), never supplied by the model. The customer is then saved on the conversation for later
+    turns.
+  - Financing approvals and rates go to staff: `requestHumanHandoff` with reason or department FINANCE.
+    A customer ready to buy goes to SALES.
 - **Agent**: service and reception share one node with role prompts until Phases 6–7.
 - **Both kinds of agent node**:
   - Loop through up to 4 tool rounds via `ToolSession`.
@@ -259,7 +275,8 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
   - states a price that this turn's tool results don't contain;
   - claims stock without an inventory tool result that returned an available vehicle;
   - calls a vehicle the tools returned as sold, reserved or unavailable "available";
-  - says something was booked or confirmed without a successful action tool;
+  - says something was booked without a successful `createAppointment`, or saved or confirmed without a
+    successful action tool;
   - repeats the system prompt.
 
   The violation is stored on the message and as an `AgentEvent`.

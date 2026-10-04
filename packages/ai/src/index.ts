@@ -90,7 +90,19 @@ export {
   type Tool,
   type ToolInvocation,
 } from './tools/define-tool.js';
-export type { DealershipProfile, ToolServices } from './tools/services.js';
+export type {
+  BookedAppointment,
+  BookingRequest,
+  CapturedLead,
+  CustomerContact,
+  DealershipProfile,
+  LeadCapture,
+  LeadChange,
+  LocalSlot,
+  SalesAppointmentType,
+  SlotSearch,
+  ToolServices,
+} from './tools/services.js';
 export {
   CONSECUTIVE_FAILURES_FOR_HANDOFF,
   isFailureCode,
@@ -108,6 +120,16 @@ export {
   SELLABLE_STATUSES,
   vehicleForAgent,
 } from './tools/inventory.js';
+export {
+  createAppointment,
+  createLead,
+  findAppointmentAvailability,
+  findCustomer,
+  recordTradeIn,
+  SALES_ACTION_TOOLS_LIST,
+  tradeInNote,
+  updateLead,
+} from './tools/sales.js';
 export { requestHumanHandoff } from './tools/handoff.js';
 export {
   buildOrchestrator,

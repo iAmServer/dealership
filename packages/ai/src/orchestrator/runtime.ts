@@ -14,6 +14,7 @@ import { languageInstruction, renderPrompt } from '../prompts/prompt.js';
 import { COMMON_TOOLS } from '../tools/catalog.js';
 import type { ToolSession } from '../tools/executor.js';
 import { INVENTORY_TOOLS_LIST } from '../tools/inventory.js';
+import { SALES_ACTION_TOOLS_LIST } from '../tools/sales.js';
 
 export type Intent = 'SALES' | 'SERVICE' | 'RECEPTION' | 'HANDOFF';
 export type AgentIntent = Exclude<Intent, 'HANDOFF'>;
@@ -41,7 +42,11 @@ const AGENT_PROMPTS: Record<AgentIntent, string> = {
 const names = (tools: readonly { name: string }[]) => tools.map((tool) => tool.name);
 /** Each agent only sees, and may only call, its own tools (SPEC §11). */
 export const AGENT_TOOLS: Record<AgentIntent, ReadonlySet<string>> = {
-  SALES: new Set([...names(COMMON_TOOLS), ...names(INVENTORY_TOOLS_LIST)]),
+  SALES: new Set([
+    ...names(COMMON_TOOLS),
+    ...names(INVENTORY_TOOLS_LIST),
+    ...names(SALES_ACTION_TOOLS_LIST),
+  ]),
   SERVICE: new Set(names(COMMON_TOOLS)),
   RECEPTION: new Set(names(COMMON_TOOLS)),
 };
@@ -94,6 +99,15 @@ export interface AgentTurn {
   exclude?: string[];
 }
 
+/** What a successful call tells staff, for the handoff summary (SPEC §27). */
+function learnedFrom(tool: string, args: unknown): DealershipAgentUpdate {
+  const input = args as Record<string, unknown>;
+  if (tool === 'getVehicle' && typeof input.vehicleId === 'string')
+    return { vehicleId: input.vehicleId };
+  if (tool === 'recordTradeIn') return { collectedInformation: { tradeIn: input } };
+  return {};
+}
+
 /** One agent turn: the model may call its tools (up to 4 rounds), then answers. */
 export async function runAgent(
   state: DealershipAgentStateType,
@@ -109,13 +123,19 @@ export async function runAgent(
     ...history(state),
   ];
   const results: ToolResult[] = [...earlierResults];
-  let vehicleId: string | undefined;
-  const done = (update: DealershipAgentUpdate = {}): DealershipAgentUpdate => ({
-    ...update,
-    ...(vehicleId && { vehicleId }),
-    turnToolResults: results,
-    toolResults: results.slice(earlierResults.length),
-  });
+  const learned: DealershipAgentUpdate = {};
+  const done = (update: DealershipAgentUpdate = {}): DealershipAgentUpdate => {
+    // Set by tools (findCustomer, createLead), never by the model.
+    const { customerId, leadId } = runtime.tools.context;
+    return {
+      ...update,
+      ...learned,
+      ...(customerId && { customerId }),
+      ...(leadId && { leadId }),
+      turnToolResults: results,
+      toolResults: results.slice(earlierResults.length),
+    };
+  };
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     const reply = (await model.invoke(conversation, config)) as AIMessage;
     conversation.push(reply);
@@ -139,9 +159,11 @@ export async function runAgent(
           handoffReason: handoff
             ? String((call.args as { reason?: string }).reason ?? 'OTHER')
             : 'TOOL_FAILURES',
+          handoffDepartment: handoff
+            ? (call.args as { department?: string }).department
+            : undefined,
         });
-      // The vehicle the customer is looking at goes into the handoff summary.
-      if (call.name === 'getVehicle' && result.ok) vehicleId = (result.data as { id: string }).id;
+      if (result.ok) Object.assign(learned, learnedFrom(call.name, call.args));
     }
   }
   return done();

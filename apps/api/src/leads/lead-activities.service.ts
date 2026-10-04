@@ -16,10 +16,11 @@ export interface ActivityInput {
 export class LeadActivitiesService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** `actorUserId` null means the AI assistant made the change. */
   async record(
     dealershipId: string,
     leadId: string,
-    actorUserId: string,
+    actorUserId: string | null,
     entries: ActivityInput[],
   ): Promise<void> {
     if (!entries.length) return;
@@ -28,7 +29,7 @@ export class LeadActivitiesService {
         ...entry,
         dealershipId,
         leadId,
-        actorType: 'USER' as const,
+        actorType: actorUserId ? ('USER' as const) : ('AI' as const),
         actorUserId,
       })),
     });

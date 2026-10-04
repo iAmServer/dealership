@@ -8,6 +8,8 @@ export interface ToolContext {
   dealershipId: string;
   conversationId?: string;
   customerId?: string;
+  /** The lead created or updated in this conversation, when there is one. */
+  leadId?: string;
   locale: Locale;
   /** The AIRun the call belongs to; calls are recorded against it. */
   aiRunId?: string;

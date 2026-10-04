@@ -18,5 +18,17 @@ export function canTransitionLead(from: LeadStatus, to: LeadStatus): boolean {
   return LEAD_STATUS_TRANSITIONS[from].includes(to);
 }
 
+/**
+ * The status changes a booked appointment makes, or `null` when the lead can't
+ * take one (WON). A customer who books is qualified, so a NEW lead goes through
+ * QUALIFIED; each step is a valid transition, recorded in the lead's history.
+ */
+export function appointmentSetPath(from: LeadStatus): LeadStatus[] | null {
+  if (from === 'APPOINTMENT_SET') return [];
+  if (from === 'NEW') return ['QUALIFIED', 'APPOINTMENT_SET'];
+  if (from === 'LOST') return ['CONTACTED', 'APPOINTMENT_SET'];
+  return canTransitionLead(from, 'APPOINTMENT_SET') ? ['APPOINTMENT_SET'] : null;
+}
+
 /** Roles a lead can be assigned to. */
 export const LEAD_ASSIGNEE_ROLES = ['SALES_AGENT', 'SALES_MANAGER'] as const;

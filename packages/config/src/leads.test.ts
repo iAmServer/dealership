@@ -1,6 +1,6 @@
 import type { LeadStatus } from '@dealership/types';
 import { describe, expect, it } from 'vitest';
-import { canTransitionLead, LEAD_STATUS_TRANSITIONS } from './leads.js';
+import { canTransitionLead, LEAD_STATUS_TRANSITIONS, appointmentSetPath } from './leads.js';
 
 describe('lead status transitions', () => {
   it('follows the sales funnel', () => {
@@ -17,6 +17,20 @@ describe('lead status transitions', () => {
   it('never allows a no-op transition', () => {
     for (const [from, targets] of Object.entries(LEAD_STATUS_TRANSITIONS)) {
       expect(targets).not.toContain(from as LeadStatus);
+    }
+  });
+
+  it('moves a lead to APPOINTMENT_SET through valid steps only', () => {
+    expect(appointmentSetPath('NEW')).toEqual(['QUALIFIED', 'APPOINTMENT_SET']);
+    expect(appointmentSetPath('CONTACTED')).toEqual(['APPOINTMENT_SET']);
+    expect(appointmentSetPath('APPOINTMENT_SET')).toEqual([]);
+    expect(appointmentSetPath('WON')).toBeNull();
+    for (const from of Object.keys(LEAD_STATUS_TRANSITIONS) as LeadStatus[]) {
+      let status = from;
+      for (const step of appointmentSetPath(from) ?? []) {
+        expect(canTransitionLead(status, step), `${status} → ${step}`).toBe(true);
+        status = step;
+      }
     }
   });
 });

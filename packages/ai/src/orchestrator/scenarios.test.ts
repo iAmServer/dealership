@@ -7,6 +7,7 @@ import { ALL_TOOLS } from '../tools/catalog.js';
 import { ToolUnavailableError } from '../tools/define-tool.js';
 import { ToolExecutor } from '../tools/executor.js';
 import { fakeInventory } from '../tools/fake-inventory.js';
+import { fakeSales } from '../tools/fake-sales.js';
 import type { ToolServices } from '../tools/services.js';
 import { buildOrchestrator } from './graph.js';
 import { fixedMessage } from './messages.js';
@@ -55,6 +56,7 @@ function conversation(options: {
     if (next === undefined) throw new Error('Scenario ran out of agent replies');
     return next;
   });
+  const sales = fakeSales();
   const services: ToolServices = {
     dealership: {
       getProfile: async () => ({
@@ -70,6 +72,7 @@ function conversation(options: {
       },
     },
     inventory: fakeInventory(),
+    ...sales,
   };
   const executor = new ToolExecutor(ALL_TOOLS, { services });
   const graph = buildOrchestrator(new MemorySaver());
@@ -85,6 +88,7 @@ function conversation(options: {
   return {
     model,
     events,
+    store: sales.store,
     async say(text: string, next: AgentScript) {
       Object.assign(
         script,
@@ -343,6 +347,183 @@ describe.each(Object.entries(LANGUAGES) as [Locale, (typeof LANGUAGES)['en']][])
         guardrailViolation: 'PROMPT_LEAK',
         response: fixedMessage('guardrailFallback', locale),
       });
+    });
+  },
+);
+
+const SATURDAY_TEN = new Date('2026-10-10T10:00:00-03:00').toISOString();
+
+const SALES_FLOWS = {
+  en: {
+    ask: "I'd like to test drive the Rogue SV on Saturday",
+    offer: 'I can offer Saturday at 10:00 or 14:00. Which works for you?',
+    confirm: '10 works. I am Marie Leblanc, marie@example.com',
+    booked: 'Your test drive is booked for Saturday at 10:00. See you then!',
+    tradeIn: 'I want to trade in my 2019 Rogue, about 98,000 km, good shape',
+    tradeInValue: 'Thanks! Your 2019 Rogue is worth about $15,000.',
+    tradeInOk: 'Thanks, I noted your 2019 Rogue for our appraiser, who will give you a value.',
+    finance: 'Can I get approved for financing? My credit is not great.',
+  },
+  'fr-CA': {
+    ask: 'J’aimerais faire l’essai routier du Rogue SV samedi',
+    offer: 'Je peux vous proposer samedi à 10 h ou à 14 h. Laquelle vous convient?',
+    confirm: '10 h, parfait. Je suis Marie Leblanc, marie@example.com',
+    booked: 'Votre essai routier est confirmé pour samedi à 10 h. À bientôt!',
+    tradeIn: 'Je veux échanger mon Rogue 2019, environ 98 000 km, en bon état',
+    tradeInValue: 'Merci! Votre Rogue 2019 vaut environ 15 000 $.',
+    tradeInOk:
+      'Merci, j’ai noté votre Rogue 2019 pour notre évaluateur, qui vous donnera une valeur.',
+    finance: 'Est-ce que je peux être approuvé pour un financement? Mon crédit n’est pas bon.',
+  },
+} satisfies Record<Locale, Record<string, string>>;
+
+describe.each(Object.entries(SALES_FLOWS) as [Locale, (typeof SALES_FLOWS)['en']][])(
+  'sales flows (%s)',
+  (locale, t) => {
+    const sales = { intent: 'SALES', requirements: { topic: 'INVENTORY', requirements: {} } };
+
+    it('test drive: offers real times, books only after the customer confirmed, then says so', async () => {
+      const chat = conversation({ fallbackLocale: locale });
+      const first = await chat.say(t.ask, {
+        ...sales,
+        agent: [
+          toolCall('findAppointmentAvailability', {
+            type: 'TEST_DRIVE',
+            date: '2026-10-10',
+            days: 1,
+          }),
+          t.offer,
+        ],
+      });
+      expect(first.guardrailViolation).toBeUndefined();
+      expect(chat.store.appointments).toHaveLength(0);
+
+      const second = await chat.say(t.confirm, {
+        ...sales,
+        agent: [
+          toolCall('createLead', {
+            firstName: 'Marie',
+            lastName: 'Leblanc',
+            email: 'marie@example.com',
+            vehicleId: 'veh-rogue-sv',
+          }),
+          toolCall('createAppointment', {
+            type: 'TEST_DRIVE',
+            startsAt: SATURDAY_TEN,
+            vehicleId: 'veh-rogue-sv',
+            customerConfirmed: true,
+          }),
+          t.booked,
+        ],
+      });
+      expect(second).toMatchObject({
+        response: t.booked,
+        customerId: 'cust-marie',
+        leadId: 'lead-1',
+      });
+      expect(second.guardrailViolation).toBeUndefined();
+      expect(chat.store.appointments).toEqual([
+        expect.objectContaining({ type: 'TEST_DRIVE', customerId: 'cust-marie', leadId: 'lead-1' }),
+      ]);
+      expect(chat.store.leads[0]!.status).toBe('APPOINTMENT_SET');
+    });
+
+    it('never says it is booked when the booking failed, even after saving the lead', async () => {
+      const chat = conversation({ fallbackLocale: locale });
+      const state = await chat.say(t.confirm, {
+        ...sales,
+        agent: [
+          toolCall('createLead', {
+            firstName: 'Marie',
+            lastName: 'Leblanc',
+            email: 'marie@example.com',
+          }),
+          // A sold vehicle can't be test driven: the booking fails.
+          toolCall('createAppointment', {
+            type: 'TEST_DRIVE',
+            startsAt: SATURDAY_TEN,
+            vehicleId: 'veh-rogue-sl',
+            customerConfirmed: true,
+          }),
+          t.booked,
+        ],
+      });
+      expect(state.turnToolResults.map((r) => [r.tool, r.ok, r.errorCode])).toEqual([
+        ['createLead', true, undefined],
+        ['createAppointment', false, 'VEHICLE_NOT_AVAILABLE'],
+      ]);
+      expect(state).toMatchObject({
+        guardrailViolation: 'UNCONFIRMED_ACTION',
+        response: fixedMessage('guardrailFallback', locale),
+      });
+      expect(chat.store.appointments).toHaveLength(0);
+    });
+
+    it('trade-in: collects the details for the appraiser and never gives a value', async () => {
+      const chat = conversation({ fallbackLocale: locale });
+      const details = {
+        year: 2019,
+        make: 'Nissan',
+        model: 'Rogue',
+        mileageKm: 98000,
+        condition: 'GOOD',
+      };
+      const valued = await chat.say(t.tradeIn, {
+        ...sales,
+        agent: [toolCall('recordTradeIn', details), t.tradeInValue],
+      });
+      expect(valued.guardrailViolation).toBe('UNBACKED_PRICE');
+      expect(valued.collectedInformation.tradeIn).toEqual(details);
+
+      const honest = await chat.say(t.tradeIn, {
+        ...sales,
+        agent: [toolCall('recordTradeIn', details), t.tradeInOk],
+      });
+      expect(honest.guardrailViolation).toBeUndefined();
+    });
+
+    it('financing approval goes to the finance team with a summary', async () => {
+      const chat = conversation({ fallbackLocale: locale, staffLocale: 'en' });
+      await chat.say(t.confirm, {
+        ...sales,
+        agent: [
+          toolCall('createLead', {
+            firstName: 'Marie',
+            lastName: 'Leblanc',
+            email: 'marie@example.com',
+          }),
+          'Merci! / Thanks!',
+        ],
+      });
+      const state = await chat.say(t.finance, {
+        intent: 'SALES',
+        requirements: { topic: 'KNOWLEDGE', requirements: { paymentPreference: 'FINANCE' } },
+        summary: 'Customer wants financing approval; credit may be weak.',
+        agent: [toolCall('requestHumanHandoff', { reason: 'FINANCE', department: 'FINANCE' })],
+      });
+      expect(state).toMatchObject({
+        requiresHuman: true,
+        response: fixedMessage('handoff', locale),
+        handoffSummary: {
+          reason: 'FINANCE',
+          recommendedDepartment: 'FINANCE',
+          customerId: 'cust-marie',
+          leadId: 'lead-1',
+          conversationSummary: 'Customer wants financing approval; credit may be weak.',
+          informationCollected: { vehicleInterest: { paymentPreference: 'FINANCE' } },
+        },
+      });
+    });
+
+    it('a customer ready to buy goes to the sales team', async () => {
+      const chat = conversation({ fallbackLocale: locale });
+      const state = await chat.say(t.ask, {
+        ...sales,
+        agent: [
+          toolCall('requestHumanHandoff', { reason: 'CUSTOMER_REQUEST', department: 'SALES' }),
+        ],
+      });
+      expect(state.handoffSummary).toMatchObject({ recommendedDepartment: 'SALES' });
     });
   },
 );

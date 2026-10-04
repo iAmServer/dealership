@@ -6,6 +6,7 @@ import { COMMON_TOOLS } from './catalog.js';
 import { defineTool, ToolDefinitionError, ToolError, ToolUnavailableError } from './define-tool.js';
 import { ToolExecutor } from './executor.js';
 import { fakeInventory } from './fake-inventory.js';
+import { fakeSales } from './fake-sales.js';
 import type { ToolServices } from './services.js';
 
 const context: ToolContext = {
@@ -45,6 +46,7 @@ function setup(extraTools: Parameters<typeof defineTool>[0][] = []) {
     knowledge: { search },
     dealership: { getProfile },
     inventory: fakeInventory(),
+    ...fakeSales(),
   };
   const records: ToolCallRecord[] = [];
   const onError = vi.fn();
