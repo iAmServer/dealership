@@ -67,3 +67,9 @@ export const findAIModel = (provider: string, id: string): AIModelOption | undef
 /** The first catalog model of a provider. */
 export const defaultModelFor = (provider: AIProvider): AIModelOption =>
   AI_MODEL_CATALOG.find((option) => option.provider === provider)!;
+
+/**
+ * Agents that can have their own model (Stage 8.4): the router (and handoff
+ * summaries), each specialist, and the follow-up agent (Phase 9).
+ */
+export const MODEL_AGENTS = ['ORCHESTRATOR', 'SALES', 'SERVICE', 'RECEPTION', 'FOLLOW_UP'] as const;

@@ -381,6 +381,9 @@
     "maxOutputTokens": "Longueur maximale des réponses (jetons)",
     "save": "Enregistrer",
     "saved": "Enregistré.",
+    "agentModelsTitle": "Modèle par assistant",
+    "agentModelsHint": "Donnez à un assistant son propre modèle, par exemple un modèle rapide pour l'aiguillage et un plus performant pour les ventes. Les assistants laissés par défaut utilisent le modèle ci-dessus.",
+    "useDefaultModel": "Utiliser le modèle par défaut",
     "tier": {
       "fast": "Rapide",
       "balanced": "Équilibré",

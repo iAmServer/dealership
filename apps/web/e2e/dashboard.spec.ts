@@ -21,14 +21,20 @@ test.describe('staff dashboard (SPEC §44 journey)', () => {
     await expect(page.getByText('VIN', { exact: true })).toBeVisible();
 
     await page.getByRole('link', { name: 'Customers', exact: true }).click();
+    // The previous list's count stays on screen until this page renders.
+    await expect(page.getByRole('heading', { name: 'Customers', exact: true })).toBeVisible();
     await expectAtLeast(page, 25); // seeded customers; other tests may add more
     await page.locator('tbody tr a').first().click();
     await expect(page.getByRole('heading', { name: 'Vehicles' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Leads', exact: true }).click();
+    // The previous list's count stays on screen until this page renders.
+    await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
     await expectAtLeast(page, 20); // seeded leads; other tests may add more
 
     await page.getByRole('link', { name: 'Appointments', exact: true }).click();
+    // The previous list's count stays on screen until this page renders.
+    await expect(page.getByRole('heading', { name: 'Appointments', exact: true })).toBeVisible();
     await expectAtLeast(page, 30); // seeded appointments; other tests may add more
     await page.getByLabel('When').selectOption('upcoming');
     await expect(page).toHaveURL(/when=upcoming/);

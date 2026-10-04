@@ -47,6 +47,9 @@ const AGENT_FOR_INTENT: Record<string, AgentName> = {
   SERVICE: 'SERVICE',
   RECEPTION: 'RECEPTION',
 };
+const agentFor = (intent: string | null | undefined): AgentName =>
+  AGENT_FOR_INTENT[intent ?? ''] ?? 'ORCHESTRATOR';
+const modelRef = (settings: AIModelSettings) => `${settings.provider}:${settings.model}`;
 const json = (value: unknown) => value as Prisma.InputJsonValue;
 
 /**
@@ -101,13 +104,15 @@ export class ConversationTurnService {
     const staffLocale = asLocale(
       conversation.assignedUser?.locale ?? conversation.dealership.defaultLocale,
     );
-    const settings = await this.settings.resolve(dealershipId);
+    const agents = await this.settings.resolveAgents(dealershipId);
 
     let state: DealershipAgentStateType;
     try {
-      const model = this.models(settings);
+      const modelFor = this.modelsFor(agents);
+      // The router always runs, so a missing key fails here, before a run is recorded.
+      modelFor('ORCHESTRATOR');
       onProgress?.({ stage: 'thinking' });
-      state = await this.run(conversation, settings, model, text, {
+      state = await this.run(conversation, agents, modelFor, text, {
         locale,
         staffLocale,
         onProgress,
@@ -120,6 +125,23 @@ export class ConversationTurnService {
     return this.save(dealershipId, conversationId, state);
   }
 
+  /** One chat model per distinct provider and model, built on first use. */
+  private modelsFor(
+    agents: Record<AgentName, AIModelSettings>,
+  ): (agent: AgentName) => BaseChatModel {
+    const cache = new Map<string, BaseChatModel>();
+    return (agent) => {
+      const settings = agents[agent];
+      const key = modelRef(settings);
+      let model = cache.get(key);
+      if (!model) {
+        model = this.models(settings);
+        cache.set(key, model);
+      }
+      return model;
+    };
+  }
+
   private run(
     conversation: {
       id: string;
@@ -127,8 +149,8 @@ export class ConversationTurnService {
       customerId: string | null;
       dealership: { name: string };
     },
-    settings: AIModelSettings,
-    model: BaseChatModel,
+    agents: Record<AgentName, AIModelSettings>,
+    modelFor: (agent: AgentName) => BaseChatModel,
     text: string,
     {
       locale,
@@ -143,11 +165,11 @@ export class ConversationTurnService {
         dealershipId,
         conversationId,
         agent: 'ORCHESTRATOR',
-        model: `${settings.provider}:${settings.model}`,
+        model: modelRef(agents.ORCHESTRATOR),
         promptVersion: promptRef(getPrompt('assistant.base')),
       },
-      async (run) =>
-        (await this.orchestrator.invoke(
+      async (run) => {
+        const state = (await this.orchestrator.invoke(
           {
             dealershipId,
             conversationId,
@@ -161,7 +183,8 @@ export class ConversationTurnService {
             configurable: {
               thread_id: threadIdFor(dealershipId, conversationId),
               runtime: {
-                model,
+                model: modelFor('ORCHESTRATOR'),
+                modelFor,
                 tools: this.executor.session({
                   dealershipId,
                   conversationId,
@@ -180,7 +203,12 @@ export class ConversationTurnService {
               },
             },
           },
-        )) as DealershipAgentStateType,
+        )) as DealershipAgentStateType;
+        // The run belongs to the agent that answered, on the model it used.
+        const agent = agentFor(state.intent);
+        run.attribute(agent, modelRef(agents[agent]));
+        return state;
+      },
     );
   }
 
@@ -220,7 +248,7 @@ export class ConversationTurnService {
         where: { id: conversationId },
         data: {
           locale: state.locale,
-          activeAgent: AGENT_FOR_INTENT[state.intent ?? ''] ?? 'ORCHESTRATOR',
+          activeAgent: agentFor(state.intent),
           lastMessageAt: now,
           // Identified or created by a tool this turn (findCustomer, createLead); later turns' tools use it.
           ...(state.customerId && { customerId: state.customerId }),

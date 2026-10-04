@@ -94,6 +94,9 @@ export interface AIRunStart {
 
 export interface AIRunOutcome {
   status: 'SUCCEEDED' | 'FAILED';
+  /** The agent that answered and the model it used, when they differ from the start (model per agent). */
+  agent?: AgentName;
+  model?: string;
   usage?: TokenUsage;
   latencyMs: number;
   errorMessage?: string;
@@ -111,8 +114,15 @@ export interface AIRunRecorder {
   start(run: AIRunStart): Promise<AIRunHandle>;
 }
 
+/** One agent's own provider and model; creativity and reply length follow the dealership default. */
+export type AgentModelOverride = Pick<AIModelSettings, 'provider' | 'model'>;
+
+/** Overrides by agent; an agent without one uses the dealership default. */
+export type AgentModelOverrides = Partial<Record<AgentName, AgentModelOverride>>;
+
 export interface AISettingsResponse {
   settings: AIModelSettings;
+  agentModels: AgentModelOverrides;
   /** Every provider, and whether it can be used on this platform. */
   providers: AIProviderStatus[];
   /** Models a dealership may choose from, across providers. */
@@ -121,7 +131,10 @@ export interface AISettingsResponse {
   isDefault: boolean;
 }
 
-export type UpdateAISettingsRequest = Partial<AIModelSettings>;
+export type UpdateAISettingsRequest = Partial<AIModelSettings> & {
+  /** `null` removes an agent's override. */
+  agentModels?: Partial<Record<AgentName, AgentModelOverride | null>>;
+};
 
 /** Why a conversation goes to a person (SPEC §27). */
 export type HandoffReason =

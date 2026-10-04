@@ -26,12 +26,14 @@ export function createAIRunRecorder(prisma: PrismaClient): AIRunRecorder {
             },
           });
         },
-        async finish({ status, usage, latencyMs, errorMessage }) {
+        async finish({ status, usage, latencyMs, errorMessage, agent, model }) {
           await prisma.aIRun.updateMany({
             where: { id: run.id, dealershipId },
             data: {
               status,
               latencyMs,
+              ...(agent && { agent }),
+              ...(model && { model }),
               completedAt: new Date(),
               promptTokens: usage?.promptTokens,
               completionTokens: usage?.completionTokens,

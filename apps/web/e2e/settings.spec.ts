@@ -15,6 +15,20 @@ test.describe('AI assistant settings', () => {
     ]);
   });
 
+  test('each assistant can have its own model and starts on the default', async ({ page }) => {
+    await signIn(page, USERS.admin);
+    await page.goto('/en/settings');
+    const section = page.getByRole('region', { name: 'Model per assistant' });
+    for (const agent of ['Sales assistant', 'Service assistant', 'Reception assistant']) {
+      const select = section.getByRole('combobox', { name: agent, exact: true });
+      // The empty value is "Use the default model".
+      await expect(select).toHaveValue('');
+      await expect(select.locator('optgroup[label="Anthropic (Claude)"] option')).not.toHaveCount(
+        0,
+      );
+    }
+  });
+
   test('the page is in French for a French-speaking admin', async ({ page }) => {
     await signIn(page, USERS.admin, 'fr');
     await page.goto('/fr/settings');
