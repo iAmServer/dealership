@@ -3,6 +3,7 @@ import {
   buildOrchestrator,
   ALL_TOOLS,
   createChatModel,
+  ModelCircuitBreaker,
   createCheckpointer,
   ToolExecutor,
 } from '@dealership/ai';
@@ -26,6 +27,7 @@ import {
   AI_RUN_RECORDER,
   CHAT_MODEL_FACTORY,
   CHECKPOINTER,
+  MODEL_BREAKER,
   ORCHESTRATOR,
   TOOL_EXECUTOR,
 } from './ai.tokens.js';
@@ -86,6 +88,7 @@ import { ApiToolServices } from './tool-services.js';
       useFactory: (settings: AISettingsService) => (model: AIModelSettings) =>
         createChatModel(model, settings.providerKeys()),
     },
+    { provide: MODEL_BREAKER, useFactory: () => new ModelCircuitBreaker() },
   ],
   exports: [
     AISettingsService,
@@ -94,6 +97,7 @@ import { ApiToolServices } from './tool-services.js';
     ORCHESTRATOR,
     CHECKPOINTER,
     CHAT_MODEL_FACTORY,
+    MODEL_BREAKER,
   ],
 })
 export class AIModule {}

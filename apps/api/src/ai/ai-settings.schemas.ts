@@ -17,6 +17,7 @@ export const updateAISettingsSchema = z
     temperature: z.number().min(0).max(1),
     maxOutputTokens: z.number().int().min(50).max(4000),
     agentModels: z.partialRecord(z.enum(MODEL_AGENTS), agentOverrideSchema),
+    backup: agentOverrideSchema,
   })
   .partial()
   .strict()

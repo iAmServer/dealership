@@ -15,11 +15,13 @@ import {
 import type { ApiEnv } from '@dealership/config/node';
 import type { Prisma } from '@dealership/database';
 import type {
+  AgentModelOverride,
   AgentModelOverrides,
   AgentName,
   AIModelSettings,
   AIProvider,
   AISettingsResponse,
+  ResolvedAIModels,
 } from '@dealership/types';
 import { apiError } from '../common/api-error.js';
 import { API_ENV } from '../config/api-env.js';
@@ -58,14 +60,19 @@ export class AISettingsService {
     );
   }
 
-  /** Each agent's settings: its override when usable, otherwise the dealership default. */
-  async resolveAgents(dealershipId: string): Promise<Record<AgentName, AIModelSettings>> {
+  /**
+   * What a run uses: each agent's settings (its override when usable, otherwise the
+   * default), and the backup model when one is set and its provider has a key.
+   */
+  async resolveModels(dealershipId: string): Promise<ResolvedAIModels> {
     const row = await this.prisma.aISettings.findUnique({ where: { dealershipId } });
-    return resolveAgentModels(
-      resolveModelSettings(row as Partial<AIModelSettings> | null),
-      row?.agentModels,
-      (provider) => !!this.keys[provider],
-    );
+    const defaults = resolveModelSettings(row as Partial<AIModelSettings> | null);
+    const usable = (provider: AIProvider) => !!this.keys[provider];
+    const backup = backupOf(row);
+    return {
+      agents: resolveAgentModels(defaults, row?.agentModels, usable),
+      backup: backup && usable(backup.provider) ? { ...defaults, ...backup } : null,
+    };
   }
 
   async get(dealershipId: string): Promise<AISettingsResponse> {
@@ -73,6 +80,7 @@ export class AISettingsService {
     return {
       settings: resolveModelSettings(row as Partial<AIModelSettings> | null),
       agentModels: storedAgentOverrides(row?.agentModels),
+      backup: backupOf(row),
       providers: AI_PROVIDERS.map(({ id, label }) => ({ id, label, configured: !!this.keys[id] })),
       models: [...AI_MODEL_CATALOG],
       isDefault: !row,
@@ -110,6 +118,7 @@ export class AISettingsService {
       ...(input.agentModels && {
         agentModels: await this.mergeAgentModels(dealershipId, input.agentModels),
       }),
+      ...(input.backup !== undefined && this.backupFields(input.backup, provider)),
     };
     await this.prisma.aISettings.upsert({
       where: { dealershipId },
@@ -134,23 +143,55 @@ export class AISettingsService {
         delete merged[agent];
         continue;
       }
-      if (!isAIProvider(override.provider) || !this.keys[override.provider])
-        throw new BadRequestException(
-          apiError(
-            'AI_PROVIDER_UNAVAILABLE',
-            `${override.provider} is not configured on this platform`,
-          ),
-        );
-      if (!findAIModel(override.provider, override.model))
-        throw new BadRequestException(
-          apiError(
-            'VALIDATION_FAILED',
-            `${override.model} is not an available ${override.provider} model`,
-            [{ path: `agentModels.${agent}.model`, message: 'Unknown model for this provider' }],
-          ),
-        );
+      this.assertUsable(override, `agentModels.${agent}.model`);
       merged[agent] = { provider: override.provider, model: override.model };
     }
     return merged as Prisma.InputJsonObject;
   }
+
+  /** The backup columns; it must be usable and from another provider than the default. */
+  private backupFields(backup: { provider: string; model: string } | null, provider: AIProvider) {
+    if (!backup) return { backupProvider: null, backupModel: null };
+    this.assertUsable(backup, 'backup.model');
+    if (backup.provider === provider)
+      throw new BadRequestException(
+        apiError('VALIDATION_FAILED', 'The backup must use another provider than the default', [
+          { path: 'backup.provider', message: 'Same provider as the default model' },
+        ]),
+      );
+    return { backupProvider: backup.provider, backupModel: backup.model };
+  }
+
+  /** A provider with a platform key, and a catalog model of that provider. */
+  private assertUsable(
+    choice: { provider: string; model: string },
+    path: string,
+  ): asserts choice is AgentModelOverride {
+    if (!isAIProvider(choice.provider) || !this.keys[choice.provider])
+      throw new BadRequestException(
+        apiError(
+          'AI_PROVIDER_UNAVAILABLE',
+          `${choice.provider} is not configured on this platform`,
+        ),
+      );
+    if (!findAIModel(choice.provider, choice.model))
+      throw new BadRequestException(
+        apiError(
+          'VALIDATION_FAILED',
+          `${choice.model} is not an available ${choice.provider} model`,
+          [{ path, message: 'Unknown model for this provider' }],
+        ),
+      );
+  }
+}
+
+/** The stored backup, when both columns hold a catalog model. */
+function backupOf(
+  row: { backupProvider: string | null; backupModel: string | null } | null,
+): AgentModelOverride | null {
+  const provider = row?.backupProvider;
+  const model = row?.backupModel;
+  return provider && model && isAIProvider(provider) && findAIModel(provider, model)
+    ? { provider, model }
+    : null;
 }

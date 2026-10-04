@@ -344,6 +344,7 @@
     "tokens": "Jetons utilisés",
     "handoffs": "Transferts au personnel",
     "guardrailBlocks": "Réponses bloquées par les garde-fous",
+    "modelFallbacks": "Réponses du modèle de secours",
     "leadsByAssistant": "Prospects créés par l’assistant",
     "status": "Statut",
     "agent": "Agent",
@@ -384,6 +385,10 @@
     "agentModelsTitle": "Modèle par assistant",
     "agentModelsHint": "Donnez à un assistant son propre modèle, par exemple un modèle rapide pour l'aiguillage et un plus performant pour les ventes. Les assistants laissés par défaut utilisent le modèle ci-dessus.",
     "useDefaultModel": "Utiliser le modèle par défaut",
+    "backupTitle": "Modèle de secours",
+    "backupHint": "Utilisé automatiquement quand le fournisseur du modèle choisi est en panne, surchargé ou non configuré. Après plusieurs échecs, les réponses passent directement par le modèle de secours pendant une minute avant de réessayer le modèle choisi.",
+    "backupModel": "Modèle de secours",
+    "noBackup": "Aucun modèle de secours",
     "tier": {
       "fast": "Rapide",
       "balanced": "Équilibré",

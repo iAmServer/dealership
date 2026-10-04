@@ -29,6 +29,19 @@ test.describe('AI assistant settings', () => {
     }
   });
 
+  test('a backup model can be chosen, never from the default provider', async ({ page }) => {
+    await signIn(page, USERS.admin);
+    await page.goto('/en/settings');
+    const backup = page
+      .getByRole('region', { name: 'Backup model' })
+      .getByRole('combobox', { name: 'Backup', exact: true });
+    await expect(backup).toHaveValue('');
+    // The demo dealership uses OpenAI, so its models can't be the backup.
+    await expect(backup.locator('optgroup[label="OpenAI"] option:not([disabled])')).toHaveCount(0);
+    await page.getByRole('link', { name: 'AI activity', exact: true }).click();
+    await expect(page.getByText('Answers from the backup model')).toBeVisible();
+  });
+
   test('the page is in French for a French-speaking admin', async ({ page }) => {
     await signIn(page, USERS.admin, 'fr');
     await page.goto('/fr/settings');

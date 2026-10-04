@@ -51,6 +51,11 @@ const model = new ScriptedChatModel((call) => {
 
 /** Which provider:model each built chat model was for. */
 const built: string[] = [];
+/** While set, every OpenAI call is rate-limited. */
+let openaiDown = false;
+const rateLimited = new ScriptedChatModel(() => {
+  throw Object.assign(new Error('Rate limit reached'), { status: 429 });
+});
 
 let app: INestApplication;
 const http = () => request(app.getHttpServer());
@@ -79,7 +84,7 @@ beforeAll(async () => {
       .overrideProvider(CHAT_MODEL_FACTORY)
       .useValue((settings: AIModelSettings) => {
         built.push(`${settings.provider}:${settings.model}`);
-        return model;
+        return openaiDown && settings.provider === 'openai' ? rateLimited : model;
       })
       // Anthropic has a platform key, so a per-agent Claude override is usable.
       .overrideProvider(API_ENV)
@@ -217,12 +222,46 @@ describe('assistant replies through the web chat (integration — needs PostgreS
     built.length = 0;
     const conversation = await chat('en');
     await conversation.say('Is the Rogue still around?');
-    expect(built).toEqual(['openai:gpt-4.1-mini', 'anthropic:claude-haiku-4-5']);
+    expect([...new Set(built)]).toEqual(['openai:gpt-4.1-mini', 'anthropic:claude-haiku-4-5']);
     const run = await prisma.aIRun.findFirstOrThrow({ where: { conversationId: conversation.id } });
     expect(run).toMatchObject({
       status: 'SUCCEEDED',
       agent: 'SALES',
       model: 'anthropic:claude-haiku-4-5',
     });
+  });
+
+  it('answers with the backup model when the chosen provider is rate-limited, and records the switch', async () => {
+    await prisma.aISettings.update({
+      where: { dealershipId: A },
+      data: { agentModels: {}, backupProvider: 'anthropic', backupModel: 'claude-haiku-4-5' },
+    });
+    const conversation = await chat('fr-CA');
+    openaiDown = true;
+    try {
+      const { body } = await conversation.say('À quelle heure fermez-vous samedi?');
+      expect(body).toMatchObject({
+        reply: { content: 'Nous fermons à 17 h le samedi.' },
+        handedOff: false,
+      });
+    } finally {
+      openaiDown = false;
+    }
+    const run = await prisma.aIRun.findFirstOrThrow({
+      where: { conversationId: conversation.id },
+      include: { events: { where: { type: 'model.fallback' } } },
+    });
+    expect(run).toMatchObject({
+      status: 'SUCCEEDED',
+      agent: 'RECEPTION',
+      model: 'anthropic:claude-haiku-4-5',
+    });
+    expect(run.events[0]?.payload).toEqual({
+      agent: 'ORCHESTRATOR',
+      reason: 'RATE_LIMITED',
+      from: 'openai:gpt-4.1-mini',
+      to: 'anthropic:claude-haiku-4-5',
+    });
+    expect(run.events.map((e) => (e.payload as { agent: string }).agent)).toContain('RECEPTION');
   });
 });

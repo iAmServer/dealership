@@ -27,6 +27,7 @@ export async function computeDailyMetrics(
     conversations,
     handoffs,
     guardrailBlocks,
+    modelFallbacks,
     runs,
     failedRuns,
     leadsCreated,
@@ -36,6 +37,7 @@ export async function computeDailyMetrics(
     db.conversation.count({ where: scope }),
     event('handoff.requested'),
     event('guardrail.blocked'),
+    event('model.fallback'),
     db.aIRun.aggregate({
       where: scope,
       _count: { _all: true },
@@ -56,6 +58,7 @@ export async function computeDailyMetrics(
     totalTokens: runs._sum.totalTokens ?? 0,
     avgLatencyMs: runs._avg.latencyMs === null ? undefined : Math.round(runs._avg.latencyMs),
     guardrailBlocks,
+    modelFallbacks,
     leadsCreated,
     leadsByAssistant,
     appointments,

@@ -801,6 +801,9 @@ model AISettings {
   maxOutputTokens Int
   /// Per-agent `{ provider, model }` overrides (Stage 8.4); agents without one use the fields above.
   agentModels     Json?
+  /// Used when the chosen provider is down, rate-limited or has no key (Stage 8.5). Both or neither.
+  backupProvider  String?
+  backupModel     String?
   updatedById     String?
   updatedAt       DateTime @updatedAt
 
@@ -852,6 +855,7 @@ model DailyMetric {
   totalTokens      Int      @default(0)
   avgLatencyMs     Int?
   guardrailBlocks  Int      @default(0)
+  modelFallbacks   Int      @default(0)
   leadsCreated     Int      @default(0)
   leadsByAssistant Int      @default(0)
   appointments     Int      @default(0)

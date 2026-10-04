@@ -1,7 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   AINotConfiguredError,
+  FallbackChatModel,
   fixedMessage,
+  type ModelCircuitBreaker,
   promptRef,
   getPrompt,
   threadIdFor,
@@ -20,12 +22,15 @@ import type {
   HandoffDepartment,
   HandoffSummary,
   Locale,
+  ModelFallback,
+  ResolvedAIModels,
 } from '@dealership/types';
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AISettingsService } from '../ai/ai-settings.service.js';
 import {
   AI_RUN_RECORDER,
   CHAT_MODEL_FACTORY,
+  MODEL_BREAKER,
   ORCHESTRATOR,
   TOOL_EXECUTOR,
 } from '../ai/ai.tokens.js';
@@ -51,6 +56,10 @@ const agentFor = (intent: string | null | undefined): AgentName =>
   AGENT_FOR_INTENT[intent ?? ''] ?? 'ORCHESTRATOR';
 const modelRef = (settings: AIModelSettings) => `${settings.provider}:${settings.model}`;
 const json = (value: unknown) => value as Prisma.InputJsonValue;
+const orThrow = <T>(value: T | AINotConfiguredError): T => {
+  if (value instanceof AINotConfiguredError) throw value;
+  return value;
+};
 
 /**
  * Answers a customer message (Stage 4.3): runs the orchestrator for the
@@ -68,6 +77,7 @@ export class ConversationTurnService {
     @Inject(TOOL_EXECUTOR) private readonly executor: ToolExecutor,
     @Inject(AI_RUN_RECORDER) private readonly recorder: AIRunRecorder,
     @Inject(CHAT_MODEL_FACTORY) private readonly models: ChatModelFactory,
+    @Inject(MODEL_BREAKER) private readonly breaker: ModelCircuitBreaker,
     private readonly conversations: ConversationsService,
     private readonly escalation: EscalationService,
   ) {}
@@ -104,15 +114,14 @@ export class ConversationTurnService {
     const staffLocale = asLocale(
       conversation.assignedUser?.locale ?? conversation.dealership.defaultLocale,
     );
-    const agents = await this.settings.resolveAgents(dealershipId);
+    const models = await this.settings.resolveModels(dealershipId);
 
     let state: DealershipAgentStateType;
     try {
-      const modelFor = this.modelsFor(agents);
-      // The router always runs, so a missing key fails here, before a run is recorded.
-      modelFor('ORCHESTRATOR');
+      // The router always runs: with no key and no backup, fail here, before a run is recorded.
+      this.modelsFor(dealershipId, models)('ORCHESTRATOR');
       onProgress?.({ stage: 'thinking' });
-      state = await this.run(conversation, agents, modelFor, text, {
+      state = await this.run(conversation, models, text, {
         locale,
         staffLocale,
         onProgress,
@@ -125,20 +134,56 @@ export class ConversationTurnService {
     return this.save(dealershipId, conversationId, state);
   }
 
-  /** One chat model per distinct provider and model, built on first use. */
+  /**
+   * Each agent's chat model, built on first use. With a backup model (Stage 8.5) it
+   * is wrapped so an unavailable provider, or a missing key, switches to the backup.
+   */
   private modelsFor(
-    agents: Record<AgentName, AIModelSettings>,
+    dealershipId: string,
+    { agents, backup }: ResolvedAIModels,
+    onFallback?: (fallback: ModelFallback) => Promise<void>,
   ): (agent: AgentName) => BaseChatModel {
-    const cache = new Map<string, BaseChatModel>();
+    const build = this.modelCache();
+    const perAgent = new Map<AgentName, BaseChatModel>();
     return (agent) => {
+      const cached = perAgent.get(agent);
+      if (cached) return cached;
       const settings = agents[agent];
-      const key = modelRef(settings);
-      let model = cache.get(key);
-      if (!model) {
-        model = this.models(settings);
-        cache.set(key, model);
+      const primary = build(settings);
+      let model: BaseChatModel;
+      if (!backup || modelRef(backup) === modelRef(settings)) {
+        model = orThrow(primary);
+      } else {
+        model = new FallbackChatModel({
+          agent,
+          primary,
+          backup: orThrow(build(backup)),
+          primaryRef: modelRef(settings),
+          backupRef: modelRef(backup),
+          breaker: this.breaker,
+          breakerKey: `${dealershipId}:${settings.provider}`,
+          onFallback,
+        });
       }
+      perAgent.set(agent, model);
       return model;
+    };
+  }
+
+  /** One chat model per provider and model; a missing key is kept as its error. */
+  private modelCache(): (settings: AIModelSettings) => BaseChatModel | AINotConfiguredError {
+    const built = new Map<string, BaseChatModel | AINotConfiguredError>();
+    return (settings) => {
+      const key = modelRef(settings);
+      if (!built.has(key)) {
+        try {
+          built.set(key, this.models(settings));
+        } catch (error) {
+          if (!(error instanceof AINotConfiguredError)) throw error;
+          built.set(key, error);
+        }
+      }
+      return built.get(key)!;
     };
   }
 
@@ -149,8 +194,7 @@ export class ConversationTurnService {
       customerId: string | null;
       dealership: { name: string };
     },
-    agents: Record<AgentName, AIModelSettings>,
-    modelFor: (agent: AgentName) => BaseChatModel,
+    models: ResolvedAIModels,
     text: string,
     {
       locale,
@@ -165,10 +209,15 @@ export class ConversationTurnService {
         dealershipId,
         conversationId,
         agent: 'ORCHESTRATOR',
-        model: modelRef(agents.ORCHESTRATOR),
+        model: modelRef(models.agents.ORCHESTRATOR),
         promptVersion: promptRef(getPrompt('assistant.base')),
       },
       async (run) => {
+        const fellBack = new Set<AgentName>();
+        const modelFor = this.modelsFor(dealershipId, models, async (fallback) => {
+          fellBack.add(fallback.agent);
+          await run.event('model.fallback', fallback);
+        });
         const state = (await this.orchestrator.invoke(
           {
             dealershipId,
@@ -206,7 +255,8 @@ export class ConversationTurnService {
         )) as DealershipAgentStateType;
         // The run belongs to the agent that answered, on the model it used.
         const agent = agentFor(state.intent);
-        run.attribute(agent, modelRef(agents[agent]));
+        const used = fellBack.has(agent) && models.backup ? models.backup : models.agents[agent];
+        run.attribute(agent, modelRef(used));
         return state;
       },
     );
