@@ -70,6 +70,11 @@ export class ToolSession {
     readonly context: ToolContext,
   ) {}
 
+  /** The tool definitions to bind to the model. */
+  get definitions(): ToolDefinition[] {
+    return this.executor.definitions();
+  }
+
   /** Repeated tool failures: the agent should hand off to a person (SPEC §27). */
   get needsHuman(): boolean {
     return (

@@ -122,3 +122,36 @@ export interface AISettingsResponse {
 }
 
 export type UpdateAISettingsRequest = Partial<AIModelSettings>;
+
+/** Why a conversation goes to a person (SPEC §27). */
+export type HandoffReason =
+  | 'CUSTOMER_REQUEST'
+  | 'COMPLAINT'
+  | 'FINANCE'
+  | 'SENSITIVE'
+  | 'UNCERTAIN'
+  | 'UNSUPPORTED'
+  | 'TOOL_FAILURES'
+  | 'AI_UNAVAILABLE'
+  | 'OTHER';
+
+export type HandoffDepartment = 'SALES' | 'SERVICE' | 'RECEPTION' | 'FINANCE';
+
+/**
+ * What staff need to take over without reading the transcript (SPEC §27).
+ * `conversationSummary` is written in `locale`, the staff member's language;
+ * the transcript itself stays in the customer's language.
+ */
+export interface HandoffSummary {
+  locale: Locale;
+  customerLocale: Locale;
+  reason: HandoffReason;
+  recommendedDepartment: HandoffDepartment;
+  intent?: string;
+  customerId?: string;
+  vehicleId?: string;
+  conversationSummary: string;
+  informationCollected: Record<string, unknown>;
+  toolsExecuted: string[];
+  toolResults: ToolResult[];
+}

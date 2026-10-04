@@ -72,3 +72,11 @@ export interface UpdateChatWidgetRequest {
   allowedOrigins?: string[];
   enabled?: boolean;
 }
+
+export interface SendChatMessageResponse {
+  message: ChatMessage;
+  /** The assistant's answer; absent while staff handle the conversation. */
+  reply?: ChatMessage;
+  /** The conversation is now with a member of the team. */
+  handedOff: boolean;
+}

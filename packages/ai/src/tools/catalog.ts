@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { defineTool, ToolError } from './define-tool.js';
+import { requestHumanHandoff } from './handoff.js';
 
 /** Hours, address and contact details: answers "when are you open?" without RAG (SPEC §25). */
 export const getDealershipInfo = defineTool({
@@ -39,4 +40,4 @@ export const searchKnowledge = defineTool({
 });
 
 /** Tools every agent may use. Agent-specific tools arrive with their agents (Phases 5–7). */
-export const COMMON_TOOLS = [getDealershipInfo, searchKnowledge];
+export const COMMON_TOOLS = [getDealershipInfo, searchKnowledge, requestHumanHandoff];

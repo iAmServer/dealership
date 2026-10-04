@@ -110,6 +110,10 @@ describe('prompts', () => {
   const PUBLISHED: Record<string, string> = {
     'assistant.base@v1': 'ebdf7bd0cd49fd5c',
     'orchestrator.router@v1': '7ab81bb583a627ff',
+    'agent.sales@v1': 'd90f1d897a78515f',
+    'agent.service@v1': 'b2114e3f895d81d6',
+    'agent.reception@v1': '941915b1e681e36e',
+    'handoff.summary@v1': '3ee57c26b4c69ca2',
   };
 
   it('never changes a published version', () => {

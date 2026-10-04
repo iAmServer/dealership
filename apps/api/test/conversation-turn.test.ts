@@ -1,0 +1,157 @@
+import { ScriptedChatModel, type ScriptedCall } from '@dealership/ai';
+import { AIMessage, HumanMessage } from '@langchain/core/messages';
+import { MemorySaver } from '@langchain/langgraph';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CHAT_MODEL_FACTORY, CHECKPOINTER } from '../src/ai/ai.tokens.js';
+import { CHAT_LIMITS, DEFAULT_CHAT_LIMITS } from '../src/chat/chat.tokens.js';
+import { createTestApp } from './app.js';
+import { cleanup, createDealership, testPrisma, testRunId } from './fixtures.js';
+
+const prisma = testPrisma();
+const runId = testRunId();
+const A = `test-turn-a-${runId}`;
+const widgetKey = `wk_test_turn_${runId}`;
+
+/** Scripted model: answers by the customer's latest words. */
+let failModel = false;
+const lastHuman = (call: ScriptedCall) =>
+  String([...call.messages].reverse().find((m) => m instanceof HumanMessage)?.content ?? '');
+const model = new ScriptedChatModel((call) => {
+  if (failModel) throw new Error('provider timeout');
+  const said = lastHuman(call);
+  if (call.system.startsWith('Classify')) return said.includes('Rogue') ? 'SALES' : 'RECEPTION';
+  if (call.system.startsWith('Summarize')) return 'Le client veut parler à une personne.';
+  const usedTool = call.messages.at(-1)?.constructor.name === 'ToolMessage';
+  if (said.includes('fermez') && !usedTool)
+    return new AIMessage({
+      content: '',
+      tool_calls: [{ id: 'c1', name: 'getDealershipInfo', args: {} }],
+    });
+  if (said.includes('fermez')) return 'Nous fermons à 17 h le samedi.';
+  if (said.includes('Rogue')) return 'The 2024 Rogue is only $19,999 today!';
+  return 'Happy to help.';
+});
+
+let app: INestApplication;
+const http = () => request(app.getHttpServer());
+async function chat(locale: 'en' | 'fr-CA') {
+  const { body } = await http().post('/chat/sessions').send({ widgetKey, locale }).expect(201);
+  return {
+    id: body.conversationId as string,
+    say: (content: string) =>
+      http()
+        .post('/chat/messages')
+        .set('X-Chat-Session', body.sessionToken)
+        .send({ content })
+        .expect(201),
+  };
+}
+
+beforeAll(async () => {
+  await createDealership(prisma, A);
+  await prisma.dealership.update({
+    where: { id: A },
+    data: { defaultLocale: 'fr-CA', phone: '+15065550100' },
+  });
+  await prisma.chatWidget.create({ data: { dealershipId: A, key: widgetKey } });
+  app = await createTestApp((builder) =>
+    builder
+      .overrideProvider(CHAT_MODEL_FACTORY)
+      .useValue(() => model)
+      .overrideProvider(CHECKPOINTER)
+      .useValue(new MemorySaver())
+      .overrideProvider(CHAT_LIMITS)
+      .useValue({ ...DEFAULT_CHAT_LIMITS, keyPrefix: `test-${runId}:ratelimit` }),
+  );
+});
+
+afterAll(async () => {
+  await app?.close();
+  await prisma.aIRun.deleteMany({ where: { dealershipId: A } });
+  await prisma.conversation.deleteMany({ where: { dealershipId: A } });
+  await cleanup(prisma, [A], []);
+  await prisma.$disconnect();
+});
+
+describe('assistant replies through the web chat (integration — needs PostgreSQL and Redis)', () => {
+  it('answers in French using a tool, and records the run, the tool call and the transcript', async () => {
+    const conversation = await chat('en');
+    const { body } = await conversation.say('À quelle heure fermez-vous samedi?');
+    expect(body).toMatchObject({
+      reply: { role: 'ASSISTANT', content: 'Nous fermons à 17 h le samedi.' },
+      handedOff: false,
+    });
+
+    const stored = await prisma.conversation.findUniqueOrThrow({
+      where: { id: conversation.id },
+      include: {
+        messages: { orderBy: { createdAt: 'asc' } },
+        aiRuns: { include: { toolCalls: true } },
+      },
+    });
+    expect(stored).toMatchObject({ locale: 'fr-CA', activeAgent: 'RECEPTION', status: 'ACTIVE' });
+    expect(stored.messages.map((m) => m.role)).toEqual(['USER', 'TOOL', 'ASSISTANT']);
+    expect(stored.aiRuns).toEqual([
+      expect.objectContaining({
+        status: 'SUCCEEDED',
+        model: 'openai:gpt-4.1-mini',
+        promptVersion: 'assistant.base@v1',
+        toolCalls: [expect.objectContaining({ tool: 'getDealershipInfo', status: 'SUCCEEDED' })],
+      }),
+    ]);
+  });
+
+  it('hands off to staff with a summary in the staff language, then stays quiet', async () => {
+    const conversation = await chat('en');
+    const handoff = await conversation.say('Can I talk to a real person?');
+    expect(handoff.body).toMatchObject({
+      reply: {
+        content:
+          "I'm connecting you with a member of our team. Someone will follow up with you shortly.",
+      },
+      handedOff: true,
+    });
+    const stored = await prisma.conversation.findUniqueOrThrow({ where: { id: conversation.id } });
+    expect(stored).toMatchObject({
+      status: 'AWAITING_HUMAN',
+      handoffReason: 'CUSTOMER_REQUEST',
+      // No assignee yet: the dealership's default language (fr-CA) for staff.
+      handoffSummary: {
+        locale: 'fr-CA',
+        customerLocale: 'en',
+        conversationSummary: 'Le client veut parler à une personne.',
+      },
+    });
+    const after = await conversation.say('Hello?');
+    expect(after.body).toMatchObject({ handedOff: true });
+    expect(after.body.reply).toBeUndefined();
+  });
+
+  it('replaces an invented price with a safe answer and marks it', async () => {
+    const conversation = await chat('en');
+    const { body } = await conversation.say('How much is the 2024 Rogue?');
+    expect(body.reply.content).toBe(
+      "I'm sorry, I can't confirm that right now. I can connect you with a member of our team who can help.",
+    );
+    const reply = await prisma.message.findUniqueOrThrow({ where: { id: body.reply.id } });
+    expect(reply.metadata).toEqual({ guardrail: 'UNBACKED_PRICE' });
+  });
+
+  it('falls back to staff when the model fails, and records the failed run', async () => {
+    const conversation = await chat('fr-CA');
+    failModel = true;
+    try {
+      const { body } = await conversation.say('Bonjour');
+      expect(body).toMatchObject({
+        reply: { content: 'Merci de votre message! Notre équipe vous répondra sous peu.' },
+        handedOff: true,
+      });
+    } finally {
+      failModel = false;
+    }
+    const run = await prisma.aIRun.findFirstOrThrow({ where: { conversationId: conversation.id } });
+    expect(run).toMatchObject({ status: 'FAILED', errorMessage: 'provider timeout' });
+  });
+});

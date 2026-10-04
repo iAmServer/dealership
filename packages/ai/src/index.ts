@@ -100,3 +100,18 @@ export {
   type ToolExecutorOptions,
 } from './tools/executor.js';
 export { COMMON_TOOLS, getDealershipInfo, searchKnowledge } from './tools/catalog.js';
+export { requestHumanHandoff } from './tools/handoff.js';
+export {
+  buildOrchestrator,
+  parseIntent,
+  type Intent,
+  type Orchestrator,
+  type OrchestratorRuntime,
+} from './orchestrator/graph.js';
+export { amountKey, checkReply, type GuardrailViolation } from './orchestrator/guardrails.js';
+export { fixedMessage, type FixedMessage } from './orchestrator/messages.js';
+export {
+  ScriptedChatModel,
+  type ScriptedCall,
+  type ScriptedResponder,
+} from './orchestrator/scripted-model.js';

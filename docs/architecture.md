@@ -215,6 +215,39 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
   scoped to their dealership. The detail includes tool messages, so staff can see what the agent did.
 - The demo dealership's widget key is `wk_demo_rallye_nissan`.
 
+## Conversation turns (orchestrator)
+
+```
+POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orchestrator graph (checkpointed per conversation)
+   language ─► router ─┬─► agent (sales | service | reception prompt, tools) ─┬─► guardrails ─► reply
+                       └─► handoff ◄──────────── requestHumanHandoff / 2+ tool failures ┘
+```
+
+- **Language**: the conversation follows the customer (ADR-0007), and ambiguous messages keep the current
+  language.
+- **Router**: a request for a person ("talk to a real person", "parler à un conseiller") goes straight to
+  handoff without asking the model. Otherwise the model classifies the message as SALES, SERVICE, RECEPTION
+  or HANDOFF.
+- **Agent**: one shared node with role prompts until Phases 5–7. It loops through up to 4 tool rounds via
+  `ToolSession`. A successful `requestHumanHandoff`, or repeated tool failures, goes to handoff.
+- **Guardrails** (SPEC §28) replace the reply with a fixed bilingual fallback when it:
+  - states a price that this turn's tool results don't contain;
+  - claims stock without an inventory tool result;
+  - says something was booked or confirmed without a successful action tool;
+  - repeats the system prompt.
+
+  The violation is stored on the message and as an `AgentEvent`.
+
+- **Handoff** (SPEC §27): a fixed acknowledgement in the customer's language, plus a structured
+  `HandoffSummary` (reason, department, intent, information collected, tools and results). The
+  conversation summary is written in the assigned staff member's language, else the dealership default,
+  and the transcript stays as written. The conversation becomes `AWAITING_HUMAN`, and the assistant stays
+  quiet until it is handed back.
+- **No model** (no provider key) or a model failure: a fixed "our team will get back to you" reply, and the
+  conversation goes to staff with reason `AI_UNAVAILABLE`. The failed run is recorded.
+- **Scenario tests** (`packages/ai/src/orchestrator/scenarios.test.ts`) use a scripted model, so every
+  scenario is deterministic. Each runs in English and French, plus a mid-conversation language switch.
+
 ## Languages
 
 `en` and `fr-CA` everywhere (SPEC §46): URL prefixes `/en` and `/fr`, message catalogs with a key-parity test,

@@ -2,6 +2,7 @@ import { Inject, Module, OnModuleDestroy } from '@nestjs/common';
 import type { ApiEnv } from '@dealership/config/node';
 import { Redis } from 'ioredis';
 import { API_ENV } from '../config/api-env.js';
+import { ConversationsModule } from '../conversations/conversations.module.js';
 import { ChatRateLimiter } from './chat-rate-limiter.js';
 import { ChatSessionService } from './chat-session.service.js';
 import { ChatWidgetController } from './chat-widget.controller.js';
@@ -11,6 +12,7 @@ import { CHAT_LIMITS, CHAT_REDIS, DEFAULT_CHAT_LIMITS } from './chat.tokens.js';
 
 /** Public web chat (widget sessions and messages) and its admin settings. */
 @Module({
+  imports: [ConversationsModule],
   controllers: [ChatController, ChatWidgetController],
   providers: [
     ChatSessionService,

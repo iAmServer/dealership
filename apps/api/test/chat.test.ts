@@ -85,7 +85,16 @@ describe('web chat sessions (integration — needs PostgreSQL and Redis)', () =>
 
   it('stores visitor messages and shows them back, never tool or system messages', async () => {
     const { body } = await startChat().expect(201);
-    await say(body.sessionToken, '  Do you have a Rogue in stock?  ').expect(201);
+    const sent = await say(body.sessionToken, '  Do you have a Rogue in stock?  ').expect(201);
+    // No AI key in tests: a fixed reply, and the conversation goes to staff.
+    expect(sent.body).toMatchObject({
+      message: { role: 'USER', content: 'Do you have a Rogue in stock?' },
+      reply: {
+        role: 'ASSISTANT',
+        content: 'Thanks for your message! Our team will get back to you shortly.',
+      },
+      handedOff: true,
+    });
     await prisma.message.createMany({
       data: [
         {
@@ -110,6 +119,7 @@ describe('web chat sessions (integration — needs PostgreSQL and Redis)', () =>
       transcript.body.map((m: { role: string; content: string }) => [m.role, m.content]),
     ).toEqual([
       ['USER', 'Do you have a Rogue in stock?'],
+      ['ASSISTANT', 'Thanks for your message! Our team will get back to you shortly.'],
       ['ASSISTANT', 'Yes, three.'],
     ]);
   });
@@ -169,12 +179,17 @@ describe('staff conversation views (integration — needs PostgreSQL)', () => {
     const list = await staff('get', '/conversations?channel=WEB_CHAT').expect(200);
     expect(list.body.items[0]).toMatchObject({
       id: body.conversationId,
-      status: 'ACTIVE',
-      preview: 'Hours on Saturday?',
+      status: 'AWAITING_HUMAN',
+      preview: 'Thanks for your message! Our team will get back to you shortly.',
     });
     const detail = await staff('get', `/conversations/${body.conversationId}`, 'agent').expect(200);
-    expect(detail.body.messages).toEqual([
-      expect.objectContaining({ role: 'USER', content: 'Hours on Saturday?' }),
+    expect(detail.body).toMatchObject({
+      handoffReason: 'AI_UNAVAILABLE',
+      handoffSummary: { reason: 'AI_UNAVAILABLE', conversationSummary: '“Hours on Saturday?”' },
+    });
+    expect(detail.body.messages.map((m: { role: string }) => m.role)).toEqual([
+      'USER',
+      'ASSISTANT',
     ]);
   });
 
