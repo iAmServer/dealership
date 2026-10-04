@@ -20,6 +20,7 @@
     "db:generate": "pnpm --filter @dealership/database generate",
     "db:migrate": "pnpm --filter @dealership/database migrate:dev",
     "db:seed": "pnpm --filter @dealership/database seed",
+    "knowledge:seed": "pnpm build:packages && pnpm --filter @dealership/worker knowledge:seed",
     "db:deploy": "pnpm --filter @dealership/database migrate:deploy",
     "db:reset": "pnpm --filter @dealership/database migrate:reset",
     "db:studio": "pnpm --filter @dealership/database studio"
