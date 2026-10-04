@@ -8,6 +8,7 @@ import { ChatSessionService } from './chat-session.service.js';
 import { ChatWidgetController } from './chat-widget.controller.js';
 import { ChatWidgetService } from './chat-widget.service.js';
 import { ChatController } from './chat.controller.js';
+import { ChatGateway } from './chat.gateway.js';
 import { CHAT_LIMITS, CHAT_REDIS, DEFAULT_CHAT_LIMITS } from './chat.tokens.js';
 
 /** Public web chat (widget sessions and messages) and its admin settings. */
@@ -16,6 +17,7 @@ import { CHAT_LIMITS, CHAT_REDIS, DEFAULT_CHAT_LIMITS } from './chat.tokens.js';
   controllers: [ChatController, ChatWidgetController],
   providers: [
     ChatSessionService,
+    ChatGateway,
     ChatWidgetService,
     ChatRateLimiter,
     {

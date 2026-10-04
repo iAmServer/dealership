@@ -14,7 +14,7 @@ export interface ChatLimits {
 }
 
 export const DEFAULT_CHAT_LIMITS: ChatLimits = {
-  sessionsPerHour: 20,
+  sessionsPerHour: 60,
   messagesPerMinute: 12,
   messagesPerDay: 300,
   keyPrefix: 'ratelimit:chat',

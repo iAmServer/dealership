@@ -214,6 +214,17 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
 - Staff read conversations through `GET /conversations` and `GET /conversations/:id` (`conversations:read`),
   scoped to their dealership. The detail includes tool messages, so staff can see what the agent did.
 - The demo dealership's widget key is `wk_demo_rallye_nissan`.
+- **Widget**: `apps/web/public/widget.js` is plain JavaScript in a shadow root, so the host site's CSS
+  can't break it. A dealership adds one script tag (`data-widget-key`, optional `data-api-url` and
+  `data-locale`). It starts in the page or browser language, with an EN/FR switch, and keeps the
+  conversation across reloads (sessionStorage). The demo page is `/en/chat-demo`.
+- **Streaming** (`/chat/ws`, WebSocket): the visitor authenticates with its session token, under the same
+  origin rules as `POST /chat/sessions`. Each message then gets `accepted`, live `status` events
+  ("thinking", "checking…") and the reply as `reply.delta` chunks, then a final `reply`. The reply is only
+  streamed **after the guardrails approve it**, so a draft that gets replaced is never shown. If the socket
+  can't connect, the widget falls back to HTTP.
+- **CORS** is open only on `/chat/sessions` and `/chat/messages`, without credentials. Every other route
+  stays same-origin.
 
 ## Conversation turns (orchestrator)
 

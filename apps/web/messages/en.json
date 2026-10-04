@@ -228,6 +228,12 @@
       "best": "Most capable"
     }
   },
+  "ChatDemo": {
+    "badge": "Demo data",
+    "title": "Rallye Demo Nissan — website preview",
+    "intro": "This page stands in for a dealership's website. The chat button in the bottom corner is the widget customers use: it answers in English or French and hands the conversation to your team when needed.",
+    "howTo": "To add it to your own site, paste this line before the closing </body> tag, with your key from Settings."
+  },
   "Enums": {
     "VehicleStatus": {
       "AVAILABLE": "Available",

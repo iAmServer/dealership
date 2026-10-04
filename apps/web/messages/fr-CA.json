@@ -228,6 +228,12 @@
       "best": "Le plus performant"
     }
   },
+  "ChatDemo": {
+    "badge": "Données de démonstration",
+    "title": "Rallye Demo Nissan — aperçu du site web",
+    "intro": "Cette page remplace le site web d'une concession. Le bouton de clavardage dans le coin inférieur est le module que vos clients utilisent : il répond en anglais ou en français et transfère la conversation à votre équipe au besoin.",
+    "howTo": "Pour l'ajouter à votre site, collez cette ligne avant la balise </body>, avec votre clé tirée des paramètres."
+  },
   "Enums": {
     "VehicleStatus": {
       "AVAILABLE": "Disponible",

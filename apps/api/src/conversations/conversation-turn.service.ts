@@ -16,6 +16,7 @@ import type {
   AIRunRecorder,
   AgentName,
   ChatMessage,
+  ChatProgress,
   HandoffSummary,
   Locale,
 } from '@dealership/types';
@@ -63,7 +64,12 @@ export class ConversationTurnService {
     @Inject(CHAT_MODEL_FACTORY) private readonly models: ChatModelFactory,
   ) {}
 
-  async respond(dealershipId: string, conversationId: string, text: string): Promise<TurnResult> {
+  async respond(
+    dealershipId: string,
+    conversationId: string,
+    text: string,
+    onProgress?: (progress: ChatProgress) => void,
+  ): Promise<TurnResult> {
     const conversation = await this.prisma.conversation.findFirstOrThrow({
       where: { id: conversationId, dealershipId },
       include: { dealership: true, assignedUser: { select: { locale: true } } },
@@ -79,7 +85,12 @@ export class ConversationTurnService {
     let state: DealershipAgentStateType;
     try {
       const model = this.models(settings);
-      state = await this.run(conversation, settings, model, text, { locale, staffLocale });
+      onProgress?.({ stage: 'thinking' });
+      state = await this.run(conversation, settings, model, text, {
+        locale,
+        staffLocale,
+        onProgress,
+      });
     } catch (error) {
       if (!(error instanceof AINotConfiguredError))
         this.logger.error(`Turn failed for conversation ${conversationId}`, error as Error);
@@ -98,7 +109,11 @@ export class ConversationTurnService {
     settings: AIModelSettings,
     model: BaseChatModel,
     text: string,
-    { locale, staffLocale }: { locale: Locale; staffLocale: Locale },
+    {
+      locale,
+      staffLocale,
+      onProgress,
+    }: { locale: Locale; staffLocale: Locale; onProgress?: (progress: ChatProgress) => void },
   ): Promise<DealershipAgentStateType> {
     const { dealershipId, id: conversationId } = conversation;
     return withAIRun(
@@ -136,7 +151,11 @@ export class ConversationTurnService {
                 dealershipName: conversation.dealership.name,
                 staffLocale,
                 fallbackLocale: locale,
-                onEvent: run.event,
+                onEvent: async (type: string, payload?: unknown) => {
+                  await run.event(type, payload);
+                  if (type === 'tool.result')
+                    onProgress?.({ stage: 'tool', tool: (payload as { tool: string }).tool });
+                },
               },
             },
           },
