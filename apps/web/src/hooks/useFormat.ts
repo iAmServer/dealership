@@ -15,6 +15,11 @@ export function useFormat() {
     date: (iso: string) => format.dateTime(new Date(iso), { dateStyle: 'medium' }),
     dateTime: (iso: string) =>
       format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' }),
+    percent: (value: number) =>
+      format.number(value, { style: 'percent', maximumFractionDigits: 1 }),
+    /** A local `YYYY-MM-DD` day, e.g. "Jul 1, 2026" (no time-zone shift). */
+    day: (date: string) =>
+      format.dateTime(new Date(`${date}T12:00:00Z`), { dateStyle: 'medium', timeZone: 'UTC' }),
     time: (iso: string) => format.dateTime(new Date(iso), { timeStyle: 'short' }),
     phone: (value: string | undefined) => (value ? formatPhone(value, locale) : '—'),
     /** "2.5 MB" / "2,5 Mo". */

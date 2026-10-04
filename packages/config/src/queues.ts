@@ -3,7 +3,12 @@ export const QUEUES = {
   knowledgeIndexing: 'knowledge-indexing',
   embeddingGeneration: 'embedding-generation',
   websiteCrawl: 'website-crawl',
+  analytics: 'analytics',
 } as const;
+
+/** Daily metrics are rolled up this often (today's and yesterday's rows are rewritten). */
+export const ANALYTICS_ROLLUP_EVERY_MS = 15 * 60_000;
+export const ANALYTICS_ROLLUP_SCHEDULER = 'analytics-rollup';
 
 const KEEP = { removeOnComplete: 1000, removeOnFail: 5000 } as const;
 

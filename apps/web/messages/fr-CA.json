@@ -93,7 +93,13 @@
     "email": "Courriel",
     "website": "Site Web",
     "timeZone": "Fuseau horaire",
-    "languages": "Langues"
+    "languages": "Langues",
+    "pendingHandoffs": "En attente d’une personne",
+    "activeConversations": "Conversations actives",
+    "withStaff": "Avec le personnel",
+    "lastWeek": "7 derniers jours",
+    "recentAI": "Activité récente de l’IA",
+    "viewAll": "Tout voir"
   },
   "Vehicles": {
     "title": "Inventaire",
@@ -328,6 +334,39 @@
     "issues": "Pages ignorées",
     "issueCount": "{count, plural, one {# page} other {# pages}}"
   },
+  "AIActivity": {
+    "title": "Activité de l’IA",
+    "period": "Période",
+    "days": "{days} derniers jours",
+    "runs": "Exécutions de l’assistant",
+    "failureRate": "Taux d’échec",
+    "avgLatency": "Temps de réponse moyen",
+    "tokens": "Jetons utilisés",
+    "handoffs": "Transferts au personnel",
+    "guardrailBlocks": "Réponses bloquées par les garde-fous",
+    "leadsByAssistant": "Prospects créés par l’assistant",
+    "status": "Statut",
+    "agent": "Agent",
+    "model": "Modèle",
+    "started": "Début",
+    "latency": "Temps de réponse",
+    "toolCalls": "Appels d’outils",
+    "conversation": "Conversation",
+    "error": "Erreur",
+    "events": "Événements",
+    "prompt": "Instructions",
+    "promptTokens": "Jetons d’entrée",
+    "completionTokens": "Jetons de réponse",
+    "arguments": "Arguments",
+    "result": "Résultat",
+    "duration": "Durée",
+    "noRuns": "Aucune exécution de l’assistant pour le moment.",
+    "ms": "{value} ms",
+    "daily": "Jour par jour",
+    "date": "Date",
+    "conversations": "Conversations",
+    "leads": "Prospects"
+  },
   "Settings": {
     "title": "Paramètres",
     "aiTitle": "Assistant IA",
@@ -346,7 +385,33 @@
       "fast": "Rapide",
       "balanced": "Équilibré",
       "best": "Le plus performant"
-    }
+    },
+    "usersTitle": "Utilisateurs",
+    "newUser": "Ajouter un utilisateur",
+    "firstName": "Prénom",
+    "lastName": "Nom",
+    "email": "Courriel",
+    "role": "Rôle",
+    "language": "Langue",
+    "password": "Premier mot de passe",
+    "passwordHint": "Au moins 12 caractères. Communiquez-le à la personne; elle ne peut pas encore le réinitialiser ici.",
+    "create": "Ajouter l’utilisateur",
+    "active": "Actif",
+    "deactivate": "Désactiver",
+    "reactivate": "Réactiver",
+    "you": "Vous",
+    "lastLogin": "Dernière connexion",
+    "never": "Jamais",
+    "escalationTitle": "Escalade",
+    "escalationHint": "Quand l’assistant transfère une conversation à un service, l’assigner à cette personne. Laissez vide pour la garder non assignée dans la boîte de réception.",
+    "nobody": "Personne (non assignée)",
+    "integrationsTitle": "Intégrations",
+    "providerMOCK": "Données de démonstration (intégrées)",
+    "providerKEYLOOP": "Keyloop",
+    "keyloop": "Keyloop",
+    "keyloopOff": "Désactivé : sera activé une fois l’accès et la documentation de Keyloop confirmés.",
+    "keyloopOn": "Activé",
+    "integrationProvider": "Système du concessionnaire"
   },
   "ChatDemo": {
     "badge": "Données de démonstration",
@@ -488,6 +553,11 @@
       "ASSIGNED": "Assigné",
       "VEHICLE_CHANGED": "Véhicule modifié",
       "NOTE_ADDED": "Note"
+    },
+    "AIRunStatus": {
+      "RUNNING": "En cours",
+      "SUCCEEDED": "Réussie",
+      "FAILED": "Échouée"
     }
   }
 }

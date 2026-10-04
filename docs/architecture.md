@@ -350,6 +350,37 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
 - **Scenario tests** (`packages/ai/src/orchestrator/scenarios.test.ts`) use a scripted model, so every
   scenario is deterministic. Each runs in English and French, plus a mid-conversation language switch.
 
+## Analytics, AI Activity and settings (Stage 8.3)
+
+- **Daily metrics:** the `analytics` queue runs every 15 minutes, as a BullMQ job scheduler set up by the
+  worker. For every dealership it rewrites today's and yesterday's `DailyMetric` row, in the dealership's
+  own time zone, with `computeDailyMetrics` (`@dealership/database`). Each row counts:
+  - conversations and handoffs;
+  - assistant runs, failures, tokens and average latency;
+  - guardrail blocks;
+  - leads, and how many the assistant created;
+  - appointments.
+- **`GET /analytics/overview?days=N`** (`analytics:read`):
+  - live counts: active conversations, handoffs waiting, conversations with staff, new leads, upcoming
+    appointments;
+  - one row per day, from `DailyMetric`; today, and any day the queue hasn't reached, is computed live;
+  - totals for the period, with latency weighted by runs.
+
+  It feeds the dashboard home and AI Activity.
+
+- **AI Activity:** `GET /ai/runs` and `GET /ai/runs/:id` show each run with its graph events and its
+  tool calls (arguments and results are stored redacted).
+- **Settings → Users:**
+  - Admins (`users:manage`) add staff with a first password, change roles and deactivate accounts.
+  - Deactivating revokes the account's refresh tokens.
+  - Admins can't change their own role or deactivate themselves, and super admins aren't managed
+    here.
+- **Settings → Escalation:** each department (sales, service, finance, reception) can have a staff
+  member. A handoff to that department is assigned to them if they are still active and can read
+  conversations. Otherwise it waits unassigned in the inbox.
+- **Settings → Integrations:** shows the dealership's system, and the Keyloop switch read-only (off until
+  the Phase 10 gate).
+
 ## Languages
 
 `en` and `fr-CA` everywhere (SPEC §46): URL prefixes `/en` and `/fr`, message catalogs with a key-parity test,

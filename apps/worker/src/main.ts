@@ -12,6 +12,7 @@ import { Queue } from 'bullmq';
 import { join } from 'node:path';
 import { createHostGuard } from './knowledge/crawler/host-guard.js';
 import { openPlaywrightFetcher } from './knowledge/crawler/playwright-fetcher.js';
+import { startAnalyticsWorker } from './analytics/workers.js';
 import { startKnowledgeWorkers } from './knowledge/workers.js';
 import { connectRedis } from './redis.js';
 
@@ -50,6 +51,7 @@ async function main(): Promise<void> {
     },
     redis,
   );
+  workers.push(await startAnalyticsWorker(prisma, redis));
   console.log(`[worker] connected to Redis; processing ${workers.map((w) => w.name).join(', ')}`);
 
   const shutdown = async (signal: string): Promise<void> => {

@@ -93,7 +93,13 @@
     "email": "Email",
     "website": "Website",
     "timeZone": "Time zone",
-    "languages": "Languages"
+    "languages": "Languages",
+    "pendingHandoffs": "Waiting for a person",
+    "activeConversations": "Active conversations",
+    "withStaff": "With staff",
+    "lastWeek": "Last 7 days",
+    "recentAI": "Recent AI activity",
+    "viewAll": "View all"
   },
   "Vehicles": {
     "title": "Inventory",
@@ -328,6 +334,39 @@
     "issues": "Skipped pages",
     "issueCount": "{count, plural, one {# page} other {# pages}}"
   },
+  "AIActivity": {
+    "title": "AI activity",
+    "period": "Period",
+    "days": "Last {days} days",
+    "runs": "Assistant runs",
+    "failureRate": "Failure rate",
+    "avgLatency": "Average response time",
+    "tokens": "Tokens used",
+    "handoffs": "Handoffs to staff",
+    "guardrailBlocks": "Replies blocked by guardrails",
+    "leadsByAssistant": "Leads from the assistant",
+    "status": "Status",
+    "agent": "Agent",
+    "model": "Model",
+    "started": "Started",
+    "latency": "Response time",
+    "toolCalls": "Tool calls",
+    "conversation": "Conversation",
+    "error": "Error",
+    "events": "Events",
+    "prompt": "Prompt",
+    "promptTokens": "Prompt tokens",
+    "completionTokens": "Reply tokens",
+    "arguments": "Arguments",
+    "result": "Result",
+    "duration": "Duration",
+    "noRuns": "No assistant runs yet.",
+    "ms": "{value} ms",
+    "daily": "Day by day",
+    "date": "Date",
+    "conversations": "Conversations",
+    "leads": "Leads"
+  },
   "Settings": {
     "title": "Settings",
     "aiTitle": "AI assistant",
@@ -346,7 +385,33 @@
       "fast": "Fast",
       "balanced": "Balanced",
       "best": "Most capable"
-    }
+    },
+    "usersTitle": "Users",
+    "newUser": "Add a user",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "email": "Email",
+    "role": "Role",
+    "language": "Language",
+    "password": "First password",
+    "passwordHint": "At least 12 characters. Share it with the person; they can't reset it here yet.",
+    "create": "Add user",
+    "active": "Active",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "you": "You",
+    "lastLogin": "Last sign-in",
+    "never": "Never",
+    "escalationTitle": "Escalation",
+    "escalationHint": "When the assistant hands a conversation to a department, assign it to this person. Leave empty to keep it unassigned in the inbox.",
+    "nobody": "Nobody (unassigned)",
+    "integrationsTitle": "Integrations",
+    "providerMOCK": "Demo data (built in)",
+    "providerKEYLOOP": "Keyloop",
+    "keyloop": "Keyloop",
+    "keyloopOff": "Off: turned on once Keyloop access and documentation are confirmed.",
+    "keyloopOn": "On",
+    "integrationProvider": "Dealership system"
   },
   "ChatDemo": {
     "badge": "Demo data",
@@ -488,6 +553,11 @@
       "ASSIGNED": "Assigned",
       "VEHICLE_CHANGED": "Vehicle changed",
       "NOTE_ADDED": "Note"
+    },
+    "AIRunStatus": {
+      "RUNNING": "Running",
+      "SUCCEEDED": "Succeeded",
+      "FAILED": "Failed"
     }
   }
 }

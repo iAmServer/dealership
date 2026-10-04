@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test';
+import { signIn, USERS } from './helpers';
+
+/** AI Activity, dashboard metrics and Settings (Stage 8.3). */
+test.describe('AI activity and settings', () => {
+  test('the dashboard shows handoffs waiting and AI Activity shows the period totals', async ({
+    page,
+  }) => {
+    await signIn(page, USERS.admin);
+    await expect(page.getByText('Waiting for a person')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Last 7 days' })).toBeVisible();
+
+    await page.getByRole('link', { name: 'AI activity', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'AI activity' })).toBeVisible();
+    await expect(page.getByText('Assistant runs').first()).toBeVisible();
+    await expect(page.getByText('Day by day')).toBeVisible();
+    await page.getByLabel('Period').selectOption({ label: 'Last 30 days' });
+    await expect(page).toHaveURL(/days=30/);
+  });
+
+  test('an admin adds a user, changes the role, deactivates them and sets escalation', async ({
+    page,
+  }) => {
+    const unique = Date.now();
+    await signIn(page, USERS.admin);
+    await page.goto('/en/settings');
+
+    await page.getByText('Add a user').click();
+    const form = page.locator('form').filter({ has: page.getByLabel('First password') });
+    await form.getByLabel('First name').fill('Zoé');
+    await form.getByLabel('Last name').fill(`Test${unique}`);
+    await form.getByLabel('Email').fill(`zoe.${unique}@example.com`);
+    await form.getByLabel('Role').selectOption({ label: 'Service advisor' });
+    await form.getByLabel('First password').fill('a-long-first-password');
+    await page.getByRole('button', { name: 'Add user' }).click();
+
+    const row = page.getByRole('row').filter({ hasText: `zoe.${unique}@example.com` });
+    await expect(row).toBeVisible();
+    await row.getByRole('combobox').selectOption({ label: 'Service manager' });
+    await expect(row.getByRole('combobox')).toHaveValue('SERVICE_MANAGER');
+    await row.getByRole('button', { name: 'Deactivate' }).click();
+    await expect(row.getByRole('button', { name: 'Reactivate' })).toBeVisible();
+
+    const sales = page.getByRole('combobox', { name: 'Sales', exact: true });
+    await sales.selectOption({ index: 1 });
+    await expect(sales).not.toHaveValue('');
+    await sales.selectOption({ label: 'Nobody (unassigned)' });
+    await expect(sales).toHaveValue('');
+
+    await expect(page.getByText('Demo data (built in)')).toBeVisible();
+    await expect(page.getByText(/Off: turned on once Keyloop access/)).toBeVisible();
+  });
+
+  test('AI Activity in French', async ({ page }) => {
+    await signIn(page, USERS.admin, 'fr');
+    await page.goto('/fr/ai-activity');
+    await expect(page.getByRole('heading', { name: 'Activité de l’IA' })).toBeVisible();
+    await expect(page.getByText('Exécutions de l’assistant').first()).toBeVisible();
+  });
+});
