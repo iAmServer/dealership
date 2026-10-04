@@ -18,6 +18,7 @@ import { InventoryModule } from '../inventory/inventory.module.js';
 import { LeadsModule } from '../leads/leads.module.js';
 import { KnowledgeModule } from '../knowledge/knowledge.module.js';
 import { SchedulingModule } from '../scheduling/scheduling.module.js';
+import { ServiceModule } from '../service/service.module.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AISettingsController } from './ai-settings.controller.js';
 import { AISettingsService } from './ai-settings.service.js';
@@ -28,7 +29,9 @@ import {
   ORCHESTRATOR,
   TOOL_EXECUTOR,
 } from './ai.tokens.js';
+import { AppointmentToolsService } from './appointment-tools.service.js';
 import { SalesToolsService } from './sales-tools.service.js';
+import { ServiceToolsService } from './service-tools.service.js';
 import { ApiToolServices } from './tool-services.js';
 
 /** AI runtime shared by the agents: model settings, tools, run recording, checkpoints and the orchestrator. */
@@ -41,6 +44,7 @@ import { ApiToolServices } from './tool-services.js';
     CustomersModule,
     LeadsModule,
     AppointmentsModule,
+    ServiceModule,
   ],
   controllers: [AISettingsController],
   providers: [
@@ -51,6 +55,8 @@ import { ApiToolServices } from './tool-services.js';
       useFactory: (prisma: PrismaService) => createAIRunRecorder(prisma),
     },
     SalesToolsService,
+    AppointmentToolsService,
+    ServiceToolsService,
     ApiToolServices,
     {
       provide: TOOL_EXECUTOR,

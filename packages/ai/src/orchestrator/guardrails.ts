@@ -73,10 +73,10 @@ function soundsLikeDiagnosis(reply: string): boolean {
 /** "It's booked": needs a successful createAppointment, not just any action. */
 const CLAIMS_BOOKING = [
   /\b(i(’|')?ve|i have) (booked|scheduled|reserved)\b/i,
-  /\byour (appointment|test drive|visit|booking|reservation) (is|has been) (booked|confirmed|scheduled)\b/i,
+  /\byour (service )?(appointment|test drive|visit|booking|reservation) (is|has been) (booked|confirmed|scheduled)\b/i,
   // No trailing \b here: in JS regex an accented final letter ("é") isn't a word character.
   /\bj(’|')ai (réservé|planifié|fixé)/i,
-  /\bvotre (rendez-vous|essai routier|visite|réservation) (est|a été) (confirmée?|réservée?|planifiée?)/i,
+  /\bvotre (rendez-vous|essai routier|visite|réservation)( (de|au) service)? (est|a été) (confirmée?|réservée?|planifiée?)/i,
 ];
 const CLAIMS_ACTION = [
   /\b(i(’|')?ve|i have) (confirmed|created)\b/i,

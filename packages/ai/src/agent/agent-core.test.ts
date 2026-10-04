@@ -110,14 +110,18 @@ describe('prompts', () => {
   const PUBLISHED: Record<string, string> = {
     'assistant.base@v1': 'ebdf7bd0cd49fd5c',
     'orchestrator.router@v1': '7ab81bb583a627ff',
+    'orchestrator.router@v2': '56ccda7711652437',
+    'reception.triage@v1': 'c8c1042a69cb12a4',
     'agent.sales@v1': 'd90f1d897a78515f',
     'agent.sales@v2': '7e8b9927e3b509b0',
     'agent.sales@v3': '0af84f2ef70d68ac',
     'sales.requirements@v1': 'df282ddabc14f858',
     'agent.service@v1': 'b2114e3f895d81d6',
     'agent.service@v2': '171ad275aec14b20',
+    'agent.service@v3': 'bca4113b362341ba',
     'service.intake@v1': '1f12caf6922e52ed',
     'agent.reception@v1': '941915b1e681e36e',
+    'agent.reception@v2': '675dc654e8d30526',
     'handoff.summary@v1': '3ee57c26b4c69ca2',
   };
 
@@ -149,7 +153,8 @@ describe('prompts', () => {
   });
 
   it('returns the latest or a requested version', () => {
-    expect(getPrompt('orchestrator.router').version).toBe(1);
+    expect(getPrompt('orchestrator.router').version).toBe(2);
+    expect(getPrompt('orchestrator.router', 1).version).toBe(1);
     expect(() => getPrompt('orchestrator.router', 99)).toThrow(UnknownPromptError);
     expect(() => getPrompt('nope')).toThrow(UnknownPromptError);
   });

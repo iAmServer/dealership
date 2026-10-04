@@ -48,6 +48,8 @@ export const DealershipAgentState = Annotation.Root({
   intent: latest<string | undefined>(() => undefined),
   /** What this turn's sales message is about: decides whether documents are retrieved (SPEC §25). */
   salesTopic: latest<string | undefined>(() => undefined),
+  /** What this turn's reception message needs (details, documents, another agent, a person). */
+  receptionTopic: latest<string | undefined>(() => undefined),
   /** Appended to by each node. */
   messages: Annotation<AgentMessage[]>({
     reducer: (current, next) => current.concat(next),

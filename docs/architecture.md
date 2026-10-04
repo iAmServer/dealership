@@ -232,15 +232,22 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
 POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orchestrator graph (checkpointed per conversation)
    language ─► router ─┬─► salesRequirements ─► (salesKnowledge) ─► salesAgent ─┬─► guardrails ─► reply
                        ├─► serviceIntake ─► serviceAgent ──────────────────────┤
-                       ├─► agent (reception prompt, common tools) ─────────────┤
+                       ├─► receptionTriage ─► (receptionLookup) ─► receptionAgent ┤
+                       │        └─► sales / service graph, or handoff (finance, a person)
                        └─► handoff ◄──────── requestHumanHandoff / 2+ tool failures ┘
 ```
 
 - **Language**: the conversation follows the customer (ADR-0007), and ambiguous messages keep the current
   language.
-- **Router**: a request for a person ("talk to a real person", "parler à un conseiller") goes straight to
-  handoff without asking the model. Otherwise the model classifies the message as SALES, SERVICE, RECEPTION
-  or HANDOFF.
+- **Router**:
+  - A request for a person ("talk to a real person", "parler à un conseiller") goes straight to handoff
+    without asking the model.
+  - A short follow-up in a sales or service conversation stays with that agent without asking the model.
+    Follow-ups include a yes or no, a time or day, an email or a phone number, in English or French. This
+    keeps "10 works, marie@example.com" with the agent that offered the time.
+  - Otherwise the model classifies the message as SALES, SERVICE, RECEPTION, FINANCE or HANDOFF, using
+    bilingual examples (`orchestrator.router@v2`).
+  - FINANCE (credit applications, approvals, rates) is handed to the finance team.
 - **Sales** (Stage 5.1):
   - `salesRequirements` extracts what the customer wants (model, body style, budget, condition…) into
     `collectedInformation.vehicleInterest`, merged across turns, and classifies the message as an
@@ -275,10 +282,29 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
     English or French, force SAFETY whatever the model said.
   - `serviceAgent` recommends an inspection. When the urgency is SAFETY it advises not to drive the
     vehicle, and it asks one clarifying question about up to two missing details.
+- **Service actions** (Stage 6.2), in `ServiceToolsService` and `AppointmentToolsService`:
+  - `createServiceRequest` stores the intake (category, urgency, symptoms, vehicle) with the conversation.
+    It finds or creates the customer as `createLead` does, and updates the conversation's open request
+    instead of duplicating it. It links the request to the vehicle on file when exactly one matches.
+  - Service visits use the same two-step booking: `findAppointmentAvailability` with type SERVICE, then
+    `createAppointment` with `customerConfirmed: true`. The visit is linked to the service request.
+  - `getServiceHistory` needs `ToolContext.customerVerified`, which only a channel that proves identity
+    sets. Web chat never does, so the agent offers a service advisor instead.
+  - When a technician's judgment is needed (a diagnosis, a repair estimate, a safety worry), the agent
+    hands off with reason `TECHNICIAN_REVIEW` to SERVICE, and the intake goes into the summary.
 - **Diagnostics** (SPEC §15): `VehicleDiagnosticsProvider` (`getDiagnosticCodes`, `getVehicleData`) in
   `@dealership/integrations`, with a deterministic `MockVehicleDiagnosticsProvider`. No AI tool reads it
-  yet: diagnostics are customer data, and the chat customer is unverified.
-- **Agent**: reception uses one shared node with its role prompt until Phase 7.
+  yet: like service history, it will need a verified customer.
+- **Reception** (Stage 7.1, SPEC §16 and §25):
+  - `receptionTriage` decides what the message needs:
+    - hours, location or contact details;
+    - documents;
+    - the sales or service graph, which takes over in the same turn;
+    - finance or a person, which go to handoff.
+  - If the model can't triage, bilingual patterns still catch hours and location questions.
+  - `receptionLookup` loads the dealership's details and searches its documents for hours and location
+    questions, and searches only the documents for policy questions.
+  - `receptionAgent` answers from that reference material. It may still call the common tools.
 - **Both kinds of agent node**:
   - Loop through up to 4 tool rounds via `ToolSession`.
   - See and may call only their own tools (`AGENT_TOOLS`); any other tool is refused as `UNKNOWN_TOOL`.

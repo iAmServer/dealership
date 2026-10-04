@@ -1,6 +1,5 @@
 import { ScriptedChatModel } from '@dealership/ai';
 import type { ChatServerEvent } from '@dealership/types';
-import { AIMessage } from '@langchain/core/messages';
 import { MemorySaver } from '@langchain/langgraph';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -17,12 +16,9 @@ const A = `test-socket-a-${runId}`;
 const widgetKey = `wk_test_socket_${runId}`;
 const model = new ScriptedChatModel((call) => {
   if (call.system.startsWith('Classify')) return 'RECEPTION';
-  if (call.messages.at(-1)?.constructor.name === 'ToolMessage')
-    return 'We are open Saturday from nine to five, see you soon.';
-  return new AIMessage({
-    content: '',
-    tool_calls: [{ id: 't1', name: 'getDealershipInfo', args: {} }],
-  });
+  if (call.system.startsWith('Triage')) return '{"topic": "HOURS_LOCATION"}';
+  // Reception looked up the hours and documents before asking the agent.
+  return 'We are open Saturday from nine to five, see you soon.';
 });
 
 let app: INestApplication;
@@ -87,12 +83,14 @@ describe('chat WebSocket (integration — needs PostgreSQL and Redis)', () => {
       'accepted',
       'status',
       'status',
+      'status',
       ...client.events.filter((e) => e.event === 'reply.delta').map(() => 'reply.delta'),
       'reply',
     ]);
     expect(client.events.filter((e) => e.event === 'status').map((e) => e.data)).toEqual([
       { stage: 'thinking' },
       { stage: 'tool', tool: 'getDealershipInfo' },
+      { stage: 'tool', tool: 'searchKnowledge' },
     ]);
     const streamed = client.events
       .filter(

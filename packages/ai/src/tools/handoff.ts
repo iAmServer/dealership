@@ -8,7 +8,7 @@ import { defineTool } from './define-tool.js';
 export const requestHumanHandoff = defineTool({
   name: 'requestHumanHandoff',
   description:
-    'Hand the conversation to a member of the dealership team. Use it when the customer asks for a person, complains, asks about financing approval or rates, the request is sensitive or unsupported, or you are not sure of the answer.',
+    'Hand the conversation to a member of the dealership team. Use it when the customer asks for a person, complains, asks about financing approval or rates, needs a diagnosis or repair estimate only a technician can give (TECHNICIAN_REVIEW), the request is sensitive or unsupported, or you are not sure of the answer.',
   input: z.object({
     reason: z.enum([
       'CUSTOMER_REQUEST',
@@ -17,6 +17,7 @@ export const requestHumanHandoff = defineTool({
       'SENSITIVE',
       'UNCERTAIN',
       'UNSUPPORTED',
+      'TECHNICIAN_REVIEW',
       'OTHER',
     ]),
     department: z.enum(['SALES', 'SERVICE', 'RECEPTION', 'FINANCE']).optional(),

@@ -15,9 +15,10 @@ import { COMMON_TOOLS } from '../tools/catalog.js';
 import type { ToolSession } from '../tools/executor.js';
 import { INVENTORY_TOOLS_LIST } from '../tools/inventory.js';
 import { SALES_ACTION_TOOLS_LIST } from '../tools/sales.js';
+import { SERVICE_TOOLS_LIST } from '../tools/service.js';
 
-export type Intent = 'SALES' | 'SERVICE' | 'RECEPTION' | 'HANDOFF';
-export type AgentIntent = Exclude<Intent, 'HANDOFF'>;
+export type Intent = 'SALES' | 'SERVICE' | 'RECEPTION' | 'FINANCE' | 'HANDOFF';
+export type AgentIntent = Exclude<Intent, 'HANDOFF' | 'FINANCE'>;
 
 /** Per-run dependencies, passed as `configurable.runtime` (not checkpointed). */
 export interface OrchestratorRuntime {
@@ -47,7 +48,7 @@ export const AGENT_TOOLS: Record<AgentIntent, ReadonlySet<string>> = {
     ...names(INVENTORY_TOOLS_LIST),
     ...names(SALES_ACTION_TOOLS_LIST),
   ]),
-  SERVICE: new Set(names(COMMON_TOOLS)),
+  SERVICE: new Set([...names(COMMON_TOOLS), ...names(SERVICE_TOOLS_LIST)]),
   RECEPTION: new Set(names(COMMON_TOOLS)),
 };
 
@@ -83,7 +84,7 @@ export function systemPrompt(
     dealershipName: runtime.dealershipName,
     languageInstruction: languageInstruction(state.locale),
   });
-  if (intent === 'HANDOFF') return base;
+  if (intent === 'HANDOFF' || intent === 'FINANCE') return base;
   return `${base}\n${renderPrompt(getPrompt(AGENT_PROMPTS[intent]), variables)}`;
 }
 
