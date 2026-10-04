@@ -198,6 +198,33 @@ describe('ToolExecutor', () => {
     ]);
   });
 
+  it('turns a system-of-record outage into UNAVAILABLE and an immediate handoff', async () => {
+    class ProviderDown extends Error {}
+    const lookup = defineTool({
+      name: 'lookup',
+      description: 'reads the DMS',
+      input: z.object({}),
+      handler: async () => {
+        throw new ProviderDown('DMS returned 503');
+      },
+    });
+    const executor = new ToolExecutor([lookup], {
+      services: {} as ToolServices,
+      mapError: (error) =>
+        error instanceof ProviderDown
+          ? new ToolUnavailableError(error.message, { handoff: true })
+          : undefined,
+    });
+    const session = executor.session(context);
+    expect(await session.call('lookup', {})).toEqual({
+      tool: 'lookup',
+      ok: false,
+      errorCode: 'UNAVAILABLE',
+    });
+    // One outage is enough: the agent must not answer without the dealership's data.
+    expect(session.needsHuman).toBe(true);
+  });
+
   it('asks for a human after repeated failures, and resets the streak on success', async () => {
     const flaky = defineTool({
       name: 'flaky',

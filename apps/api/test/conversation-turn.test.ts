@@ -129,11 +129,12 @@ describe('assistant replies through the web chat (integration — needs PostgreS
         agent: 'RECEPTION',
         model: 'openai:gpt-4.1-mini',
         promptVersion: 'assistant.base@v1',
-        toolCalls: [
+        // Read back unordered: both are recorded within the same moment.
+        toolCalls: expect.arrayContaining([
           expect.objectContaining({ tool: 'getDealershipInfo', status: 'SUCCEEDED' }),
           // No documents in this test dealership: the search reports nothing relevant.
           expect.objectContaining({ tool: 'searchKnowledge' }),
-        ],
+        ]),
       }),
     ]);
   });
@@ -215,7 +216,7 @@ describe('assistant replies through the web chat (integration — needs PostgreS
         agentModels: {
           SALES: { provider: 'anthropic', model: 'claude-haiku-4-5' },
           // No platform key for Groq: this override is ignored.
-          RECEPTION: { provider: 'groq', model: 'llama-3.3-70b-versatile' },
+          RECEPTION: { provider: 'groq', model: 'openai/gpt-oss-20b' },
         },
       },
     });

@@ -3,6 +3,7 @@ import { canTransitionLead, LEAD_ASSIGNEE_ROLES } from '@dealership/config';
 import type { AuthPrincipal, LeadActivity, LeadListItem } from '@dealership/types';
 import { apiError } from '../common/api-error.js';
 import { notFound } from '../common/not-found.js';
+import { FollowUpsService } from '../follow-ups/follow-ups.service.js';
 import { DealershipProviderFactory } from '../integrations/dealership-provider.factory.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LeadActivitiesService, type ActivityInput } from './lead-activities.service.js';
@@ -22,6 +23,7 @@ export class LeadWorkflowService {
     private readonly providers: DealershipProviderFactory,
     private readonly leads: LeadsService,
     private readonly activities: LeadActivitiesService,
+    private readonly followUps: FollowUpsService,
   ) {}
 
   async create(
@@ -37,6 +39,11 @@ export class LeadWorkflowService {
       { type: 'CREATED', toValue: lead.status },
       ...(lead.assignedUserId ? [{ type: 'ASSIGNED' as const, toValue: lead.assignedUserId }] : []),
     ]);
+    await this.followUps.trigger(dealershipId, {
+      trigger: 'NEW_LEAD',
+      subjectId: lead.id,
+      customerId: lead.customerId,
+    });
     return this.leads.get(dealershipId, lead.id);
   }
 

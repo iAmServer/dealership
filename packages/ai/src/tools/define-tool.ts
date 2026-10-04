@@ -80,10 +80,17 @@ export class ToolError extends Error {
   }
 }
 
-/** A dependency (provider, vector store) is down. Counts toward handoff. */
+/**
+ * A dependency (provider, vector store) is down. Counts toward handoff; with
+ * `handoff`, hands off at once, e.g. when the dealership's system of record is down
+ * and the agent must not answer from anything else (Stage 11.1).
+ */
 export class ToolUnavailableError extends Error {
-  constructor(message: string) {
+  readonly handoff: boolean;
+
+  constructor(message: string, options: { handoff?: boolean } = {}) {
     super(message);
     this.name = 'ToolUnavailableError';
+    this.handoff = options.handoff ?? false;
   }
 }

@@ -12,7 +12,6 @@ export {
 export * from './keyloop/index.js';
 export {
   findOpenSlots,
-  zonedInstant,
   type BookedInterval,
   type OpeningHours,
   type ScheduleRules,
@@ -27,3 +26,44 @@ export {
   StorageKeyError,
   type FileStorage,
 } from './storage/file-storage.js';
+export {
+  MockNotificationProvider,
+  type SentMessage,
+} from './notifications/mock-notification.provider.js';
+export {
+  isValidTwilioSignature,
+  NotificationProviderError,
+  TwilioNotificationProvider,
+  type TwilioConfig,
+} from './notifications/twilio-notification.provider.js';
+export {
+  composeDealershipProvider,
+  type CrmProvider,
+  type DmsProvider,
+} from './dealership-provider.js';
+export { RateLimiter } from './rate-limiter.js';
+export {
+  CRM_CONTRACT,
+  DMS_CONTRACT,
+  type ContractCase,
+  type CrmFixture,
+  type DmsFixture,
+} from './contract/provider-contract.js';
+export { SmtpEmailProvider } from './notifications/smtp-email.provider.js';
+export { buildAdfLead, escapeXml, validateAdf, type AdfLead } from './adf/adf.js';
+export { crmRequest } from './crm/http.js';
+export {
+  MirroredCrmProvider,
+  type RemoteCrmClient,
+  type RemoteLead,
+  type RemotePerson,
+} from './crm/remote-crm.js';
+export { createRemoteCrmClient } from './crm/create-client.js';
+export { replayFetch, type RecordedExchange } from './crm/replay.js';
+export { HubSpotClient } from './hubspot/hubspot.client.js';
+export {
+  SalesforceClient,
+  soqlString,
+  type SalesforceCredentials,
+} from './salesforce/salesforce.client.js';
+export { HUBSPOT_FIXTURES, SALESFORCE_FIXTURES } from './crm/fixtures.js';

@@ -13,6 +13,7 @@ import { useFormat } from '@/hooks/useFormat';
 import { Link } from '@/i18n/navigation';
 import { personName, vehicleName } from '@/lib/format';
 import { CustomerAppointments } from './CustomerAppointments';
+import { CustomerConsent } from './CustomerConsent';
 import { CustomerForm } from './CustomerForm';
 import { CustomerLeads } from './CustomerLeads';
 import { CustomerService } from './CustomerService';
@@ -50,6 +51,7 @@ export function CustomerDetailView({ id }: { id: string }) {
               ]}
             />
           </section>
+          <CustomerConsent customerId={c.id} />
           {canManage && (
             <details className={uiStyles.card}>
               <summary>{t('edit')}</summary>

@@ -32,9 +32,19 @@ enum UserRole {
   FINANCE_USER
 }
 
+/// Where a record comes from, and the integration providers a dealership can connect (Stage 11.1).
 enum DataSource {
   MOCK
   KEYLOOP
+  VINSOLUTIONS
+  ELEAD
+  DEALERSOCKET
+  CDK
+  REYNOLDS
+  PBS
+  DEALERTRACK
+  HUBSPOT
+  SALESFORCE
 }
 
 enum VehicleCondition {
@@ -197,6 +207,10 @@ model Dealership {
   city             String?
   province         String?
   postalCode       String?
+  /// The number SMS go out from (Stage 9.1); inbound replies to it (STOP/ARRÊT) find the dealership.
+  smsNumber        String?    @unique
+  /// The CRM's lead intake address: every lead the assistant creates or updates is sent there as ADF/XML (Stage 11.6).
+  adfLeadEmail     String?
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
@@ -215,6 +229,11 @@ model Dealership {
   crawlRuns               CrawlRun[]
   aiSettings              AISettings?
   aiKeys                  DealershipAIKey[]
+  consents                CustomerConsent[]
+  notifications           Notification[]
+  followUpRules           FollowUpRule[]
+  followUps               FollowUp[]
+  integrations            IntegrationConnection[]
   chatWidget              ChatWidget?
   chatSessions            ChatSession[]
   documents               Document[]
@@ -299,9 +318,14 @@ model Customer {
   serviceRequests ServiceRequest[]
   serviceRecords  ServiceRecord[]
   conversations   Conversation[]
+  consents        CustomerConsent[]
+  notifications   Notification[]
+  followUps       FollowUp[]
 
   @@unique([dealershipId, id])
   @@unique([dealershipId, email])
+  /// A synced record is mapped to its external id once, so it is never imported twice (Stage 11.1).
+  @@unique([dealershipId, source, externalId])
   @@index([dealershipId, phone])
   @@index([dealershipId, lastName])
 }
@@ -339,6 +363,7 @@ model Vehicle {
   @@unique([dealershipId, id])
   @@unique([dealershipId, vin])
   @@unique([dealershipId, stockNumber])
+  @@unique([dealershipId, source, externalId])
   @@index([dealershipId, status])
   @@index([dealershipId, make, model])
   @@index([dealershipId, price])
@@ -841,6 +866,195 @@ model DealershipAIKey {
   dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
 
   @@unique([dealershipId, provider])
+  @@index([keyId])
+}
+
+enum NotificationChannel {
+  SMS
+  EMAIL
+}
+
+enum ConsentStatus {
+  /// Express consent: the customer agreed (or texted START). No expiry.
+  EXPRESS
+  /// Implied by an inquiry (CASL): valid until `expiresAt`.
+  IMPLIED
+  /// The customer opted out (STOP/ARRÊT, or staff recorded it). Nothing is sent.
+  REVOKED
+}
+
+enum ConsentSource {
+  WEB_CHAT
+  STAFF
+  INBOUND_SMS
+  IMPORT
+}
+
+/// Whether a customer may be contacted on a channel (Stage 9.1, CASL). No row means no consent.
+model CustomerConsent {
+  id           String              @id @default(cuid())
+  dealershipId String
+  customerId   String
+  channel      NotificationChannel
+  status       ConsentStatus
+  source       ConsentSource
+  /// Implied consent lapses (CASL: 6 months after an inquiry).
+  expiresAt    DateTime?
+  updatedAt    DateTime            @updatedAt
+  createdAt    DateTime            @default(now())
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Cascade)
+
+  @@unique([dealershipId, customerId, channel])
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  /// Not sent on purpose: no consent, opted out or over the rate limit (`blockReason`).
+  BLOCKED
+  /// The provider failed after every retry.
+  FAILED
+}
+
+/// One outgoing message (Stage 9.1). The idempotency key makes a repeated trigger one message.
+model Notification {
+  id                String              @id @default(cuid())
+  dealershipId      String
+  customerId        String?
+  channel           NotificationChannel
+  /// Phone number or email address, captured when queued.
+  to                String
+  subject           String?
+  body              String
+  /// What it's for, e.g. `follow-up.new-lead` or `appointment.reminder`.
+  purpose           String
+  idempotencyKey    String
+  /// To the dealership's own systems (e.g. an ADF/XML lead to its CRM), not a customer: consent,
+  /// quiet hours and customer limits don't apply.
+  internal          Boolean             @default(false)
+  /// `[{ filename, contentType, content }]` for email.
+  attachments       Json?
+  status            NotificationStatus  @default(QUEUED)
+  blockReason       String?
+  error             String?
+  attempts          Int                 @default(0)
+  /// Pushed past quiet hours when queued inside them.
+  scheduledFor      DateTime?
+  providerMessageId String?
+  sentAt            DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+  customer   Customer?  @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Cascade)
+  followUps  FollowUp[]
+
+  @@unique([dealershipId, idempotencyKey])
+  @@index([dealershipId, customerId, channel, sentAt])
+}
+
+enum FollowUpTrigger {
+  NEW_LEAD
+  TEST_DRIVE_COMPLETED
+  QUOTE_REQUESTED
+  /// The customer stopped answering the assistant in the chat.
+  NO_RESPONSE
+  APPOINTMENT_REMINDER
+}
+
+/// When and how a dealership follows up (Stage 9.2, ADR-0006). Rules decide whether to send, never the LLM.
+model FollowUpRule {
+  id                String              @id @default(cuid())
+  dealershipId      String
+  trigger           FollowUpTrigger
+  enabled           Boolean             @default(false)
+  /// After the trigger (or, for reminders, before the appointment).
+  delayMinutes      Int
+  /// Messages per trigger, `delayMinutes` apart, while the customer hasn't responded.
+  maxAttempts       Int                 @default(1)
+  channel           NotificationChannel @default(SMS)
+  /// The follow-up agent personalizes the template; otherwise the template is sent as is.
+  useAssistant      Boolean             @default(false)
+  /// Custom `{ en, fr-CA }` templates; a missing language blocks the send. Null uses the defaults.
+  templates         Json?
+  updatedById       String?
+  updatedAt         DateTime            @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+
+  @@unique([dealershipId, trigger])
+}
+
+enum FollowUpStatus {
+  SCHEDULED
+  SENT
+  /// Not sent: no longer relevant, the rule was turned off, or the template is untranslated.
+  SKIPPED
+}
+
+/// One attempt of a follow-up. Unique per trigger, subject and attempt, so a repeated trigger is one message.
+model FollowUp {
+  id             String          @id @default(cuid())
+  dealershipId   String
+  trigger        FollowUpTrigger
+  /// The lead, appointment or conversation it follows up on.
+  subjectId      String
+  customerId     String
+  attempt        Int             @default(1)
+  status         FollowUpStatus  @default(SCHEDULED)
+  skipReason     String?
+  scheduledFor   DateTime
+  notificationId String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  dealership   Dealership    @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+  customer     Customer      @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Cascade)
+  notification Notification? @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+
+  @@unique([dealershipId, trigger, subjectId, attempt])
+  @@index([status, scheduledFor])
+}
+
+enum IntegrationSide {
+  CRM
+  DMS
+}
+
+enum IntegrationStatus {
+  NOT_TESTED
+  CONNECTED
+  ERROR
+}
+
+/// The system behind one side of a dealership (Stage 11.1): its CRM (customers, leads) or its DMS
+/// (inventory, appointments, service history). Credentials are sealed like AI keys (ADR-0008).
+model IntegrationConnection {
+  id           String            @id @default(cuid())
+  dealershipId String
+  side         IntegrationSide
+  provider     DataSource
+  /// `SecretBox` envelope of the credentials JSON; never returned by the API.
+  ciphertext   String?
+  keyId        String?
+  /// Names of the credential fields that have a value (shown instead of the values).
+  savedFields  String[]          @default([])
+  /// Non-secret per-dealership mapping (stages, custom fields), Stage 11.7.
+  fieldMapping Json?
+  status       IntegrationStatus @default(NOT_TESTED)
+  lastTestedAt DateTime?
+  lastSyncAt   DateTime?
+  /// Where the last sync stopped, for incremental syncs.
+  syncCursor   String?
+  lastError    String?
+  updatedById  String?
+  updatedAt    DateTime          @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+
+  @@unique([dealershipId, side])
   @@index([keyId])
 }
 

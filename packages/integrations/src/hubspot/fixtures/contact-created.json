@@ -1,0 +1,14 @@
+{
+  "id": "77",
+  "properties": {
+    "createdate": "2026-10-04T15:00:00.000Z",
+    "email": "noah.cormier@example.com",
+    "firstname": "Noah",
+    "hs_language": "en",
+    "hs_object_id": "77",
+    "lastname": "Cormier"
+  },
+  "createdAt": "2026-10-04T15:00:00.000Z",
+  "updatedAt": "2026-10-04T15:00:00.000Z",
+  "archived": false
+}

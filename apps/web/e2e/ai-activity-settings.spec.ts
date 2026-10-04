@@ -47,8 +47,32 @@ test.describe('AI activity and settings', () => {
     await sales.selectOption({ label: 'Nobody (unassigned)' });
     await expect(sales).toHaveValue('');
 
-    await expect(page.getByText('Demo data (built in)')).toBeVisible();
-    await expect(page.getByText(/Off: turned on once Keyloop access/)).toBeVisible();
+    // Integrations: the demo data on both sides; partner systems wait for access.
+    const crm = page
+      .getByRole('region', { name: 'Integrations' })
+      .getByRole('form', { name: 'CRM: customers and leads' });
+    await expect(crm.getByLabel('System')).toHaveValue('MOCK');
+    await expect(
+      crm.getByRole('option', { name: 'VinSolutions (partner access needed)' }),
+    ).toHaveAttribute('disabled');
+    await crm.getByRole('button', { name: 'Test connection' }).click();
+    await expect(crm.getByText('Connected')).toBeVisible();
+
+    // A hosted CRM asks for its token and offers a field mapping (not saved here: the demo stays on the mock).
+    await crm.getByLabel('System').selectOption('HUBSPOT');
+    await expect(crm.getByLabel('Private app access token')).toHaveAttribute('type', 'password');
+    await crm.getByText('Field mapping (advanced)').click();
+    await expect(crm.getByText(/"vehicleField": "vehicle_of_interest"/)).toBeVisible();
+    await crm.getByLabel('System').selectOption('MOCK');
+
+    // ADF/XML lead delivery: set the CRM's address, then turn it off again.
+    const delivery = page.getByRole('form', { name: 'Lead delivery (ADF/XML)' });
+    await delivery.getByLabel('CRM lead address').fill('leads@crm.example.com');
+    await delivery.getByRole('button', { name: 'Save' }).click();
+    await expect(delivery.getByRole('status')).toHaveText('Saved.');
+    await delivery.getByLabel('CRM lead address').fill('');
+    await delivery.getByRole('button', { name: 'Save' }).click();
+    await expect(delivery.getByRole('status')).toHaveText('Saved.');
   });
 
   test('AI Activity in French', async ({ page }) => {

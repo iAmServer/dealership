@@ -11,6 +11,9 @@ import type { LeadStatus, ToolContext } from '@dealership/types';
 import { CustomersService } from '../customers/customers.service.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { LeadWorkflowService } from '../leads/lead-workflow.service.js';
+import { grantImpliedConsent } from '@dealership/database';
+import { FollowUpsService } from '../follow-ups/follow-ups.service.js';
+import { LeadDeliveryService } from '../notifications/lead-delivery.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /** The AI assistant acts without a user: lead history records it as `AI`. */
@@ -29,6 +32,8 @@ export class SalesToolsService {
     private readonly customers: CustomersService,
     private readonly workflow: LeadWorkflowService,
     private readonly inventory: InventoryService,
+    private readonly followUps: FollowUpsService,
+    private readonly leadDelivery: LeadDeliveryService,
   ) {}
 
   /** The conversation's customer, else the one with this contact, else a new customer. */
@@ -64,27 +69,54 @@ export class SalesToolsService {
     const { dealershipId } = context;
     if (input.vehicleId) await this.assertVehicle(dealershipId, input.vehicleId);
     const customerId = await this.resolveCustomer(context, input);
+    await this.recordInquiryConsent(dealershipId, customerId, input);
     const open = await this.openLead(dealershipId, { customerId });
-    if (!open) {
-      const lead = await this.workflow.create(
-        dealershipId,
-        { customerId, source: 'WEB_CHAT', vehicleId: input.vehicleId, notes: input.notes },
-        AI,
-      );
-      return { leadId: lead.id, customerId, status: lead.status, created: true };
-    }
-    const updated = await this.change(context, open, {
-      vehicleId: input.vehicleId,
-      note: input.notes,
-    });
-    return { ...updated, created: false };
+    const captured = open
+      ? {
+          ...(await this.change(context, open, { vehicleId: input.vehicleId, note: input.notes })),
+          created: false,
+        }
+      : await this.workflow
+          .create(
+            dealershipId,
+            { customerId, source: 'WEB_CHAT', vehicleId: input.vehicleId, notes: input.notes },
+            AI,
+          )
+          .then((lead) => ({ leadId: lead.id, customerId, status: lead.status, created: true }));
+    await this.leadDelivery.deliver(
+      dealershipId,
+      captured.leadId,
+      captured.created ? 'new' : 'resend',
+    );
+    if (input.wantsQuote)
+      await this.followUps.trigger(dealershipId, {
+        trigger: 'QUOTE_REQUESTED',
+        subjectId: captured.leadId,
+        customerId,
+      });
+    return captured;
+  }
+
+  /** Asking to be contacted is an inquiry: implied consent on the channels given (CASL, Stage 9.2). */
+  private async recordInquiryConsent(
+    dealershipId: string,
+    customerId: string,
+    contact: { phone?: string; email?: string },
+  ): Promise<void> {
+    if (contact.phone)
+      await grantImpliedConsent(this.prisma, dealershipId, customerId, 'SMS', 'WEB_CHAT');
+    if (contact.email)
+      await grantImpliedConsent(this.prisma, dealershipId, customerId, 'EMAIL', 'WEB_CHAT');
   }
 
   /** Changes the conversation's open lead, or returns null when there is none. */
   async update(context: ToolContext, input: LeadChange): Promise<CapturedLead | null> {
     if (input.vehicleId) await this.assertVehicle(context.dealershipId, input.vehicleId);
     const lead = await this.openLead(context.dealershipId, context);
-    return lead ? { ...(await this.change(context, lead, input)), created: false } : null;
+    if (!lead) return null;
+    const changed = await this.change(context, lead, input);
+    await this.leadDelivery.deliver(context.dealershipId, lead.id, 'resend');
+    return { ...changed, created: false };
   }
 
   private async change(

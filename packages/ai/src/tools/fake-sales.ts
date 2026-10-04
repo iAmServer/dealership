@@ -1,4 +1,10 @@
-import { canTransitionLead, appointmentSetPath } from '@dealership/config';
+import {
+  addDays,
+  appointmentSetPath,
+  canTransitionLead,
+  zonedParts,
+  zonedTime,
+} from '@dealership/config';
 import type { LeadStatus, ToolContext } from '@dealership/types';
 import { ToolError } from './define-tool.js';
 import { SCENARIO_VEHICLES } from './fake-inventory.js';
@@ -64,25 +70,18 @@ export interface FakeSalesStore {
 }
 
 const OPEN = (lead: FakeLead) => lead.status !== 'WON' && lead.status !== 'LOST';
-/** The scenarios' dealership is in Moncton (UTC−3 in summer). */
-const OFFSET = '-03:00';
-const SLOT_TIMES = ['10:00', '14:00'];
+/** The scenarios' dealership is in Moncton. */
+const TIME_ZONE = 'America/Moncton';
+const SLOT_TIMES = [10 * 60, 14 * 60];
 
 function localSlots(date: string, days: number): LocalSlot[] {
-  const slots: LocalSlot[] = [];
-  for (let day = 0; day < days; day++) {
-    const local = new Date(`${date}T12:00:00Z`);
-    local.setUTCDate(local.getUTCDate() + day);
-    const localDate = local.toISOString().slice(0, 10);
-    for (const localTime of SLOT_TIMES)
-      slots.push({
-        startsAt: new Date(`${localDate}T${localTime}:00${OFFSET}`).toISOString(),
-        localDate,
-        localTime,
-        weekday: local.getUTCDay(),
-      });
-  }
-  return slots;
+  return Array.from({ length: days }, (_, day) => addDays(date, day)).flatMap((localDate) =>
+    SLOT_TIMES.map((minutes) => {
+      const startsAt = zonedTime(localDate, minutes, TIME_ZONE);
+      const { time, weekday } = zonedParts(startsAt, TIME_ZONE);
+      return { startsAt: startsAt.toISOString(), localDate, localTime: time, weekday };
+    }),
+  );
 }
 
 /**

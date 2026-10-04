@@ -10,16 +10,13 @@ import {
 import type { AIProviderKeys } from '@dealership/ai';
 import { AI_PROVIDERS, isAIProvider } from '@dealership/config';
 import type { ApiEnv, SecretBox } from '@dealership/config/node';
-import type { DealershipAIKey } from '@dealership/database';
+import { aiKeyContext, resolveAIKeys, type DealershipAIKey } from '@dealership/database';
 import type { AIKeySource, AIKeysResponse, AIKeySummary, AIProvider } from '@dealership/types';
 import { apiError } from '../common/api-error.js';
 import { API_ENV } from '../config/api-env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AIKeyVerifier } from './ai-key-check.js';
 import { AI_KEY_VERIFIER, SECRET_BOX } from './ai.tokens.js';
-
-/** Associated data: a sealed key only opens for the dealership and provider it was saved for. */
-const contextOf = (dealershipId: string, provider: string) => `ai-key:${dealershipId}:${provider}`;
 
 const toSummary = (row: DealershipAIKey): AIKeySummary => ({
   provider: row.provider as AIProvider,
@@ -88,21 +85,17 @@ export class AIKeysService implements OnModuleInit {
    * A rejected (INVALID) key counts as none, so the platform's applies if allowed.
    */
   async keysFor(dealershipId: string): Promise<AIProviderKeys> {
-    const keys: AIProviderKeys = this.allowPlatform ? { ...this.platform } : {};
-    if (!this.box) return keys;
-    const rows = await this.prisma.dealershipAIKey.findMany({
-      where: { dealershipId, status: { not: 'INVALID' } },
-    });
-    for (const row of rows) {
-      if (!isAIProvider(row.provider)) continue;
-      try {
-        keys[row.provider] = await this.box.open(row, contextOf(dealershipId, row.provider));
-      } catch {
-        // Unusable like a revoked key: the platform's applies when allowed.
-        this.logger.warn(`The ${row.provider} key of ${dealershipId} could not be decrypted`);
-      }
-    }
-    return keys;
+    return resolveAIKeys(
+      this.prisma,
+      {
+        platform: this.platform,
+        allowPlatform: this.allowPlatform,
+        box: this.box,
+        onUnreadable: (provider) =>
+          this.logger.warn(`The ${provider} key of ${dealershipId} could not be decrypted`),
+      },
+      dealershipId,
+    );
   }
 
   async list(dealershipId: string): Promise<AIKeysResponse> {
@@ -131,7 +124,7 @@ export class AIKeysService implements OnModuleInit {
     const check = await this.verify(provider, apiKey).catch(() => 'UNREACHABLE' as const);
     if (check === 'INVALID')
       throw new BadRequestException(apiError('AI_KEY_INVALID', `${provider} rejected the key`));
-    const sealed = await this.box.seal(apiKey, contextOf(dealershipId, provider));
+    const sealed = await this.box.seal(apiKey, aiKeyContext(dealershipId, provider));
     const data = {
       ...sealed,
       last4: apiKey.slice(-4),

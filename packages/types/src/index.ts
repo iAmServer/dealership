@@ -16,3 +16,6 @@ export * from './locale.js';
 export * from './service.js';
 export * from './settings.js';
 export * from './tools.js';
+export * from './notification.js';
+export * from './follow-up.js';
+export * from './integration.js';

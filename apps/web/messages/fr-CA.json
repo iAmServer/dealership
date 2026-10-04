@@ -44,7 +44,8 @@
     "AI_KEY_INVALID": "Le fournisseur a refusé cette clé d'API. Vérifiez-la et réessayez.",
     "SECRETS_UNAVAILABLE": "Les clés d'API ne peuvent pas encore être enregistrées sur cette plateforme. Communiquez avec l'administrateur de la plateforme.",
     "CHAT_SESSION_INVALID": "Cette conversation a expiré. Commencez-en une nouvelle.",
-    "CONVERSATION_CLOSED": "Cette conversation est fermée."
+    "CONVERSATION_CLOSED": "Cette conversation est fermée.",
+    "INTEGRATION_UNAVAILABLE": "Ce système ne peut pas encore être utilisé. Un accès partenaire est d'abord requis."
   },
   "Login": {
     "title": "Connexion",
@@ -147,7 +148,12 @@
     "noServiceRequests": "Aucune demande de service.",
     "noServiceHistory": "Aucun entretien terminé au dossier.",
     "bookAppointment": "Prendre un rendez-vous",
-    "newServiceRequest": "Nouvelle demande de service"
+    "newServiceRequest": "Nouvelle demande de service",
+    "consentTitle": "Consentement aux communications",
+    "consentHint": "Indique si nous pouvons écrire à ce client par texto ou par courriel pour les suivis (LCAP). Une réponse STOP ou ARRÊT le désabonne automatiquement.",
+    "consentExpires": "jusqu'au {date}",
+    "recordConsent": "Noter le consentement",
+    "recordOptOut": "Noter le désabonnement"
   },
   "Leads": {
     "title": "Clients potentiels",
@@ -422,12 +428,6 @@
     "escalationHint": "Quand l’assistant transfère une conversation à un service, l’assigner à cette personne. Laissez vide pour la garder non assignée dans la boîte de réception.",
     "nobody": "Personne (non assignée)",
     "integrationsTitle": "Intégrations",
-    "providerMOCK": "Données de démonstration (intégrées)",
-    "providerKEYLOOP": "Keyloop",
-    "keyloop": "Keyloop",
-    "keyloopOff": "Désactivé : sera activé une fois l’accès et la documentation de Keyloop confirmés.",
-    "keyloopOn": "Activé",
-    "integrationProvider": "Système du concessionnaire",
     "keysTitle": "Clés d'API",
     "keysHint": "Entrez votre propre clé d'API pour un fournisseur afin de l'utiliser au lieu de celle de la plateforme; l'utilisation est alors facturée à votre compte chez ce fournisseur. Les clés sont chiffrées et ne peuvent plus être affichées après l'enregistrement.",
     "keysUnavailable": "Les clés d'API ne peuvent pas encore être enregistrées sur cette plateforme.",
@@ -444,7 +444,54 @@
       "ACTIVE": "Active",
       "UNVERIFIED": "Non vérifiée",
       "INVALID": "Refusée"
-    }
+    },
+    "followUpsTitle": "Suivis",
+    "followUpsHint": "Messages automatiques après une demande, un essai routier, une demande de soumission ou un clavardage resté sans réponse, et rappels de rendez-vous. Les règles décident quand un message part; les clients sans consentement ou désabonnés ne reçoivent rien.",
+    "followUpEnabled": "Activé",
+    "followUpDelay": "Envoyer après (minutes)",
+    "reminderBefore": "Envoyer avant le rendez-vous (minutes)",
+    "maxAttempts": "Nombre maximal de messages",
+    "channel": "Canal",
+    "useAssistant": "Laisser l'assistant personnaliser le texte",
+    "templates": "Texte",
+    "customTemplates": "Utiliser notre propre texte",
+    "templatesHint": "Variables : '{firstName}', '{dealershipName}', '{vehicle}', '{appointmentTime}'. Une langue laissée vide bloque les messages aux clients qui la préfèrent.",
+    "templateSubject": "Objet (courriel)",
+    "templateBody": "Message",
+    "recentMessages": "Messages récents",
+    "messageDate": "Mis en file",
+    "messageCustomer": "Client",
+    "messagePurpose": "Objet",
+    "messageStatus": "Statut",
+    "noMessages": "Aucun message pour l'instant.",
+    "integrationsHint": "Choisissez le CRM (clients et demandes) et le DMS (inventaire, rendez-vous, historique d'entretien) de votre concession; il peut s'agir de produits différents. Les identifiants sont chiffrés et ne sont plus jamais affichés.",
+    "sideCRM": "CRM : clients et demandes",
+    "sideDMS": "DMS : inventaire, rendez-vous et entretien",
+    "integrationSystem": "Système",
+    "gated": "{provider} (accès partenaire requis)",
+    "savedValue": "Enregistré; laissez vide pour le conserver",
+    "testConnection": "Tester la connexion",
+    "lastTested": "testé le {date}",
+    "lastSync": "dernière synchronisation le {date}",
+    "lastError": "Dernier problème : {error}",
+    "integrationStatus": {
+      "NOT_TESTED": "Non testé",
+      "CONNECTED": "Connecté",
+      "ERROR": "Problème"
+    },
+    "credential": {
+      "clientId": "ID client",
+      "clientSecret": "Secret client",
+      "accessToken": "Jeton d'accès de l'application privée",
+      "instanceUrl": "URL de l'instance"
+    },
+    "leadDeliveryTitle": "Transmission des demandes (ADF/XML)",
+    "leadDeliveryHint": "Compatible avec presque tous les CRM : chaque demande créée ou mise à jour par l'assistant est aussi envoyée par courriel en ADF/XML à l'adresse de réception de votre CRM. Laissez vide pour désactiver.",
+    "adfEmail": "Adresse de réception du CRM",
+    "fieldMapping": "Correspondance des champs (avancé)",
+    "fieldMappingHint": "Les noms utilisés par votre CRM pour nos statuts de demande et vos champs personnalisés, p. ex. '{'\"leadStatus\": '{'\"NEW\": \"lead_in\"'}', \"vehicleField\": \"vehicle_of_interest\"'}'. Pour Salesforce Automotive Cloud, ajoutez \"automotiveCloud\": true.",
+    "fieldMappingJson": "Correspondance (JSON)",
+    "fieldMappingInvalid": "La correspondance n'est pas un JSON valide."
   },
   "ChatDemo": {
     "badge": "Données de démonstration",
@@ -591,6 +638,36 @@
       "RUNNING": "En cours",
       "SUCCEEDED": "Réussie",
       "FAILED": "Échouée"
+    },
+    "ConsentStatus": {
+      "EXPRESS": "Consentement donné",
+      "IMPLIED": "Tacite (demande)",
+      "REVOKED": "Désabonné",
+      "NONE": "Aucun consentement"
+    },
+    "NotificationChannel": {
+      "SMS": "Textos",
+      "EMAIL": "Courriel"
+    },
+    "FollowUpTrigger": {
+      "NEW_LEAD": "Nouvelle demande",
+      "TEST_DRIVE_COMPLETED": "Après un essai routier",
+      "QUOTE_REQUESTED": "Demande de soumission",
+      "NO_RESPONSE": "Sans réponse au clavardage",
+      "APPOINTMENT_REMINDER": "Rappel de rendez-vous"
+    },
+    "NotificationStatus": {
+      "QUEUED": "En file",
+      "SENT": "Envoyé",
+      "BLOCKED": "Non envoyé",
+      "FAILED": "Échec"
+    },
+    "NotificationBlockReason": {
+      "NO_CONSENT": "(aucun consentement)",
+      "OPTED_OUT": "(désabonné)",
+      "CONSENT_EXPIRED": "(consentement expiré)",
+      "RATE_LIMITED": "(limite quotidienne atteinte)",
+      "NO_ADDRESS": "(aucun téléphone ni courriel)"
     }
   }
 }

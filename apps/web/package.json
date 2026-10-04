@@ -13,15 +13,17 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@date-fns/tz": "^1.5.0",
     "@dealership/config": "workspace:*",
     "@dealership/types": "workspace:*",
     "@tanstack/react-query": "^5.104.1",
+    "date-fns": "^4.4.0",
+    "esbuild": "^0.19.4",
     "next": "^16.3.8",
     "next-intl": "^4.14.9",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "zustand": "^5.0.15",
-    "esbuild": "^0.19.4"
+    "zustand": "^5.0.15"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",

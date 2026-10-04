@@ -1,3 +1,4 @@
+import { addMinutes } from 'date-fns';
 import { fakerEN_CA, fakerFR_CA, type Faker } from '@faker-js/faker';
 import type {
   AppointmentStatus,
@@ -333,7 +334,7 @@ function buildAppointments(
       type,
       status,
       startsAt,
-      endsAt: new Date(startsAt.getTime() + minutes * 60_000),
+      endsAt: addMinutes(startsAt, minutes),
       vehicleId:
         type === 'TEST_DRIVE' && available.length ? faker.helpers.arrayElement(available).id : null,
       customerVehicleId:

@@ -18,7 +18,9 @@ import { HealthController } from './health/health.controller.js';
 import { IntegrationsModule } from './integrations/integrations.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { KnowledgeModule } from './knowledge/knowledge.module.js';
+import { FollowUpsModule } from './follow-ups/follow-ups.module.js';
 import { LeadsModule } from './leads/leads.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { AnalyticsModule } from './analytics/analytics.module.js';
 import { EscalationModule } from './escalation/escalation.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
@@ -52,6 +54,8 @@ import { VehiclesModule } from './vehicles/vehicles.module.js';
     ConversationsModule,
     AnalyticsModule,
     EscalationModule,
+    NotificationsModule,
+    FollowUpsModule,
   ],
   controllers: [HealthController],
   // Global guards run in this order: authenticate, authorize, then resolve the tenant.

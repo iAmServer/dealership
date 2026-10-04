@@ -418,3 +418,130 @@ time zone, and API errors as codes rather than English text.
 
 `pnpm test` runs unit and integration tests. `pnpm test:e2e` needs `pnpm db:seed` and running servers
 (it reuses `pnpm dev`, or starts the built apps in CI).
+
+## Notifications and consent (Stage 9.1)
+
+- `NotificationProvider` (SPEC §35): `MockNotificationProvider` records messages and sends nothing.
+  `TwilioNotificationProvider` sends SMS through Twilio's Messages API when `TWILIO_ACCOUNT_SID` and
+  `TWILIO_AUTH_TOKEN` are set. The worker picks the provider.
+- Every message is a `Notification` row, unique per `(dealershipId, idempotencyKey)`.
+  `NotificationsService.enqueue` stores it once and queues a `notifications` job whose id is the
+  notification's id, so a repeated trigger sends one message.
+- The worker runs `deliverNotification` on each attempt, which applies the policy (`decideDelivery`,
+  `@dealership/config`):
+  - consent: no row, `REVOKED`, or lapsed `IMPLIED` consent blocks the message;
+  - at most 3 messages per customer per channel per rolling day;
+  - SMS queued during quiet hours (21:00–09:00 dealership time) is delayed until 9:00.
+  - Provider errors retry with backoff. After the last attempt the message is `FAILED`. Settled
+    messages are never sent again.
+- `CustomerConsent` stores consent per customer and channel (CASL):
+  - `EXPRESS` (staff record it, or the customer texts START);
+  - `IMPLIED` (an inquiry, valid for 6 months, never overriding an opt-out);
+  - `REVOKED`.
+- Staff manage it at `/customers/:id/consent`.
+- Replies to a dealership's `smsNumber` come in at `POST /notifications/inbound/sms`.
+  - The route is public. It checks Twilio's `X-Twilio-Signature` (against `PUBLIC_API_URL`), or
+    `X-Inbound-Secret` when Twilio isn't configured, and it is off when neither is set.
+  - STOP, UNSUBSCRIBE, ARRÊT/ARRET and similar opt the sender out at that dealership only. START
+    restores consent. Each change is audited.
+
+## Follow-ups (Stage 9.2, ADR-0006)
+
+- **Rules:** `FollowUpRule` (per dealership and trigger) is managed in Settings → Follow-ups
+  (`/follow-ups/rules`, `dealership:manage`). Every rule is off by default. Each rule sets a delay,
+  the maximum number of attempts, a channel, assistant wording, and optional custom templates for
+  EN/FR. The defaults are in `@dealership/config` and exist in both languages.
+- **Triggers:**
+  - `NEW_LEAD`: `LeadWorkflowService.create`.
+  - `TEST_DRIVE_COMPLETED`: a test drive's outcome is recorded as completed.
+  - `QUOTE_REQUESTED`: `createLead` with `wantsQuote`.
+  - `NO_RESPONSE`: the assistant spoke last and the customer went silent.
+  - `APPOINTMENT_REMINDER`: `delayMinutes` before a booked appointment.
+- **Scans and attempts:**
+  - The last two triggers come from scans every 15 minutes, on the `follow-up` and
+    `appointment-reminders` queues.
+  - Each attempt is a `FollowUp` row, unique per trigger, subject and attempt.
+  - `runFollowUp` checks the rule, the subject's relevance and the template, then queues a
+    notification (Stage 9.1 decides delivery). It schedules the next attempt while the subject stays
+    relevant.
+  - Scans also re-queue any due attempt whose delayed job was lost.
+- **Consent from chat:** a lead from the chat records implied consent (CASL, 6 months) for the
+  channels the customer gave.
+- **Wording:** `draftFollowUp` (`follow-up.draft@v1`) personalizes the rendered template with the
+  dealership's `FOLLOW_UP` model and keys. An unsafe draft falls back to the template.
+
+## CRM and DMS integrations (Stage 11.1)
+
+- **Two providers per dealership.** `DealershipProvider` is now `CrmProvider` (customers, leads) plus
+  `DmsProvider` (inventory, appointments, service history). `DealershipProviderFactory` composes the
+  dealership's two choices with `composeDealershipProvider`, which refuses providers bound to
+  different dealerships.
+  - Each side's choice is an `IntegrationConnection` row. Without one, the dealership's original
+    `provider` applies.
+  - The mock and Keyloop implement both sides.
+  - Partner systems are listed in `INTEGRATION_PROVIDERS` and stay `GATED` until their stage opens.
+    Keyloop also needs `KEYLOOP_ENABLED`.
+- **Settings → Integrations** (`/integrations`, `dealership:manage`, audited with credentials
+  redacted):
+  - pick a system per side and enter its credentials;
+  - credentials are sealed with `SecretBox`, bound to dealership, side and system (ADR-0008), and only
+    the names of the saved fields come back;
+  - **Test connection** calls the provider's `testConnection`; the status and the last error are
+    stored and shown.
+- **Sync** (`crm-sync`, `inventory-sync`, hourly):
+  - `runSync` pulls pages from a provider's `syncCustomers`/`syncInventory` within its rate limit
+    (`RateLimiter`, `PROVIDER_RATE_LIMITS`);
+  - records are matched by `(dealershipId, source, externalId)`, else by email/phone or VIN the first
+    time, so nothing is imported twice;
+  - the system of record's fields win;
+  - the cursor is saved per page, so a failed sync resumes, and the error is shown on the connection.
+  - The mock is the local database and needs no sync.
+- **Contract suite:** `CRM_CONTRACT` and `DMS_CONTRACT` (`@dealership/integrations`) are framework-free
+  cases every provider must pass. The mock runs them in `apps/api/test/integrations.test.ts`; partner
+  providers run them against recorded fixtures.
+- **Outages:** a provider `UNAVAILABLE`/`NOT_IMPLEMENTED` error becomes the tool code `UNAVAILABLE`
+  with an immediate handoff (`ToolExecutor` `mapError`), so the assistant never answers from
+  anything else.
+
+## ADF/XML lead delivery (Stage 11.6)
+
+- **Delivery:** with `Dealership.adfLeadEmail` set (Settings → Integrations →
+  `PUT /integrations/lead-delivery`), `LeadDeliveryService` emails every lead the assistant creates
+  (`status="new"`) or updates (`status="resend"`) to the CRM as ADF 1.0. It works with almost any
+  dealer CRM, with no partner program.
+  - It is delivery-only: lookups still use the dealership's CRM provider.
+- **Format:** `buildAdfLead` (`@dealership/integrations`) escapes every value, keeps UTF-8 accents, and
+  states the customer's preferred language in the comments.
+  - `validateAdf` checks the XML is well-formed and that the prospect has what ADF 1.0 requires. An
+    invalid document is logged and never sent.
+- **Queue:** messages go through the `notifications` queue as internal email (`Notification.internal`).
+  - Customer consent, quiet hours and limits don't apply to the dealership's own CRM.
+  - Retries apply. The idempotency key hashes the content, so the same lead information is sent once.
+  - The XML is the body and also `lead.xml`.
+  - The worker sends email through SMTP (`SMTP_URL`, `SmtpEmailProvider`) or the mock.
+
+## HubSpot and Salesforce (Stage 11.7)
+
+- **Clients:** `HubSpotClient` (private-app token, CRM v3) and `SalesforceClient` (connected app, OAuth 2.0
+  client credentials, REST v61.0) implement `RemoteCrmClient`: contact lookup, deal or lead
+  create/update, notes, and contact pages for the sync.
+  - Both go through `crmRequest`, which keeps the rate limit and retries once on 429/5xx or a network
+    error.
+  - Errors map to provider errors: 401/403 and outages are `UNAVAILABLE` (the assistant hands off), a
+    rejected write is `CONFLICT`, 404 is `NOT_FOUND`.
+  - SOQL values are escaped with `soqlString`.
+- **Mirroring:** `MirroredCrmProvider` puts a hosted CRM behind the CRM interface while leads,
+  activities and follow-ups stay in the local database.
+  - Lookups ask the CRM first and import what it knows (`upsertSyncedCustomer`, so the system of record
+    wins).
+  - A new lead is created in the CRM first (contact found or created, then a HubSpot deal or a
+    Salesforce lead), then locally, and mapped (`dataSource` + `externalId`). A CRM outage creates
+    nothing locally.
+  - Status changes and notes are pushed to the mapped record.
+- **Field mapping:** per dealership, in `IntegrationConnection.fieldMapping`, set from Settings →
+  Integrations. It covers CRM stages or statuses per lead status, a vehicle custom field and the
+  HubSpot pipeline. With Salesforce Automotive Cloud the vehicle field receives the VIN. Names are
+  restricted to safe characters.
+- **Sync:** the worker syncs both CRMs' contacts hourly through `runSync`.
+- **Tests:** contract tests and client tests run against recorded responses (`HUBSPOT_FIXTURES`,
+  `SALESFORCE_FIXTURES`, `replayFetch`); this environment can't reach the live APIs.

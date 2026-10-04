@@ -1,5 +1,7 @@
+import type { IntegrationProviderId } from './integration.js';
 /** Where a record came from (SPEC §8). */
-export type DataSource = 'MOCK' | 'KEYLOOP';
+/** Where a record comes from: the mock or a connected system (Stage 11.1). */
+export type DataSource = IntegrationProviderId;
 
 export type VehicleCondition = 'NEW' | 'USED' | 'CERTIFIED';
 

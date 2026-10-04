@@ -1,3 +1,12 @@
+import {
+  addMinutes,
+  differenceInMinutes,
+  isAfter,
+  isBefore,
+  isValid,
+  max,
+  parseISO,
+} from 'date-fns';
 import { canRecordAppointmentOutcome, normalizePhone } from '@dealership/config';
 import type { PrismaClient, Prisma } from '@dealership/database';
 import type {
@@ -104,6 +113,9 @@ export class MockDealershipProvider implements DealershipProvider {
     return row ? toCustomer(row) : null;
   }
 
+  /** The mock is the local database: always reachable. */
+  async testConnection(): Promise<void> {}
+
   async getServiceHistory(vehicleId: string): Promise<ServiceRecord[]> {
     const rows = await this.db.serviceRecord.findMany({
       where: { dealershipId: this.dealershipId, customerVehicleId: vehicleId },
@@ -113,9 +125,11 @@ export class MockDealershipProvider implements DealershipProvider {
   }
 
   async getAppointments(request: AppointmentSearch): Promise<AppointmentSlot[]> {
-    const to = new Date(request.to);
-    const from = new Date(Math.max(new Date(request.from).getTime(), this.now().getTime()));
-    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to <= from) return [];
+    const to = parseISO(request.to);
+    const requested = parseISO(request.from);
+    if (!isValid(requested) || !isValid(to)) return [];
+    const from = max([requested, this.now()]);
+    if (!isAfter(to, from)) return [];
     if (searchWindowTooLong(from, to)) {
       throw new DealershipProviderError('INVALID_REQUEST', 'Search at most 14 days at a time');
     }
@@ -125,7 +139,7 @@ export class MockDealershipProvider implements DealershipProvider {
 
   async createAppointment(request: CreateAppointmentRequest): Promise<Appointment> {
     await this.assertCustomer(request.customerId);
-    const startsAt = new Date(request.startsAt);
+    const startsAt = parseISO(request.startsAt);
     const endsAt = this.endFor(request.type, startsAt, request.durationMinutes);
     const row = await this.withBookingLock(request.type, async (db) => {
       await this.assertSlotOpen(db, request.type, startsAt, endsAt);
@@ -150,9 +164,8 @@ export class MockDealershipProvider implements DealershipProvider {
 
   async rescheduleAppointment(appointmentId: string, startsAtIso: string): Promise<Appointment> {
     const current = await this.activeAppointment(appointmentId);
-    const startsAt = new Date(startsAtIso);
-    const duration = (current.endsAt.getTime() - current.startsAt.getTime()) / 60_000;
-    const endsAt = new Date(startsAt.getTime() + duration * 60_000);
+    const startsAt = parseISO(startsAtIso);
+    const endsAt = addMinutes(startsAt, differenceInMinutes(current.endsAt, current.startsAt));
     const row = await this.withBookingLock(current.type, async (db) => {
       await this.assertSlotOpen(db, current.type, startsAt, endsAt, appointmentId);
       return db.appointment.update({
@@ -237,7 +250,7 @@ export class MockDealershipProvider implements DealershipProvider {
 
   private endFor(type: Appointment['type'], startsAt: Date, durationMinutes?: number): Date {
     const minutes = durationMinutes ?? this.schedule.types[type].durationMinutes;
-    return new Date(startsAt.getTime() + minutes * 60_000);
+    return addMinutes(startsAt, minutes);
   }
 
   /** The exact slot must be offered (opening hours, step, capacity, not in the past). */
@@ -248,11 +261,11 @@ export class MockDealershipProvider implements DealershipProvider {
     endsAt: Date,
     excludeId?: string,
   ): Promise<void> {
-    if (Number.isNaN(startsAt.getTime()) || startsAt < this.now()) {
+    if (!isValid(startsAt) || isBefore(startsAt, this.now())) {
       throw new DealershipProviderError('CONFLICT', 'That time is not available');
     }
     const booked = await this.bookedBetween(db, type, startsAt, endsAt, excludeId);
-    const durationMinutes = (endsAt.getTime() - startsAt.getTime()) / 60_000;
+    const durationMinutes = differenceInMinutes(endsAt, startsAt);
     const open = findOpenSlots(
       this.schedule,
       { type, from: startsAt, to: endsAt, durationMinutes },

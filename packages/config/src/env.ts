@@ -21,11 +21,39 @@ const knowledgeEnv = {
   MISTRAL_API_KEY: optional,
 };
 
+/** Dealerships' own AI keys (Stage 8.6): the API stores them, the API and worker read them. */
+const aiKeyEnv = {
+  /**
+   * Master keys for secrets at rest (ADR-0008): `id:<32 bytes base64>`, comma-separated.
+   * Without them dealerships can't save their own AI keys. Old keys stay until rotated out.
+   */
+  SECRETS_MASTER_KEYS: optional,
+  /** The master key new secrets are sealed with; defaults to the first one. */
+  SECRETS_ACTIVE_KEY_ID: optional,
+  /** Whether a dealership without its own key for a provider may use the platform's. */
+  ALLOW_PLATFORM_AI_KEYS: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+};
+
+/** SMS (Stage 9.1): Twilio when both are set, otherwise the mock provider (nothing is sent). */
+const notificationEnv = {
+  TWILIO_ACCOUNT_SID: optional,
+  TWILIO_AUTH_TOKEN: optional,
+  /** Email (Stage 11.6, ADF/XML leads): SMTP when set, e.g. `smtps://user:pass@smtp.example.com`. */
+  SMTP_URL: optional,
+  /** The sender when a dealership has no email address of its own. */
+  EMAIL_FROM: z.string().default('no-reply@dealership.local'),
+};
+
 export const workerEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   ...knowledgeEnv,
+  ...aiKeyEnv,
+  ...notificationEnv,
   /** Pause between page loads of one crawl. */
   CRAWLER_DELAY_MS: z.coerce.number().int().min(0).default(1000),
   /**
@@ -45,20 +73,14 @@ export const apiEnvSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   ...knowledgeEnv,
+  ...aiKeyEnv,
+  ...notificationEnv,
+  /** The API's public base URL, e.g. `https://api.example.com`: Twilio signs inbound webhooks with it. */
+  PUBLIC_API_URL: optional,
+  /** Without Twilio, inbound SMS (e.g. from a test harness) must carry this in `X-Inbound-Secret`. */
+  INBOUND_SMS_SECRET: optional,
   /** Signs access tokens. At least 32 characters; never shared with the frontend. */
   JWT_SECRET: z.string().min(32),
-  /**
-   * Master keys for secrets at rest (ADR-0008): `id:<32 bytes base64>`, comma-separated.
-   * Without them dealerships can't save their own AI keys. Old keys stay until rotated out.
-   */
-  SECRETS_MASTER_KEYS: optional,
-  /** The master key new secrets are sealed with; defaults to the first one. */
-  SECRETS_ACTIVE_KEY_ID: optional,
-  /** Whether a dealership without its own key for a provider may use the platform's (Stage 8.6). */
-  ALLOW_PLATFORM_AI_KEYS: z
-    .enum(['true', 'false'])
-    .default('true')
-    .transform((value) => value === 'true'),
   /** Phase 10. While false, no dealership can use the Keyloop provider. */
   KEYLOOP_ENABLED: z
     .enum(['true', 'false'])

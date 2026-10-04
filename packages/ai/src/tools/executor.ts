@@ -26,6 +26,8 @@ class ToolTimeoutError extends Error {}
 interface Outcome {
   result: ToolResult;
   internalError?: string;
+  /** A person must take over now (an unavailable system of record). */
+  handoff?: boolean;
 }
 
 const failure = (
@@ -55,6 +57,8 @@ export interface ToolExecutorOptions {
   recorder?: ToolCallRecorder;
   /** Unexpected errors go here (with the full message); the model only sees a code. */
   onError?: (tool: string, error: unknown) => void;
+  /** Turns a dependency's own error (e.g. its provider is down) into UNAVAILABLE. */
+  mapError?: (error: unknown) => ToolUnavailableError | undefined;
 }
 
 /**
@@ -64,6 +68,7 @@ export interface ToolExecutorOptions {
 export class ToolSession {
   failures = 0;
   consecutiveFailures = 0;
+  handoff = false;
 
   constructor(
     private readonly executor: ToolExecutor,
@@ -80,9 +85,10 @@ export class ToolSession {
     return this.executor.definitions().filter((tool) => allowed.has(tool.function.name));
   }
 
-  /** Repeated tool failures: the agent should hand off to a person (SPEC §27). */
+  /** Repeated tool failures, or one that needs a person now: hand off (SPEC §27). */
   get needsHuman(): boolean {
     return (
+      this.handoff ||
       this.consecutiveFailures >= CONSECUTIVE_FAILURES_FOR_HANDOFF ||
       this.failures >= TOTAL_FAILURES_FOR_HANDOFF
     );
@@ -94,7 +100,13 @@ export class ToolSession {
     rawArguments: unknown,
     allowed?: ReadonlySet<string>,
   ): Promise<ToolResult> {
-    const result = await this.executor.execute(name, rawArguments, this.context, allowed);
+    const { result, handoff } = await this.executor.executeOutcome(
+      name,
+      rawArguments,
+      this.context,
+      allowed,
+    );
+    this.handoff ||= !!handoff;
     // Business outcomes (a ToolError like VEHICLE_NOT_FOUND) are answers, not failures.
     const failed = !result.ok && isFailureCode(result.errorCode);
     this.failures += failed ? 1 : 0;
@@ -148,6 +160,16 @@ export class ToolExecutor {
     context: ToolContext,
     allowed?: ReadonlySet<string>,
   ): Promise<ToolResult> {
+    return (await this.executeOutcome(name, rawArguments, context, allowed)).result;
+  }
+
+  /** As `execute`, plus whether a person must take over now (for the session). */
+  async executeOutcome(
+    name: string,
+    rawArguments: unknown,
+    context: ToolContext,
+    allowed?: ReadonlySet<string>,
+  ): Promise<{ result: ToolResult; handoff?: boolean }> {
     const started = Date.now();
     const args = argumentsObject(rawArguments);
     const outcome =
@@ -155,7 +177,7 @@ export class ToolExecutor {
         ? failure(name, 'UNKNOWN_TOOL')
         : await this.run(name, args, context);
     await this.record(context, name, args ?? rawArguments, outcome, Date.now() - started);
-    return outcome.result;
+    return { result: outcome.result, handoff: outcome.handoff };
   }
 
   private async run(
@@ -226,10 +248,12 @@ export class ToolExecutor {
         return { result: { tool: tool.name, ok: false, errorCode: error.code } };
       if (error instanceof ToolTimeoutError) return failure(tool.name, 'TIMEOUT');
       this.options.onError?.(tool.name, error);
-      const code = error instanceof ToolUnavailableError ? 'UNAVAILABLE' : 'INTERNAL';
+      const unavailable =
+        error instanceof ToolUnavailableError ? error : this.options.mapError?.(error);
       return {
-        ...failure(tool.name, code),
+        ...failure(tool.name, unavailable ? 'UNAVAILABLE' : 'INTERNAL'),
         internalError: error instanceof Error ? error.message : String(error),
+        handoff: unavailable?.handoff,
       };
     } finally {
       clearTimeout(timer);

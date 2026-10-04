@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCurrency, formatDate, formatPhone, isLocale } from './locale.js';
+import { formatCurrency, formatDate, formatDateTime, formatPhone, isLocale } from './locale.js';
 
 describe('isLocale', () => {
   it('accepts supported locales only', () => {
@@ -23,6 +23,8 @@ describe('formatDate', () => {
     const date = new Date('2026-10-03T12:00:00Z');
     expect(formatDate(date, 'en')).toBe('October 3, 2026');
     expect(formatDate(date, 'fr-CA')).toBe('3 octobre 2026');
+    expect(formatDateTime(new Date('2026-10-05T13:00:00Z'), 'en')).toBe('October 5 at 10:00 AM');
+    expect(formatDateTime(new Date('2026-10-05T13:00:00Z'), 'fr-CA')).toBe('5 octobre à 10 h 00');
   });
 });
 

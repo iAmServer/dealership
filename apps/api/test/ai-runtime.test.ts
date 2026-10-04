@@ -139,7 +139,7 @@ describe('AI settings (integration — needs PostgreSQL)', () => {
     expect(saved.body.settings.model).toBe('claude-haiku-4-5');
 
     const unavailable = await call('patch')
-      .send({ agentModels: { RECEPTION: { provider: 'groq', model: 'llama-3.3-70b-versatile' } } })
+      .send({ agentModels: { RECEPTION: { provider: 'groq', model: 'openai/gpt-oss-20b' } } })
       .expect(400);
     expect(unavailable.body.code).toBe('AI_PROVIDER_UNAVAILABLE');
     const mismatch = await call('patch')
@@ -174,7 +174,7 @@ describe('AI settings (integration — needs PostgreSQL)', () => {
       .expect(400);
     expect(same.body.details).toEqual([expect.objectContaining({ path: 'backup.provider' })]);
     const unavailable = await call('patch')
-      .send({ backup: { provider: 'groq', model: 'llama-3.3-70b-versatile' } })
+      .send({ backup: { provider: 'groq', model: 'openai/gpt-oss-20b' } })
       .expect(400);
     expect(unavailable.body.code).toBe('AI_PROVIDER_UNAVAILABLE');
     const mismatch = await call('patch')

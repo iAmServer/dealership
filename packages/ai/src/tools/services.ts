@@ -127,6 +127,8 @@ export interface LeadCapture extends CustomerContact {
   lastName: string;
   vehicleId?: string;
   notes?: string;
+  /** The customer asked for a price quote: the dealership's quote follow-up applies (Stage 9.2). */
+  wantsQuote?: boolean;
 }
 
 export interface LeadChange {

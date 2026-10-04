@@ -5,15 +5,21 @@ import {
   INDEXING_JOB_OPTIONS,
   QUEUES,
 } from '@dealership/config';
-import { parseEnv, workerEnvSchema } from '@dealership/config/node';
+import { parseEnv, secretBoxFromEnv, workerEnvSchema } from '@dealership/config/node';
 import { createPrismaClient } from '@dealership/database';
-import { LocalFileStorage } from '@dealership/integrations';
+import { createRemoteCrmClient, LocalFileStorage } from '@dealership/integrations';
+import type { CrmFieldMapping } from '@dealership/types';
 import { Queue } from 'bullmq';
 import { join } from 'node:path';
 import { createHostGuard } from './knowledge/crawler/host-guard.js';
 import { openPlaywrightFetcher } from './knowledge/crawler/playwright-fetcher.js';
 import { startAnalyticsWorker } from './analytics/workers.js';
+import { createFollowUpDrafter } from './follow-up/drafter.js';
+import { startFollowUpWorkers } from './follow-up/workers.js';
 import { startKnowledgeWorkers } from './knowledge/workers.js';
+import { startSyncWorkers } from './sync/workers.js';
+import { createNotificationProvider } from './notifications/provider.js';
+import { startNotificationWorker } from './notifications/workers.js';
 import { connectRedis } from './redis.js';
 
 async function main(): Promise<void> {
@@ -52,6 +58,29 @@ async function main(): Promise<void> {
     redis,
   );
   workers.push(await startAnalyticsWorker(prisma, redis));
+  workers.push(startNotificationWorker(prisma, createNotificationProvider(env), redis));
+  // Hosted CRMs (HubSpot, Salesforce) sync their contacts; the mock is the local database.
+  workers.push(
+    ...(await startSyncWorkers(prisma, redis, {
+      box: secretBoxFromEnv(env),
+      sources: (row, credentials) => {
+        const client =
+          row.side === 'CRM'
+            ? createRemoteCrmClient(
+                row.provider,
+                credentials,
+                (row.fieldMapping as CrmFieldMapping | null) ?? {},
+              )
+            : undefined;
+        return (
+          client && { provider: row.provider, fetchPage: (cursor) => client.listContacts(cursor) }
+        );
+      },
+    })),
+  );
+  workers.push(
+    ...(await startFollowUpWorkers(prisma, redis, { draft: createFollowUpDrafter(prisma, env) })),
+  );
   console.log(`[worker] connected to Redis; processing ${workers.map((w) => w.name).join(', ')}`);
 
   const shutdown = async (signal: string): Promise<void> => {

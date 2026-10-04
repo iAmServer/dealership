@@ -15,11 +15,16 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@date-fns/tz": "^1.5.0",
     "@dealership/config": "workspace:*",
     "@dealership/database": "workspace:*",
-    "@dealership/types": "workspace:*"
+    "@dealership/types": "workspace:*",
+    "date-fns": "^4.4.0",
+    "fast-xml-parser": "^5.11.2",
+    "nodemailer": "^7.0.13"
   },
   "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
     "dotenv": "^17.0.0",
     "typescript": "~6.0.3",
     "vitest": "^5.0.3"

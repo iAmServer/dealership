@@ -1,3 +1,6 @@
+import { tz } from '@date-fns/tz';
+import { format } from 'date-fns';
+import { enCA, frCA } from 'date-fns/locale';
 import type { Locale } from '@dealership/types';
 
 export const SUPPORTED_LOCALES = ['en', 'fr-CA'] as const satisfies readonly Locale[];
@@ -15,11 +18,18 @@ export function formatCurrency(amount: number, locale: Locale): string {
   }).format(amount);
 }
 
+/** A long date in the dealership's time zone, e.g. `October 3, 2026` / `3 octobre 2026`. */
 export function formatDate(date: Date, locale: Locale, timeZone = 'America/Moncton'): string {
-  return new Intl.DateTimeFormat(locale === 'fr-CA' ? 'fr-CA' : 'en-CA', {
-    dateStyle: 'long',
-    timeZone,
-  }).format(date);
+  return locale === 'fr-CA'
+    ? format(date, 'd MMMM yyyy', { locale: frCA, in: tz(timeZone) })
+    : format(date, 'MMMM d, yyyy', { locale: enCA, in: tz(timeZone) });
+}
+
+/** A date and time in the dealership's time zone, e.g. `October 5 at 10:00 AM` / `5 octobre à 10 h 00`. */
+export function formatDateTime(date: Date, locale: Locale, timeZone = 'America/Moncton'): string {
+  return locale === 'fr-CA'
+    ? format(date, "d MMMM 'à' H 'h' mm", { locale: frCA, in: tz(timeZone) })
+    : format(date, "MMMM d 'at' h:mm a", { locale: enCA, in: tz(timeZone) });
 }
 
 /**

@@ -13,6 +13,7 @@ import type {
 } from '@dealership/types';
 import { apiError } from '../common/api-error.js';
 import { DealershipProviderFactory } from '../integrations/dealership-provider.factory.js';
+import { FollowUpsService } from '../follow-ups/follow-ups.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AvailabilityInput, BookAppointmentInput } from './appointments.schemas.js';
 import { AppointmentsService } from './appointments.service.js';
@@ -27,6 +28,7 @@ export class BookingService {
     private readonly prisma: PrismaService,
     private readonly providers: DealershipProviderFactory,
     private readonly appointments: AppointmentsService,
+    private readonly followUps: FollowUpsService,
   ) {}
 
   async availability(dealershipId: string, query: AvailabilityInput): Promise<AppointmentSlot[]> {
@@ -76,7 +78,14 @@ export class BookingService {
   ): Promise<AppointmentListItem> {
     const provider = await this.providers.forDealership(dealershipId);
     await provider.recordAppointmentOutcome(id, outcome);
-    return this.appointments.get(dealershipId, id);
+    const appointment = await this.appointments.get(dealershipId, id);
+    if (outcome === 'COMPLETED' && appointment.type === 'TEST_DRIVE')
+      await this.followUps.trigger(dealershipId, {
+        trigger: 'TEST_DRIVE_COMPLETED',
+        subjectId: id,
+        customerId: appointment.customerId,
+      });
+    return appointment;
   }
 
   async cancel(dealershipId: string, id: string, reason?: string): Promise<AppointmentListItem> {
