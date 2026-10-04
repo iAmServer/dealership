@@ -161,6 +161,34 @@ describe('AI settings (integration — needs PostgreSQL)', () => {
     expect((await call('get', 'admin-b').expect(200)).body.agentModels).toEqual({});
   });
 
+  it('sets a backup model from another usable provider, and removes it with null', async () => {
+    expect((await call('get').expect(200)).body.backup).toBeNull();
+    // The default is Claude here, so the backup is OpenAI.
+    const saved = await call('patch')
+      .send({ backup: { provider: 'openai', model: 'gpt-4.1-mini' } })
+      .expect(200);
+    expect(saved.body.backup).toEqual({ provider: 'openai', model: 'gpt-4.1-mini' });
+
+    const same = await call('patch')
+      .send({ backup: { provider: 'anthropic', model: 'claude-opus-5-5' } })
+      .expect(400);
+    expect(same.body.details).toEqual([expect.objectContaining({ path: 'backup.provider' })]);
+    const unavailable = await call('patch')
+      .send({ backup: { provider: 'groq', model: 'llama-3.3-70b-versatile' } })
+      .expect(400);
+    expect(unavailable.body.code).toBe('AI_PROVIDER_UNAVAILABLE');
+    const mismatch = await call('patch')
+      .send({ backup: { provider: 'openai', model: 'claude-opus-5-5' } })
+      .expect(400);
+    expect(mismatch.body.details).toEqual([expect.objectContaining({ path: 'backup.model' })]);
+    expect((await call('get').expect(200)).body.backup).toEqual({
+      provider: 'openai',
+      model: 'gpt-4.1-mini',
+    });
+
+    expect((await call('patch').send({ backup: null }).expect(200)).body.backup).toBeNull();
+  });
+
   it('is for dealership admins only', async () => {
     await call('get', 'manager').expect(403);
     await call('patch', 'manager').send({ temperature: 0 }).expect(403);

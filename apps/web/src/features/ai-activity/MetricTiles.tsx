@@ -22,6 +22,7 @@ export function MetricTiles({ period }: { period: AnalyticsOverview['period'] })
     [t('tokens'), format.number(period.totalTokens)],
     [t('handoffs'), format.number(period.handoffs)],
     [t('guardrailBlocks'), format.number(period.guardrailBlocks)],
+    [t('modelFallbacks'), format.number(period.modelFallbacks)],
     [t('leadsByAssistant'), format.number(period.leadsByAssistant)],
   ];
   return (

@@ -344,6 +344,7 @@
     "tokens": "Tokens used",
     "handoffs": "Handoffs to staff",
     "guardrailBlocks": "Replies blocked by guardrails",
+    "modelFallbacks": "Answers from the backup model",
     "leadsByAssistant": "Leads from the assistant",
     "status": "Status",
     "agent": "Agent",
@@ -384,6 +385,10 @@
     "agentModelsTitle": "Model per assistant",
     "agentModelsHint": "Give an assistant its own model, for example a faster one for routing and a more capable one for sales. Assistants left on the default use the model above.",
     "useDefaultModel": "Use the default model",
+    "backupTitle": "Backup model",
+    "backupHint": "Used automatically when the chosen model's provider is down, busy or not set up. After repeated failures, replies go straight to the backup for a minute before the chosen model is tried again.",
+    "backupModel": "Backup",
+    "noBackup": "No backup",
     "tier": {
       "fast": "Fast",
       "balanced": "Balanced",
