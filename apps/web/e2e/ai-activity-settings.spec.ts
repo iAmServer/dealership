@@ -47,8 +47,16 @@ test.describe('AI activity and settings', () => {
     await sales.selectOption({ label: 'Nobody (unassigned)' });
     await expect(sales).toHaveValue('');
 
-    await expect(page.getByText('Demo data (built in)')).toBeVisible();
-    await expect(page.getByText(/Off: turned on once Keyloop access/)).toBeVisible();
+    // Integrations: the demo data on both sides; partner systems wait for access.
+    const crm = page
+      .getByRole('region', { name: 'Integrations' })
+      .getByRole('form', { name: 'CRM: customers and leads' });
+    await expect(crm.getByLabel('System')).toHaveValue('MOCK');
+    await expect(
+      crm.getByRole('option', { name: 'VinSolutions (partner access needed)' }),
+    ).toHaveAttribute('disabled');
+    await crm.getByRole('button', { name: 'Test connection' }).click();
+    await expect(crm.getByText('Connected')).toBeVisible();
   });
 
   test('AI Activity in French', async ({ page }) => {

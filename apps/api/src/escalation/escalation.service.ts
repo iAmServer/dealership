@@ -1,15 +1,12 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { hasPermission } from '@dealership/config';
-import type { ApiEnv } from '@dealership/config/node';
 import type { UserRole } from '@dealership/database';
 import type {
   EscalationSettings,
   HandoffDepartment,
-  IntegrationStatus,
   UpdateEscalationRequest,
 } from '@dealership/types';
 import { apiError } from '../common/api-error.js';
-import { API_ENV } from '../config/api-env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /**
@@ -18,10 +15,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
  */
 @Injectable()
 export class EscalationService {
-  constructor(
-    private readonly prisma: PrismaService,
-    @Inject(API_ENV) private readonly env: ApiEnv,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async settings(dealershipId: string): Promise<EscalationSettings> {
     const rules = await this.prisma.escalationRule.findMany({ where: { dealershipId } });
@@ -62,14 +56,6 @@ export class EscalationService {
     )
       return undefined;
     return rule.assigneeUserId;
-  }
-
-  async integrations(dealershipId: string): Promise<IntegrationStatus> {
-    const { provider } = await this.prisma.dealership.findUniqueOrThrow({
-      where: { id: dealershipId },
-      select: { provider: true },
-    });
-    return { provider, keyloopEnabled: this.env.KEYLOOP_ENABLED };
   }
 
   private async assertCanHandle(dealershipId: string, userId: string): Promise<void> {

@@ -5,7 +5,7 @@ import {
   INDEXING_JOB_OPTIONS,
   QUEUES,
 } from '@dealership/config';
-import { parseEnv, workerEnvSchema } from '@dealership/config/node';
+import { parseEnv, secretBoxFromEnv, workerEnvSchema } from '@dealership/config/node';
 import { createPrismaClient } from '@dealership/database';
 import { LocalFileStorage } from '@dealership/integrations';
 import { Queue } from 'bullmq';
@@ -16,6 +16,7 @@ import { startAnalyticsWorker } from './analytics/workers.js';
 import { createFollowUpDrafter } from './follow-up/drafter.js';
 import { startFollowUpWorkers } from './follow-up/workers.js';
 import { startKnowledgeWorkers } from './knowledge/workers.js';
+import { startSyncWorkers } from './sync/workers.js';
 import { createNotificationProvider } from './notifications/provider.js';
 import { startNotificationWorker } from './notifications/workers.js';
 import { connectRedis } from './redis.js';
@@ -57,6 +58,8 @@ async function main(): Promise<void> {
   );
   workers.push(await startAnalyticsWorker(prisma, redis));
   workers.push(startNotificationWorker(prisma, createNotificationProvider(env), redis));
+  // No connected system needs a sync yet: partner sources are added as their stages open.
+  workers.push(...(await startSyncWorkers(prisma, redis, { box: secretBoxFromEnv(env) })));
   workers.push(
     ...(await startFollowUpWorkers(prisma, redis, { draft: createFollowUpDrafter(prisma, env) })),
   );

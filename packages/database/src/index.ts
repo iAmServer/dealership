@@ -24,3 +24,10 @@ export {
   type FollowUpOutcome,
   type FollowUpTriggerInput,
 } from './follow-ups.js';
+export {
+  runSync,
+  upsertSyncedCustomer,
+  upsertSyncedVehicle,
+  type SyncResult,
+  type SyncSource,
+} from './sync.js';

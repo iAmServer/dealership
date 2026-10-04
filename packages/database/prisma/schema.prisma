@@ -32,9 +32,19 @@ enum UserRole {
   FINANCE_USER
 }
 
+/// Where a record comes from, and the integration providers a dealership can connect (Stage 11.1).
 enum DataSource {
   MOCK
   KEYLOOP
+  VINSOLUTIONS
+  ELEAD
+  DEALERSOCKET
+  CDK
+  REYNOLDS
+  PBS
+  DEALERTRACK
+  HUBSPOT
+  SALESFORCE
 }
 
 enum VehicleCondition {
@@ -221,6 +231,7 @@ model Dealership {
   notifications           Notification[]
   followUpRules           FollowUpRule[]
   followUps               FollowUp[]
+  integrations            IntegrationConnection[]
   chatWidget              ChatWidget?
   chatSessions            ChatSession[]
   documents               Document[]
@@ -311,6 +322,8 @@ model Customer {
 
   @@unique([dealershipId, id])
   @@unique([dealershipId, email])
+  /// A synced record is mapped to its external id once, so it is never imported twice (Stage 11.1).
+  @@unique([dealershipId, source, externalId])
   @@index([dealershipId, phone])
   @@index([dealershipId, lastName])
 }
@@ -348,6 +361,7 @@ model Vehicle {
   @@unique([dealershipId, id])
   @@unique([dealershipId, vin])
   @@unique([dealershipId, stockNumber])
+  @@unique([dealershipId, source, externalId])
   @@index([dealershipId, status])
   @@index([dealershipId, make, model])
   @@index([dealershipId, price])
@@ -995,6 +1009,44 @@ model FollowUp {
 
   @@unique([dealershipId, trigger, subjectId, attempt])
   @@index([status, scheduledFor])
+}
+
+enum IntegrationSide {
+  CRM
+  DMS
+}
+
+enum IntegrationStatus {
+  NOT_TESTED
+  CONNECTED
+  ERROR
+}
+
+/// The system behind one side of a dealership (Stage 11.1): its CRM (customers, leads) or its DMS
+/// (inventory, appointments, service history). Credentials are sealed like AI keys (ADR-0008).
+model IntegrationConnection {
+  id           String            @id @default(cuid())
+  dealershipId String
+  side         IntegrationSide
+  provider     DataSource
+  /// `SecretBox` envelope of the credentials JSON; never returned by the API.
+  ciphertext   String?
+  keyId        String?
+  /// Names of the credential fields that have a value (shown instead of the values).
+  savedFields  String[]          @default([])
+  status       IntegrationStatus @default(NOT_TESTED)
+  lastTestedAt DateTime?
+  lastSyncAt   DateTime?
+  /// Where the last sync stopped, for incremental syncs.
+  syncCursor   String?
+  lastError    String?
+  updatedById  String?
+  updatedAt    DateTime          @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+
+  @@unique([dealershipId, side])
+  @@index([keyId])
 }
 
 /// The web-chat widget a dealership embeds on its site (Stage 4.3). The key is public; origins limit where it works.

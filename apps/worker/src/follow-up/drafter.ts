@@ -4,7 +4,7 @@ import {
   resolveAgentModels,
   resolveModelSettings,
 } from '@dealership/ai';
-import { EnvKeyring, SecretBox, type WorkerEnv } from '@dealership/config/node';
+import { secretBoxFromEnv, type WorkerEnv } from '@dealership/config/node';
 import { resolveAIKeys, type FollowUpDeps, type PrismaClient } from '@dealership/database';
 import type { AIModelSettings } from '@dealership/types';
 
@@ -26,9 +26,7 @@ export function createFollowUpDrafter(
       mistral: env.MISTRAL_API_KEY,
     },
     allowPlatform: env.ALLOW_PLATFORM_AI_KEYS,
-    box: env.SECRETS_MASTER_KEYS
-      ? new SecretBox(new EnvKeyring(env.SECRETS_MASTER_KEYS, env.SECRETS_ACTIVE_KEY_ID))
-      : null,
+    box: secretBoxFromEnv(env),
   };
   return async (dealershipId, request) => {
     try {

@@ -11,8 +11,3 @@ export interface UpdateEscalationRequest {
 }
 
 /** Settings → Integrations (read-only until Phase 10/11 enable real providers). */
-export interface IntegrationStatus {
-  provider: 'MOCK' | 'KEYLOOP';
-  /** Platform switch (`KEYLOOP_ENABLED`); stays off until the Keyloop gate is met. */
-  keyloopEnabled: boolean;
-}

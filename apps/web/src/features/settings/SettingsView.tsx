@@ -12,7 +12,7 @@ import { AISettingsForm } from './AISettingsForm';
 import { BackupModelForm } from './BackupModelForm';
 import { EscalationSettingsForm } from './EscalationSettingsForm';
 import { FollowUpSettings } from './FollowUpSettings';
-import { IntegrationsStatus } from './IntegrationsStatus';
+import { IntegrationsSettings } from './IntegrationsSettings';
 import { UsersSettings } from './UsersSettings';
 
 export function SettingsView() {
@@ -35,7 +35,7 @@ export function SettingsView() {
       {canManageUsers && <UsersSettings />}
       <EscalationSettingsForm />
       <FollowUpSettings />
-      <IntegrationsStatus />
+      <IntegrationsSettings />
     </>
   );
 }

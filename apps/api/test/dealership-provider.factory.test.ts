@@ -43,9 +43,9 @@ describe('DealershipProviderFactory (integration — needs PostgreSQL)', () => {
   it('returns a mock provider bound to the dealership', async () => {
     const [app, factory] = await factoryWith(false);
     try {
-      const provider = await factory.forDealership(mockDealership);
-      expect(provider).toBeInstanceOf(MockDealershipProvider);
-      expect(provider.dealershipId).toBe(mockDealership);
+      expect((await factory.forDealership(mockDealership)).dealershipId).toBe(mockDealership);
+      for (const side of ['CRM', 'DMS'] as const)
+        expect(await factory.forSide(mockDealership, side)).toBeInstanceOf(MockDealershipProvider);
     } finally {
       await app.close();
     }
@@ -65,9 +65,10 @@ describe('DealershipProviderFactory (integration — needs PostgreSQL)', () => {
   it('returns the Keyloop provider once enabled', async () => {
     const [app, factory] = await factoryWith(true);
     try {
-      expect(await factory.forDealership(keyloopDealership)).toBeInstanceOf(
+      expect(await factory.forSide(keyloopDealership, 'DMS')).toBeInstanceOf(
         KeyloopDealershipProvider,
       );
+      expect((await factory.forDealership(keyloopDealership)).dealershipId).toBe(keyloopDealership);
     } finally {
       await app.close();
     }
