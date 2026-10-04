@@ -72,6 +72,7 @@ export {
   type PromptVersion,
 } from './prompts/prompt.js';
 export { getPrompt, PROMPTS, UnknownPromptError } from './prompts/library.js';
+export { draftFollowUp, isSafeDraft, type FollowUpDraftRequest } from './follow-up/draft.js';
 export {
   AINotConfiguredError,
   createChatModel,

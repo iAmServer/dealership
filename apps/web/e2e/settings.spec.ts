@@ -55,6 +55,25 @@ test.describe('AI assistant settings', () => {
     await expect(page.getByRole('table', { name: 'Usage by provider' })).toBeVisible();
   });
 
+  test('an admin turns on appointment reminders and sees the recent messages', async ({ page }) => {
+    await signIn(page, USERS.admin);
+    await page.goto('/en/settings');
+    const rule = page
+      .getByRole('region', { name: 'Follow-ups' })
+      .getByRole('form', { name: 'Appointment reminder' });
+    await rule.getByLabel('On', { exact: true }).check();
+    await rule.getByLabel('Send before the appointment (minutes)').fill('1440');
+    await rule.getByText('Wording', { exact: true }).click();
+    await expect(rule.getByText('{firstName}', { exact: false }).first()).toBeVisible();
+    await rule.getByRole('button', { name: 'Save' }).click();
+    await expect(rule.getByRole('status')).toHaveText('Saved.');
+    await page.reload();
+    await expect(
+      page.getByRole('form', { name: 'Appointment reminder' }).getByLabel('On', { exact: true }),
+    ).toBeChecked();
+    await expect(page.getByRole('heading', { name: 'Recent messages' })).toBeVisible();
+  });
+
   test('the page is in French for a French-speaking admin', async ({ page }) => {
     await signIn(page, USERS.admin, 'fr');
     await page.goto('/fr/settings');

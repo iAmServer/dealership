@@ -7,6 +7,8 @@ export const QUEUES = {
   websiteCrawl: 'website-crawl',
   analytics: 'analytics',
   notifications: 'notifications',
+  followUp: 'follow-up',
+  appointmentReminders: 'appointment-reminders',
 } as const;
 
 /** Daily metrics are rolled up this often (today's and yesterday's rows are rewritten). */
@@ -44,4 +46,14 @@ export const NOTIFICATION_JOB_OPTIONS = {
   ...KEEP,
   attempts: 4,
   backoff: { type: 'exponential', delay: milliseconds({ seconds: 30 }) },
+} as const;
+
+/** Scans for silent conversations and upcoming appointments this often (Stage 9.2). */
+export const FOLLOW_UP_SCAN_EVERY_MS = milliseconds({ minutes: 15 });
+export const FOLLOW_UP_SCAN_SCHEDULER = 'follow-up-scan';
+export const REMINDER_SCAN_SCHEDULER = 'appointment-reminder-scan';
+export const FOLLOW_UP_JOB_OPTIONS = {
+  ...KEEP,
+  attempts: 3,
+  backoff: { type: 'exponential', delay: milliseconds({ minutes: 1 }) },
 } as const;

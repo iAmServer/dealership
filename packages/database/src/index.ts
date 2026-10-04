@@ -14,3 +14,13 @@ export {
   type DeliveryOutcome,
   type NotificationInput,
 } from './notifications.js';
+export { aiKeyContext, resolveAIKeys, type AIKeySettings } from './ai-keys.js';
+export {
+  dueFollowUps,
+  runFollowUp,
+  scanForFollowUps,
+  triggerFollowUp,
+  type FollowUpDeps,
+  type FollowUpOutcome,
+  type FollowUpTriggerInput,
+} from './follow-ups.js';
