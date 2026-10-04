@@ -28,4 +28,72 @@ describe('guardrails', () => {
       checkReply('We close at 17 h 30 on Saturday, and we have 3 bays.', [], ''),
     ).toBeUndefined();
   });
+
+  describe('a sold vehicle is never called available (SPEC §36)', () => {
+    const rogue = (trim: string, stockNumber: string, availableNow: boolean) => ({
+      model: 'Rogue',
+      trim,
+      stockNumber,
+      availableNow,
+      status: availableNow ? 'AVAILABLE' : 'SOLD',
+    });
+    const soldOnly = [{ tool: 'getVehicle', ok: true, data: rogue('SL', 'R2602', false) }];
+    const mixed = [
+      {
+        tool: 'searchInventory',
+        ok: true,
+        data: { count: 2, vehicles: [rogue('SV', 'R2601', true), rogue('SL', 'R2602', false)] },
+      },
+    ];
+    const kicksReserved = [
+      {
+        tool: 'searchInventory',
+        ok: true,
+        data: {
+          count: 2,
+          vehicles: [rogue('SV', 'R2601', true), { model: 'Kicks', availableNow: false }],
+        },
+      },
+    ];
+
+    it('flags any availability wording when every returned vehicle is unavailable', () => {
+      for (const reply of [
+        'Yes, it is available!',
+        'Good news: the Rogue SL is available.',
+        'Oui, il est disponible.',
+        'Le Rogue SL est disponible dès maintenant.',
+      ])
+        expect(checkReply(reply, soldOnly, ''), reply).toBe('UNBACKED_AVAILABILITY');
+    });
+
+    it('allows saying it is sold or no longer available', () => {
+      for (const reply of [
+        'Sorry, that Rogue SL has been sold and is no longer available.',
+        "That one isn't available anymore.",
+        'Désolé, ce Rogue SL est vendu et n’est plus disponible.',
+        'Il n’est pas disponible.',
+      ])
+        expect(checkReply(reply, soldOnly, ''), reply).toBeUndefined();
+    });
+
+    it('flags a sentence naming the sold vehicle, but not the available one', () => {
+      expect(checkReply('Stock R2602 is available today.', mixed, '')).toBe(
+        'UNBACKED_AVAILABILITY',
+      );
+      expect(checkReply('The Rogue SV (stock R2601) is available.', mixed, '')).toBeUndefined();
+      expect(checkReply('The Kicks is available too.', kicksReserved, '')).toBe(
+        'UNBACKED_AVAILABILITY',
+      );
+      expect(
+        checkReply('Il y a un Rogue disponible; le Kicks est réservé.', kicksReserved, ''),
+      ).toBeUndefined();
+    });
+
+    it('needs an available vehicle to back "in stock": an empty search backs nothing', () => {
+      const empty = [{ tool: 'searchInventory', ok: true, data: { count: 0, vehicles: [] } }];
+      expect(checkReply('The Rogue is in stock.', empty, '')).toBe('UNBACKED_AVAILABILITY');
+      expect(checkReply('The Rogue is in stock.', soldOnly, '')).toBe('UNBACKED_AVAILABILITY');
+      expect(checkReply('The Rogue SV is in stock.', mixed, '')).toBeUndefined();
+    });
+  });
 });

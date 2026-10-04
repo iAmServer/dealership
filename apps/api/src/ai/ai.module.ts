@@ -1,7 +1,7 @@
 import { Logger, Module } from '@nestjs/common';
 import {
   buildOrchestrator,
-  COMMON_TOOLS,
+  ALL_TOOLS,
   createChatModel,
   createCheckpointer,
   ToolExecutor,
@@ -12,6 +12,7 @@ import type { BaseCheckpointSaver } from '@langchain/langgraph';
 import { API_ENV } from '../config/api-env.js';
 import { createAIRunRecorder, createToolCallRecorder } from '@dealership/database';
 import { DealershipsModule } from '../dealerships/dealerships.module.js';
+import { InventoryModule } from '../inventory/inventory.module.js';
 import { KnowledgeModule } from '../knowledge/knowledge.module.js';
 import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -28,7 +29,7 @@ import { ApiToolServices } from './tool-services.js';
 
 /** AI runtime shared by the agents: model settings, tools, run recording, checkpoints and the orchestrator. */
 @Module({
-  imports: [DealershipsModule, SchedulingModule, KnowledgeModule],
+  imports: [DealershipsModule, SchedulingModule, KnowledgeModule, InventoryModule],
   controllers: [AISettingsController],
   providers: [
     AISettingsService,
@@ -43,7 +44,7 @@ import { ApiToolServices } from './tool-services.js';
       inject: [ApiToolServices, PrismaService],
       useFactory: (services: ApiToolServices, prisma: PrismaService) => {
         const logger = new Logger('ToolExecutor');
-        return new ToolExecutor(COMMON_TOOLS, {
+        return new ToolExecutor(ALL_TOOLS, {
           services,
           recorder: createToolCallRecorder(prisma),
           onError: (tool, error) => logger.error(`Tool ${tool} failed`, error as Error),

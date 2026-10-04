@@ -75,6 +75,11 @@ export class ToolSession {
     return this.executor.definitions();
   }
 
+  /** Definitions of only the tools one agent may use. */
+  definitionsFor(allowed: ReadonlySet<string>): ToolDefinition[] {
+    return this.executor.definitions().filter((tool) => allowed.has(tool.function.name));
+  }
+
   /** Repeated tool failures: the agent should hand off to a person (SPEC §27). */
   get needsHuman(): boolean {
     return (
@@ -83,8 +88,13 @@ export class ToolSession {
     );
   }
 
-  async call(name: string, rawArguments: unknown): Promise<ToolResult> {
-    const result = await this.executor.execute(name, rawArguments, this.context);
+  /** With `allowed`, a tool not bound for this agent is refused as UNKNOWN_TOOL. */
+  async call(
+    name: string,
+    rawArguments: unknown,
+    allowed?: ReadonlySet<string>,
+  ): Promise<ToolResult> {
+    const result = await this.executor.execute(name, rawArguments, this.context, allowed);
     // Business outcomes (a ToolError like VEHICLE_NOT_FOUND) are answers, not failures.
     const failed = !result.ok && isFailureCode(result.errorCode);
     this.failures += failed ? 1 : 0;
@@ -132,10 +142,18 @@ export class ToolExecutor {
     });
   }
 
-  async execute(name: string, rawArguments: unknown, context: ToolContext): Promise<ToolResult> {
+  async execute(
+    name: string,
+    rawArguments: unknown,
+    context: ToolContext,
+    allowed?: ReadonlySet<string>,
+  ): Promise<ToolResult> {
     const started = Date.now();
     const args = argumentsObject(rawArguments);
-    const outcome = await this.run(name, args, context);
+    const outcome =
+      allowed && !allowed.has(name)
+        ? failure(name, 'UNKNOWN_TOOL')
+        : await this.run(name, args, context);
     await this.record(context, name, args ?? rawArguments, outcome, Date.now() - started);
     return outcome.result;
   }

@@ -46,6 +46,8 @@ export const DealershipAgentState = Annotation.Root({
   /** The customer's language; follows them if they switch (SPEC §46). */
   locale: latest<Locale>(() => 'en'),
   intent: latest<string | undefined>(() => undefined),
+  /** What this turn's sales message is about: decides whether documents are retrieved (SPEC §25). */
+  salesTopic: latest<string | undefined>(() => undefined),
   /** Appended to by each node. */
   messages: Annotation<AgentMessage[]>({
     reducer: (current, next) => current.concat(next),
