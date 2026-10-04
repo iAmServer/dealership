@@ -13,6 +13,7 @@ import { useCan } from '@/hooks/useCan';
 import { useFormat } from '@/hooks/useFormat';
 import { Link } from '@/i18n/navigation';
 import styles from './dashboard.module.scss';
+import { HomeMetrics } from './HomeMetrics';
 
 interface Stat {
   label: string;
@@ -45,6 +46,7 @@ export function DashboardView() {
   const tCommon = useTranslations('Common');
   const format = useFormat();
   const dealership = useApiQuery<DealershipSummary>('/dealership');
+  const canSeeAnalytics = useCan('analytics:read');
   // Fixed once per visit so the "upcoming" query key stays stable.
   const now = useMemo(() => new Date().toISOString(), []);
 
@@ -82,6 +84,7 @@ export function DashboardView() {
   return (
     <>
       <PageHeader title={t('title')} />
+      {canSeeAnalytics && <HomeMetrics />}
       <div className={styles.stats}>
         {stats.map((stat) => (
           <StatCard key={stat.path} stat={stat} />

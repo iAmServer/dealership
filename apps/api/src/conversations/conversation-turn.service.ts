@@ -17,6 +17,7 @@ import type {
   AgentName,
   ChatMessage,
   ChatProgress,
+  HandoffDepartment,
   HandoffSummary,
   Locale,
 } from '@dealership/types';
@@ -29,6 +30,7 @@ import {
   TOOL_EXECUTOR,
 } from '../ai/ai.tokens.js';
 import { toChatMessage } from '../chat/chat-mapping.js';
+import { EscalationService } from '../escalation/escalation.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ConversationsService } from './conversations.service.js';
 
@@ -64,7 +66,24 @@ export class ConversationTurnService {
     @Inject(AI_RUN_RECORDER) private readonly recorder: AIRunRecorder,
     @Inject(CHAT_MODEL_FACTORY) private readonly models: ChatModelFactory,
     private readonly conversations: ConversationsService,
+    private readonly escalation: EscalationService,
   ) {}
+
+  /** Assigns a handed-off, unassigned conversation to its department's escalation contact. */
+  private async escalate(
+    dealershipId: string,
+    conversationId: string,
+    department: HandoffDepartment | undefined,
+  ): Promise<{ assignedUserId?: string }> {
+    if (!department) return {};
+    const current = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, dealershipId },
+      select: { assignedUserId: true },
+    });
+    if (current?.assignedUserId) return {};
+    const assignedUserId = await this.escalation.assigneeFor(dealershipId, department);
+    return assignedUserId ? { assignedUserId } : {};
+  }
 
   async respond(
     dealershipId: string,
@@ -209,6 +228,11 @@ export class ConversationTurnService {
             status: 'AWAITING_HUMAN',
             handoffReason: state.handoffReason,
             handoffSummary: json(state.handoffSummary),
+            ...(await this.escalate(
+              dealershipId,
+              conversationId,
+              state.handoffSummary?.recommendedDepartment,
+            )),
           }),
         },
       });
@@ -252,6 +276,7 @@ export class ConversationTurnService {
           handoffReason: 'AI_UNAVAILABLE',
           handoffSummary: json(summary),
           lastMessageAt: new Date(),
+          ...(await this.escalate(dealershipId, conversationId, summary.recommendedDepartment)),
         },
       });
       return message;

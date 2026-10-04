@@ -28,6 +28,6 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'appointments', href: '/appointments', permission: 'appointments:read' },
   { key: 'service', href: '/service', permission: 'service:read' },
   { key: 'knowledge', href: '/knowledge', permission: 'knowledge:read' },
-  { key: 'aiActivity', href: '/ai-activity', permission: 'analytics:read', comingSoon: true },
+  { key: 'aiActivity', href: '/ai-activity', permission: 'analytics:read' },
   { key: 'settings', href: '/settings', permission: 'dealership:manage' },
 ];

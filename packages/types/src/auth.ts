@@ -70,3 +70,12 @@ export interface AuthTokenResponse {
   expiresIn: number;
   user: AuthUser;
 }
+
+/** A staff member as Settings → Users shows them. */
+export interface StaffUser extends AuthUser {
+  isActive: boolean;
+  lastLoginAt?: string;
+}
+
+/** Roles a dealership admin can give: everything but SUPER_ADMIN. */
+export type DealershipRole = Exclude<UserRole, 'SUPER_ADMIN'>;
