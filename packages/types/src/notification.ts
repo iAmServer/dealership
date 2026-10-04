@@ -25,7 +25,8 @@ export interface SendSMSRequest {
 
 export interface SendEmailRequest {
   to: string;
-  from: string;
+  /** The provider's default sender when omitted. */
+  from?: string;
   subject: string;
   /** Plain text. */
   body: string;

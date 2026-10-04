@@ -60,3 +60,28 @@ describe('TwilioNotificationProvider', () => {
     );
   });
 });
+
+describe('SmtpEmailProvider', () => {
+  it('sends with the default sender, the attachment and an idempotency header', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const { SmtpEmailProvider } = await import('./smtp-email.provider.js');
+    const provider = new SmtpEmailProvider('smtp://unused', 'leads@dealer.example', {
+      sendMail: async (mail: Record<string, unknown>) => (sent.push(mail), { messageId: '<m1>' }),
+    } as never);
+    expect(
+      await provider.sendEmail({
+        to: 'crm@leads.example',
+        subject: 'Lead',
+        body: '<adf/>',
+        attachments: [{ filename: 'lead.xml', contentType: 'application/xml', content: '<adf/>' }],
+        idempotencyKey: 'adf:1',
+      }),
+    ).toEqual({ providerMessageId: '<m1>' });
+    expect(sent[0]).toMatchObject({
+      from: 'leads@dealer.example',
+      to: 'crm@leads.example',
+      text: '<adf/>',
+      headers: { 'X-Idempotency-Key': 'adf:1' },
+    });
+  });
+});

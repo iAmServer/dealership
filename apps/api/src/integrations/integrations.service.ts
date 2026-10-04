@@ -59,7 +59,7 @@ export class IntegrationsService {
   async list(dealershipId: string): Promise<IntegrationsResponse> {
     const dealership = await this.prisma.dealership.findUniqueOrThrow({
       where: { id: dealershipId },
-      select: { provider: true, integrations: true },
+      select: { provider: true, integrations: true, adfLeadEmail: true },
     });
     const view = (side: IntegrationSide): IntegrationConnectionView => {
       const row = dealership.integrations.find((c) => c.side === side);
@@ -71,6 +71,7 @@ export class IntegrationsService {
       connections: { CRM: view('CRM'), DMS: view('DMS') },
       providers: this.catalog(),
       canStoreCredentials: !!this.box,
+      leadDelivery: { adfEmail: dealership.adfLeadEmail ?? undefined },
     };
   }
 
@@ -101,6 +102,18 @@ export class IntegrationsService {
       where,
       create: { dealershipId, side, ...data },
       update: data,
+    });
+    return this.list(dealershipId);
+  }
+
+  /** ADF/XML copies of the assistant's leads go to this address (Stage 11.6); null turns them off. */
+  async updateLeadDelivery(
+    dealershipId: string,
+    adfEmail: string | null,
+  ): Promise<IntegrationsResponse> {
+    await this.prisma.dealership.update({
+      where: { id: dealershipId },
+      data: { adfLeadEmail: adfEmail },
     });
     return this.list(dealershipId);
   }

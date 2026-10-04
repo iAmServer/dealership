@@ -482,7 +482,10 @@
     "credential": {
       "clientId": "ID client",
       "clientSecret": "Secret client"
-    }
+    },
+    "leadDeliveryTitle": "Transmission des demandes (ADF/XML)",
+    "leadDeliveryHint": "Compatible avec presque tous les CRM : chaque demande créée ou mise à jour par l'assistant est aussi envoyée par courriel en ADF/XML à l'adresse de réception de votre CRM. Laissez vide pour désactiver.",
+    "adfEmail": "Adresse de réception du CRM"
   },
   "ChatDemo": {
     "badge": "Données de démonstration",

@@ -9,6 +9,7 @@ import type { TenantContext } from '../tenancy/tenant-context.js';
 import {
   integrationSideSchema,
   updateIntegrationSchema,
+  updateLeadDeliverySchema,
   type UpdateIntegrationInput,
 } from './integrations.schemas.js';
 import { IntegrationsService } from './integrations.service.js';
@@ -21,6 +22,16 @@ export class IntegrationsController {
   @RequirePermissions('dealership:manage')
   list(@CurrentTenant() tenant: TenantContext): Promise<IntegrationsResponse> {
     return this.integrations.list(tenant.dealershipId);
+  }
+
+  @Put('lead-delivery')
+  @RequirePermissions('dealership:manage')
+  @Audited('integration.lead_delivery_updated', 'Dealership')
+  updateLeadDelivery(
+    @CurrentTenant() tenant: TenantContext,
+    @Body(new ZodValidationPipe(updateLeadDeliverySchema)) body: { adfEmail: string | null },
+  ): Promise<IntegrationsResponse> {
+    return this.integrations.updateLeadDelivery(tenant.dealershipId, body.adfEmail);
   }
 
   /** The audit entry stores the body with `credentials` redacted. */

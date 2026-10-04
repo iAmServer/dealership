@@ -482,7 +482,10 @@
     "credential": {
       "clientId": "Client ID",
       "clientSecret": "Client secret"
-    }
+    },
+    "leadDeliveryTitle": "Lead delivery (ADF/XML)",
+    "leadDeliveryHint": "Works with almost any CRM: every lead the assistant creates or updates is also emailed in ADF/XML to your CRM's lead address. Leave empty to turn it off.",
+    "adfEmail": "CRM lead address"
   },
   "ChatDemo": {
     "badge": "Demo data",

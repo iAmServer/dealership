@@ -25,18 +25,25 @@ beforeAll(async () => {
   workers = await startSyncWorkers(prisma, redis, {
     box: null,
     prefix,
-    sources: (row): SyncSource<ExternalCustomer> => ({
-      provider: row.provider,
-      fetchPage: async () => {
-        if (row.dealershipId === down) throw new Error('HubSpot returned 503');
-        return {
-          records: [
-            { externalId: 'hs-1', firstName: 'Rémi', lastName: 'Cyr', email: `remi-${ok}@x.com` },
-          ],
-        };
-      },
-    }),
+    // Other tests' connections may exist at the same time: only this test's dealerships sync.
+    sources: (row): SyncSource<ExternalCustomer> | undefined =>
+      [ok, down].includes(row.dealershipId) ? source(row) : undefined,
   });
+});
+
+const source = (row: {
+  provider: SyncSource<ExternalCustomer>['provider'];
+  dealershipId: string;
+}): SyncSource<ExternalCustomer> => ({
+  provider: row.provider,
+  fetchPage: async () => {
+    if (row.dealershipId === down) throw new Error('HubSpot returned 503');
+    return {
+      records: [
+        { externalId: 'hs-1', firstName: 'Rémi', lastName: 'Cyr', email: `remi-${ok}@x.com` },
+      ],
+    };
+  },
 });
 
 afterAll(async () => {

@@ -1,4 +1,4 @@
-import type { NotificationProvider, SendSMSRequest } from '@dealership/types';
+import type { NotificationProvider, SendEmailRequest, SendSMSRequest } from '@dealership/types';
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
@@ -20,7 +20,12 @@ type Tx = Parameters<Parameters<typeof withRollback>[1]>[0];
 /** Records sends like the integrations' mock (which this package can't import). */
 class FakeProvider implements NotificationProvider {
   readonly sent: SendSMSRequest[] = [];
+  readonly emails: SendEmailRequest[] = [];
   failWith?: Error;
+  async sendEmail(request: SendEmailRequest) {
+    this.emails.push(request);
+    return { providerMessageId: `email-${this.emails.length}` };
+  }
   async sendSMS(request: SendSMSRequest) {
     if (this.failWith) throw this.failWith;
     this.sent.push(request);
@@ -163,6 +168,34 @@ describe('notifications (integration — needs a migrated database)', () => {
           body: 'stop by later?',
         }),
       ).toEqual({ action: 'IGNORED', customers: 0 });
+    });
+  });
+
+  it('sends an internal message to the dealership’s own system without customer consent', async () => {
+    await withRollback(prisma, async (tx) => {
+      const { dealershipId, customer, provider } = await setup(tx);
+      const { notification, created } = await createNotification(tx, dealershipId, {
+        customerId: customer.id,
+        channel: 'EMAIL',
+        subject: 'ADF lead',
+        body: '<adf/>',
+        purpose: 'lead.adf',
+        idempotencyKey: 'adf:lead-1:1',
+        internal: { to: 'leads@crm.example' },
+        attachments: [{ filename: 'lead.xml', contentType: 'application/xml', content: '<adf/>' }],
+      });
+      expect(created).toBe(true);
+      // No consent exists, and it's 23:00 local: an internal message still goes out.
+      expect(
+        await deliverNotification(tx, provider, notification.id, new Date('2026-07-16T02:00:00Z')),
+      ).toEqual({ status: 'SENT' });
+      expect(provider.emails).toEqual([
+        expect.objectContaining({
+          to: 'leads@crm.example',
+          subject: 'ADF lead',
+          attachments: [expect.objectContaining({ filename: 'lead.xml' })],
+        }),
+      ]);
     });
   });
 });
