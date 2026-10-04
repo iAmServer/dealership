@@ -197,6 +197,8 @@ model Dealership {
   city             String?
   province         String?
   postalCode       String?
+  /// The number SMS go out from (Stage 9.1); inbound replies to it (STOP/ARRÊT) find the dealership.
+  smsNumber        String?    @unique
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
@@ -215,6 +217,8 @@ model Dealership {
   crawlRuns               CrawlRun[]
   aiSettings              AISettings?
   aiKeys                  DealershipAIKey[]
+  consents                CustomerConsent[]
+  notifications           Notification[]
   chatWidget              ChatWidget?
   chatSessions            ChatSession[]
   documents               Document[]
@@ -299,6 +303,8 @@ model Customer {
   serviceRequests ServiceRequest[]
   serviceRecords  ServiceRecord[]
   conversations   Conversation[]
+  consents        CustomerConsent[]
+  notifications   Notification[]
 
   @@unique([dealershipId, id])
   @@unique([dealershipId, email])
@@ -842,6 +848,86 @@ model DealershipAIKey {
 
   @@unique([dealershipId, provider])
   @@index([keyId])
+}
+
+enum NotificationChannel {
+  SMS
+  EMAIL
+}
+
+enum ConsentStatus {
+  /// Express consent: the customer agreed (or texted START). No expiry.
+  EXPRESS
+  /// Implied by an inquiry (CASL): valid until `expiresAt`.
+  IMPLIED
+  /// The customer opted out (STOP/ARRÊT, or staff recorded it). Nothing is sent.
+  REVOKED
+}
+
+enum ConsentSource {
+  WEB_CHAT
+  STAFF
+  INBOUND_SMS
+  IMPORT
+}
+
+/// Whether a customer may be contacted on a channel (Stage 9.1, CASL). No row means no consent.
+model CustomerConsent {
+  id           String              @id @default(cuid())
+  dealershipId String
+  customerId   String
+  channel      NotificationChannel
+  status       ConsentStatus
+  source       ConsentSource
+  /// Implied consent lapses (CASL: 6 months after an inquiry).
+  expiresAt    DateTime?
+  updatedAt    DateTime            @updatedAt
+  createdAt    DateTime            @default(now())
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Cascade)
+
+  @@unique([dealershipId, customerId, channel])
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  /// Not sent on purpose: no consent, opted out or over the rate limit (`blockReason`).
+  BLOCKED
+  /// The provider failed after every retry.
+  FAILED
+}
+
+/// One outgoing message (Stage 9.1). The idempotency key makes a repeated trigger one message.
+model Notification {
+  id                String              @id @default(cuid())
+  dealershipId      String
+  customerId        String?
+  channel           NotificationChannel
+  /// Phone number or email address, captured when queued.
+  to                String
+  subject           String?
+  body              String
+  /// What it's for, e.g. `follow-up.new-lead` or `appointment.reminder`.
+  purpose           String
+  idempotencyKey    String
+  status            NotificationStatus  @default(QUEUED)
+  blockReason       String?
+  error             String?
+  attempts          Int                 @default(0)
+  /// Pushed past quiet hours when queued inside them.
+  scheduledFor      DateTime?
+  providerMessageId String?
+  sentAt            DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+  customer   Customer?  @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Cascade)
+
+  @@unique([dealershipId, idempotencyKey])
+  @@index([dealershipId, customerId, channel, sentAt])
 }
 
 /// The web-chat widget a dealership embeds on its site (Stage 4.3). The key is public; origins limit where it works.

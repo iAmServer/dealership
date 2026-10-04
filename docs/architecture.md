@@ -418,3 +418,29 @@ time zone, and API errors as codes rather than English text.
 
 `pnpm test` runs unit and integration tests. `pnpm test:e2e` needs `pnpm db:seed` and running servers
 (it reuses `pnpm dev`, or starts the built apps in CI).
+
+## Notifications and consent (Stage 9.1)
+
+- `NotificationProvider` (SPEC §35): `MockNotificationProvider` records messages and sends nothing.
+  `TwilioNotificationProvider` sends SMS through Twilio's Messages API when `TWILIO_ACCOUNT_SID` and
+  `TWILIO_AUTH_TOKEN` are set. The worker picks the provider.
+- Every message is a `Notification` row, unique per `(dealershipId, idempotencyKey)`.
+  `NotificationsService.enqueue` stores it once and queues a `notifications` job whose id is the
+  notification's id, so a repeated trigger sends one message.
+- The worker runs `deliverNotification` on each attempt, which applies the policy (`decideDelivery`,
+  `@dealership/config`):
+  - consent: no row, `REVOKED`, or lapsed `IMPLIED` consent blocks the message;
+  - at most 3 messages per customer per channel per rolling day;
+  - SMS queued during quiet hours (21:00–09:00 dealership time) is delayed until 9:00.
+  - Provider errors retry with backoff. After the last attempt the message is `FAILED`. Settled
+    messages are never sent again.
+- `CustomerConsent` stores consent per customer and channel (CASL):
+  - `EXPRESS` (staff record it, or the customer texts START);
+  - `IMPLIED` (an inquiry, valid for 6 months, never overriding an opt-out);
+  - `REVOKED`.
+- Staff manage it at `/customers/:id/consent`.
+- Replies to a dealership's `smsNumber` come in at `POST /notifications/inbound/sms`.
+  - The route is public. It checks Twilio's `X-Twilio-Signature` (against `PUBLIC_API_URL`), or
+    `X-Inbound-Secret` when Twilio isn't configured, and it is off when neither is set.
+  - STOP, UNSUBSCRIBE, ARRÊT/ARRET and similar opt the sender out at that dealership only. START
+    restores consent. Each change is audited.
