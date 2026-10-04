@@ -1,4 +1,5 @@
 import {
+  activeAgentOverrides,
   createChatModel,
   draftFollowUp,
   resolveAgentModels,
@@ -33,7 +34,11 @@ export function createFollowUpDrafter(
       const keys = await resolveAIKeys(prisma, keySettings, dealershipId);
       const row = await prisma.aISettings.findUnique({ where: { dealershipId } });
       const defaults = resolveModelSettings(row as Partial<AIModelSettings> | null);
-      const settings = resolveAgentModels(defaults, row?.agentModels, (p) => !!keys[p]).FOLLOW_UP;
+      const settings = resolveAgentModels(
+        defaults,
+        activeAgentOverrides(row),
+        (p) => !!keys[p],
+      ).FOLLOW_UP;
       const { text } = await draftFollowUp(createChatModel(settings, keys), request);
       return text;
     } catch {

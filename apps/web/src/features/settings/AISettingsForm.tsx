@@ -53,10 +53,18 @@ export function AISettingsForm({ data }: { data: AISettingsResponse }) {
             value={provider}
             onChange={(event) => onProviderChange(event.target.value as AIProvider)}
           >
-            {data.providers.map((option) => (
-              <option key={option.id} value={option.id} disabled={!option.configured}>
-                {option.configured ? option.label : t('notAvailable', { provider: option.label })}
-              </option>
+            {[true, false].map((main) => (
+              <optgroup key={String(main)} label={t(main ? 'mainProviders' : 'otherProviders')}>
+                {data.providers
+                  .filter((option) => option.main === main)
+                  .map((option) => (
+                    <option key={option.id} value={option.id} disabled={!option.configured}>
+                      {option.configured
+                        ? option.label
+                        : t('notAvailable', { provider: option.label })}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
         </label>

@@ -76,6 +76,7 @@ export { draftFollowUp, isSafeDraft, type FollowUpDraftRequest } from './follow-
 export {
   AINotConfiguredError,
   createChatModel,
+  activeAgentOverrides,
   resolveAgentModels,
   resolveModelSettings,
   storedAgentOverrides,

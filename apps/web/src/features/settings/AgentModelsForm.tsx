@@ -9,7 +9,10 @@ import uiStyles from '@/components/ui/ui.module.scss';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { choiceOf, ModelSelect, refOf } from './ModelSelect';
 
-/** Lets each agent use its own provider and model; the rest follow the default above. */
+/**
+ * One model for every agent, or a model per agent (the rest follow the default
+ * above). Per-agent choices are kept while one model is used.
+ */
 export function AgentModelsForm({ data }: { data: AISettingsResponse }) {
   const t = useTranslations('Settings');
   const tEnums = useTranslations('Enums');
@@ -19,6 +22,7 @@ export function AgentModelsForm({ data }: { data: AISettingsResponse }) {
         MODEL_AGENTS.map((agent) => [agent, refOf(data.agentModels[agent])]),
       ) as Record<AgentName, string>,
   );
+  const [singleModel, setSingleModel] = useState(data.singleModel);
   const save = useApiMutation(['/ai/settings']);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -27,9 +31,12 @@ export function AgentModelsForm({ data }: { data: AISettingsResponse }) {
       method: 'PATCH',
       path: '/ai/settings',
       body: {
-        agentModels: Object.fromEntries(
-          MODEL_AGENTS.map((agent) => [agent, choiceOf(refs[agent])]),
-        ),
+        singleModel,
+        ...(!singleModel && {
+          agentModels: Object.fromEntries(
+            MODEL_AGENTS.map((agent) => [agent, choiceOf(refs[agent])]),
+          ),
+        }),
       },
     });
   }
@@ -37,20 +44,37 @@ export function AgentModelsForm({ data }: { data: AISettingsResponse }) {
   return (
     <section className={uiStyles.card} aria-labelledby="agent-models">
       <h2 id="agent-models">{t('agentModelsTitle')}</h2>
-      <p className={uiStyles.muted}>{t('agentModelsHint')}</p>
       <form className={uiStyles.form} onSubmit={onSubmit}>
-        {MODEL_AGENTS.map((agent) => (
-          <label key={agent} className={uiStyles.field}>
-            <span>{tEnums(`AgentName.${agent}`)}</span>
-            <ModelSelect
-              data={data}
-              label={tEnums(`AgentName.${agent}`)}
-              emptyLabel={t('useDefaultModel')}
-              value={refs[agent]}
-              onChange={(value) => setRefs({ ...refs, [agent]: value })}
-            />
-          </label>
-        ))}
+        <fieldset className={uiStyles.field}>
+          <legend>{t('modelMode')}</legend>
+          {[true, false].map((single) => (
+            <label key={String(single)}>
+              <input
+                type="radio"
+                name="modelMode"
+                checked={singleModel === single}
+                onChange={() => setSingleModel(single)}
+              />{' '}
+              {t(single ? 'singleModelMode' : 'perAgentModelMode')}
+            </label>
+          ))}
+        </fieldset>
+        <p className={uiStyles.muted}>
+          {t(singleModel ? 'singleModelModeHint' : 'agentModelsHint')}
+        </p>
+        {!singleModel &&
+          MODEL_AGENTS.map((agent) => (
+            <label key={agent} className={uiStyles.field}>
+              <span>{tEnums(`AgentName.${agent}`)}</span>
+              <ModelSelect
+                data={data}
+                label={tEnums(`AgentName.${agent}`)}
+                emptyLabel={t('useDefaultModel')}
+                value={refs[agent]}
+                onChange={(value) => setRefs({ ...refs, [agent]: value })}
+              />
+            </label>
+          ))}
         <button type="submit" className={uiStyles.primaryButton} disabled={save.isPending}>
           {t('save')}
         </button>

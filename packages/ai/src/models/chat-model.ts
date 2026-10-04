@@ -64,6 +64,11 @@ export function resolveModelSettings(stored?: Partial<AIModelSettings> | null): 
   return { provider, model, temperature, maxOutputTokens };
 }
 
+/** The per-agent overrides in effect: none when the dealership uses one model for everything. */
+export const activeAgentOverrides = (
+  row: { singleModel: boolean; agentModels: unknown } | null,
+): unknown => (row?.singleModel ? undefined : row?.agentModels);
+
 /**
  * Each agent's settings: its own provider and model when it has a valid override
  * whose provider is `available` (has a key), otherwise the dealership default.

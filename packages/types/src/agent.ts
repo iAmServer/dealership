@@ -64,6 +64,8 @@ export interface AIModelOption {
 export interface AIProviderStatus {
   id: AIProvider;
   label: string;
+  /** A recommended provider (OpenAI, Anthropic, Groq), listed first. */
+  main: boolean;
   /** A key is available for this dealership (its own, or the platform's when allowed). */
   configured: boolean;
   /** Whose key is used: the dealership's own (billed to it) or the platform's. */
@@ -154,6 +156,11 @@ export interface AISettingsResponse {
   agentModels: AgentModelOverrides;
   /** Used when the chosen model's provider is down, rate-limited or has no key (Stage 8.5). */
   backup: AgentModelOverride | null;
+  /**
+   * One model for every assistant: per-agent overrides are kept but ignored, so
+   * switching back restores them. The backup model still applies.
+   */
+  singleModel: boolean;
   /** Every provider, and whether it can be used on this platform. */
   providers: AIProviderStatus[];
   /** Models a dealership may choose from, across providers. */
@@ -167,6 +174,7 @@ export type UpdateAISettingsRequest = Partial<AIModelSettings> & {
   agentModels?: Partial<Record<AgentName, AgentModelOverride | null>>;
   /** `null` removes the backup model. */
   backup?: AgentModelOverride | null;
+  singleModel?: boolean;
 };
 
 /** The models a run uses: each agent's, and the backup (null when none is usable). */

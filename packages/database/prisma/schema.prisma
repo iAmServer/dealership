@@ -827,6 +827,8 @@ model AISettings {
   maxOutputTokens Int
   /// Per-agent `{ provider, model }` overrides (Stage 8.4); agents without one use the fields above.
   agentModels     Json?
+  /// One model for every agent: `agentModels` is kept but ignored until this is off again.
+  singleModel     Boolean  @default(false)
   /// Used when the chosen provider is down, rate-limited or has no key (Stage 8.5). Both or neither.
   backupProvider  String?
   backupModel     String?

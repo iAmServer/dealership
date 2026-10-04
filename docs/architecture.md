@@ -181,7 +181,9 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
 - **Models**: each dealership picks an LLM provider and model in _Settings → AI assistant_
   (`GET`/`PATCH /ai/settings`, `dealership:manage`). Providers are OpenAI, Anthropic (Claude), Groq, Google
   (Gemini) and Mistral, all through LangChain's chat-model interface. Models come from a fixed catalog
-  (`AI_MODEL_CATALOG`, `@dealership/config`) that records what each one supports.
+  (`AI_MODEL_CATALOG`, `@dealership/config`) that records what each one supports. OpenAI, Anthropic and
+  Groq are the main providers (`main: true`), listed first; Groq defaults to GPT-OSS 120B (GPT-OSS 20B is
+  the fast option). Embeddings always use OpenAI, whatever chat provider is chosen.
   - API keys are platform-level env vars (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`,
     `GOOGLE_API_KEY`, `MISTRAL_API_KEY`). A provider without a key is listed as unavailable and can't be
     selected.
@@ -195,6 +197,9 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
     `resolveAgentModels` falls back to the default for an override whose provider has no key or whose model
     left the catalog. The turn passes `runtime.modelFor(agent)` and each node calls `modelOf(runtime, agent)`.
     The AIRun is attributed to the agent that answered and its model (`run.attribute`).
+  - One model for everything: with `AISettings.singleModel` (`PATCH /ai/settings` with `singleModel`), every
+    agent uses the default model. `activeAgentOverrides` drops the overrides for the API and the worker's
+    follow-up drafter; they stay stored, so turning it off restores them. The backup model still applies.
   - Backup model (Stage 8.5): `AISettings.backupProvider`/`backupModel`, from another provider than the
     default. The turn wraps each agent's model in `FallbackChatModel`, which switches to the backup on 429,
     5xx, timeouts, connection errors or a missing key (`fallbackReason`), never on 4xx validation errors or

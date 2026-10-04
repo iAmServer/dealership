@@ -18,6 +18,7 @@ export const updateAISettingsSchema = z
     maxOutputTokens: z.number().int().min(50).max(4000),
     agentModels: z.partialRecord(z.enum(MODEL_AGENTS), agentOverrideSchema),
     backup: agentOverrideSchema,
+    singleModel: z.boolean(),
   })
   .partial()
   .strict()
