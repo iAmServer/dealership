@@ -47,6 +47,7 @@ import {
           pineconeApiKey: env.PINECONE_API_KEY,
           pineconeIndex: env.PINECONE_INDEX,
           pineconeNamespace: env.PINECONE_NAMESPACE,
+          embeddingsProvider: env.EMBEDDINGS_PROVIDER,
           // Same directory as the worker, so local development works without Pinecone.
           localDirectory: join(env.FILE_STORAGE_DIR, '_vectors'),
           requirePinecone: env.NODE_ENV === 'production',

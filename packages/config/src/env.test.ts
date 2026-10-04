@@ -18,6 +18,19 @@ describe('parseEnv', () => {
     expect(env.FILE_STORAGE_DIR).toMatch(/\/\.data\/files$/);
   });
 
+  it('reads EMBEDDINGS_PROVIDER, treating an empty value as unset', () => {
+    const base = { DATABASE_URL: db, REDIS_URL: 'redis://localhost:6379' };
+    expect(
+      parseEnv(workerEnvSchema, { ...base, EMBEDDINGS_PROVIDER: '' }).EMBEDDINGS_PROVIDER,
+    ).toBe(undefined);
+    expect(
+      parseEnv(workerEnvSchema, { ...base, EMBEDDINGS_PROVIDER: 'pinecone' }).EMBEDDINGS_PROVIDER,
+    ).toBe('pinecone');
+    expect(() => parseEnv(workerEnvSchema, { ...base, EMBEDDINGS_PROVIDER: 'groq' })).toThrow(
+      /EMBEDDINGS_PROVIDER/,
+    );
+  });
+
   it('lists every missing or invalid variable', () => {
     expect(() => parseEnv(workerEnvSchema, {})).toThrow(/REDIS_URL/);
     expect(() => parseEnv(workerEnvSchema, { DATABASE_URL: db, REDIS_URL: 'http://x' })).toThrow(

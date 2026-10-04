@@ -44,6 +44,11 @@ pnpm knowledge:seed       # index the demo knowledge documents
 pnpm dev                  # web, api and worker together
 ```
 
+**Pinecone (optional locally):** create the index yourself in the Pinecone console with _Custom settings_:
+Dense, metric cosine, and dimension **1536** for OpenAI embeddings or **1024** for Pinecone's own
+(`EMBEDDINGS_PROVIDER=pinecone`, no OpenAI key needed, e.g. when testing with Groq only). Its name goes in
+`PINECONE_INDEX`.
+
 Uploaded knowledge files and, without Pinecone keys, local vectors are stored under `FILE_STORAGE_DIR`
 (default `.data/files`, git-ignored). The worker crawls dealership websites with headless Chromium:
 install it once with `pnpm --filter @dealership/worker exec playwright-core install chromium`.
