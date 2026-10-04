@@ -7,6 +7,7 @@ import { API_ENV } from '../config/api-env.js';
 import { ConsentController } from './consent.controller.js';
 import { ConsentService } from './consent.service.js';
 import { InboundSmsController } from './inbound-sms.controller.js';
+import { LeadDeliveryService } from './lead-delivery.service.js';
 import { NotificationsService } from './notifications.service.js';
 import { NOTIFICATIONS_QUEUE, NOTIFICATIONS_REDIS } from './notifications.tokens.js';
 
@@ -16,6 +17,7 @@ import { NOTIFICATIONS_QUEUE, NOTIFICATIONS_REDIS } from './notifications.tokens
   providers: [
     ConsentService,
     NotificationsService,
+    LeadDeliveryService,
     {
       provide: NOTIFICATIONS_REDIS,
       inject: [API_ENV],
@@ -27,7 +29,7 @@ import { NOTIFICATIONS_QUEUE, NOTIFICATIONS_REDIS } from './notifications.tokens
       useFactory: (connection: Redis) => new Queue(QUEUES.notifications, { connection }),
     },
   ],
-  exports: [NotificationsService, ConsentService],
+  exports: [NotificationsService, ConsentService, LeadDeliveryService],
 })
 export class NotificationsModule implements OnModuleDestroy {
   constructor(

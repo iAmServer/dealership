@@ -49,3 +49,5 @@ export {
   type CrmFixture,
   type DmsFixture,
 } from './contract/provider-contract.js';
+export { SmtpEmailProvider } from './notifications/smtp-email.provider.js';
+export { buildAdfLead, escapeXml, validateAdf, type AdfLead } from './adf/adf.js';

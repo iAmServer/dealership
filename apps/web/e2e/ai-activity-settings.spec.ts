@@ -57,6 +57,15 @@ test.describe('AI activity and settings', () => {
     ).toHaveAttribute('disabled');
     await crm.getByRole('button', { name: 'Test connection' }).click();
     await expect(crm.getByText('Connected')).toBeVisible();
+
+    // ADF/XML lead delivery: set the CRM's address, then turn it off again.
+    const delivery = page.getByRole('form', { name: 'Lead delivery (ADF/XML)' });
+    await delivery.getByLabel('CRM lead address').fill('leads@crm.example.com');
+    await delivery.getByRole('button', { name: 'Save' }).click();
+    await expect(delivery.getByRole('status')).toHaveText('Saved.');
+    await delivery.getByLabel('CRM lead address').fill('');
+    await delivery.getByRole('button', { name: 'Save' }).click();
+    await expect(delivery.getByRole('status')).toHaveText('Saved.');
   });
 
   test('AI Activity in French', async ({ page }) => {

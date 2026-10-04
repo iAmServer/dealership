@@ -53,6 +53,8 @@ export interface IntegrationsResponse {
   providers: IntegrationProviderInfo[];
   /** False without a master key: providers that need credentials can't be saved. */
   canStoreCredentials: boolean;
+  /** ADF/XML lead delivery by email to the CRM (Stage 11.6); off without an address. */
+  leadDelivery: { adfEmail?: string };
 }
 
 export interface UpdateIntegrationRequest {

@@ -41,6 +41,10 @@ const aiKeyEnv = {
 const notificationEnv = {
   TWILIO_ACCOUNT_SID: optional,
   TWILIO_AUTH_TOKEN: optional,
+  /** Email (Stage 11.6, ADF/XML leads): SMTP when set, e.g. `smtps://user:pass@smtp.example.com`. */
+  SMTP_URL: optional,
+  /** The sender when a dealership has no email address of its own. */
+  EMAIL_FROM: z.string().default('no-reply@dealership.local'),
 };
 
 export const workerEnvSchema = z.object({

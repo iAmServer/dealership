@@ -502,3 +502,20 @@ time zone, and API errors as codes rather than English text.
 - **Outages:** a provider `UNAVAILABLE`/`NOT_IMPLEMENTED` error becomes the tool code `UNAVAILABLE`
   with an immediate handoff (`ToolExecutor` `mapError`), so the assistant never answers from
   anything else.
+
+## ADF/XML lead delivery (Stage 11.6)
+
+- **Delivery:** with `Dealership.adfLeadEmail` set (Settings → Integrations →
+  `PUT /integrations/lead-delivery`), `LeadDeliveryService` emails every lead the assistant creates
+  (`status="new"`) or updates (`status="resend"`) to the CRM as ADF 1.0. It works with almost any
+  dealer CRM, with no partner program.
+  - It is delivery-only: lookups still use the dealership's CRM provider.
+- **Format:** `buildAdfLead` (`@dealership/integrations`) escapes every value, keeps UTF-8 accents, and
+  states the customer's preferred language in the comments.
+  - `validateAdf` checks the XML is well-formed and that the prospect has what ADF 1.0 requires. An
+    invalid document is logged and never sent.
+- **Queue:** messages go through the `notifications` queue as internal email (`Notification.internal`).
+  - Customer consent, quiet hours and limits don't apply to the dealership's own CRM.
+  - Retries apply. The idempotency key hashes the content, so the same lead information is sent once.
+  - The XML is the body and also `lead.xml`.
+  - The worker sends email through SMTP (`SMTP_URL`, `SmtpEmailProvider`) or the mock.

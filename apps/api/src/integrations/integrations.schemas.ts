@@ -18,3 +18,7 @@ export const updateIntegrationSchema = z
   }));
 
 export type UpdateIntegrationInput = z.infer<typeof updateIntegrationSchema>;
+
+export const updateLeadDeliverySchema = z
+  .object({ adfEmail: z.email().max(254).nullable() })
+  .strict();

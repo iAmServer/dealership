@@ -1,5 +1,11 @@
 import { decideDelivery, impliedConsentExpiry, inboundKeyword } from '@dealership/config';
-import type { ConsentSource, NotificationChannel, NotificationProvider } from '@dealership/types';
+import type {
+  ConsentSource,
+  DeliveryDecision,
+  NotificationChannel,
+  NotificationProvider,
+  SendEmailRequest,
+} from '@dealership/types';
 import { isAfter, subDays } from 'date-fns';
 import type { Notification, PrismaClient } from './generated/prisma/client.js';
 
@@ -9,7 +15,8 @@ type Db = Pick<
 >;
 
 export interface NotificationInput {
-  customerId: string;
+  /** The customer it's for (or about, for an internal message). */
+  customerId?: string;
   channel: NotificationChannel;
   body: string;
   subject?: string;
@@ -17,6 +24,12 @@ export interface NotificationInput {
   purpose: string;
   /** The same key never produces a second message (e.g. `lead:<id>:new-lead:1`). */
   idempotencyKey: string;
+  /**
+   * To the dealership's own systems at `to` (e.g. an ADF/XML lead to its CRM): no
+   * customer consent, quiet hours or limits apply (Stage 11.6).
+   */
+  internal?: { to: string };
+  attachments?: { filename: string; contentType: string; content: string }[];
 }
 
 /**
@@ -32,15 +45,15 @@ export async function createNotification(
     where: { dealershipId_idempotencyKey: { dealershipId, idempotencyKey: input.idempotencyKey } },
   });
   if (existing) return { notification: existing, created: false };
-  const customer = await db.customer.findUniqueOrThrow({
-    where: { dealershipId_id: { dealershipId, id: input.customerId } },
-  });
-  const to = input.channel === 'SMS' ? customer.phone : customer.email;
+  const { internal, attachments, ...fields } = input;
+  const to = internal ? internal.to : await customerAddress(db, dealershipId, input);
   try {
     const notification = await db.notification.create({
       data: {
         dealershipId,
-        ...input,
+        ...fields,
+        internal: !!internal,
+        ...(attachments && { attachments }),
         to: to ?? '',
         // Nowhere to send it: kept, so the attempt is visible, but never queued.
         ...(!to && { status: 'BLOCKED', blockReason: 'NO_ADDRESS' }),
@@ -57,6 +70,14 @@ export async function createNotification(
     });
     return { notification, created: false };
   }
+}
+
+async function customerAddress(db: Db, dealershipId: string, input: NotificationInput) {
+  if (!input.customerId) return null;
+  const customer = await db.customer.findUniqueOrThrow({
+    where: { dealershipId_id: { dealershipId, id: input.customerId } },
+  });
+  return input.channel === 'SMS' ? customer.phone : customer.email;
 }
 
 export type DeliveryOutcome =
@@ -84,16 +105,19 @@ export async function deliverNotification(
         })
       : null,
     db.notification.count({
-      where: { dealershipId, customerId, channel, status: 'SENT', sentAt: { gt: subDays(now, 1) } },
+      where: {
+        dealershipId,
+        customerId,
+        channel,
+        internal: false,
+        status: 'SENT',
+        sentAt: { gt: subDays(now, 1) },
+      },
     }),
   ]);
-  const decision = decideDelivery({
-    channel,
-    consent,
-    now,
-    timeZone: dealership.timeZone,
-    sentLastDay,
-  });
+  const decision: DeliveryDecision = notification.internal
+    ? { action: 'SEND' }
+    : decideDelivery({ channel, consent, now, timeZone: dealership.timeZone, sentLastDay });
   if (decision.action === 'BLOCK') {
     await settle(db, notificationId, { status: 'BLOCKED', blockReason: decision.reason });
     return { status: 'BLOCKED' };
@@ -124,9 +148,15 @@ async function send(
     if (!dealership.smsNumber) throw new Error('The dealership has no SMS number');
     return provider.sendSMS({ to, from: dealership.smsNumber, body, idempotencyKey });
   }
-  if (!provider.sendEmail || !dealership.email) throw new Error('Email is not configured');
-  const subject = notification.subject ?? '';
-  return provider.sendEmail({ to, from: dealership.email, subject, body, idempotencyKey });
+  if (!provider.sendEmail) throw new Error('Email is not configured');
+  return provider.sendEmail({
+    to,
+    from: dealership.email ?? undefined,
+    subject: notification.subject ?? '',
+    body,
+    attachments: (notification.attachments as SendEmailRequest['attachments']) ?? undefined,
+    idempotencyKey,
+  });
 }
 
 /** Only a still-queued message changes, so a late retry can't overwrite a final state. */

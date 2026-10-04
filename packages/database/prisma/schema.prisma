@@ -209,6 +209,8 @@ model Dealership {
   postalCode       String?
   /// The number SMS go out from (Stage 9.1); inbound replies to it (STOP/ARRÊT) find the dealership.
   smsNumber        String?    @unique
+  /// The CRM's lead intake address: every lead the assistant creates or updates is sent there as ADF/XML (Stage 11.6).
+  adfLeadEmail     String?
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
@@ -929,6 +931,11 @@ model Notification {
   /// What it's for, e.g. `follow-up.new-lead` or `appointment.reminder`.
   purpose           String
   idempotencyKey    String
+  /// To the dealership's own systems (e.g. an ADF/XML lead to its CRM), not a customer: consent,
+  /// quiet hours and customer limits don't apply.
+  internal          Boolean             @default(false)
+  /// `[{ filename, contentType, content }]` for email.
+  attachments       Json?
   status            NotificationStatus  @default(QUEUED)
   blockReason       String?
   error             String?

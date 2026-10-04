@@ -13,6 +13,7 @@ import { InventoryService } from '../inventory/inventory.service.js';
 import { LeadWorkflowService } from '../leads/lead-workflow.service.js';
 import { grantImpliedConsent } from '@dealership/database';
 import { FollowUpsService } from '../follow-ups/follow-ups.service.js';
+import { LeadDeliveryService } from '../notifications/lead-delivery.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /** The AI assistant acts without a user: lead history records it as `AI`. */
@@ -32,6 +33,7 @@ export class SalesToolsService {
     private readonly workflow: LeadWorkflowService,
     private readonly inventory: InventoryService,
     private readonly followUps: FollowUpsService,
+    private readonly leadDelivery: LeadDeliveryService,
   ) {}
 
   /** The conversation's customer, else the one with this contact, else a new customer. */
@@ -81,6 +83,11 @@ export class SalesToolsService {
             AI,
           )
           .then((lead) => ({ leadId: lead.id, customerId, status: lead.status, created: true }));
+    await this.leadDelivery.deliver(
+      dealershipId,
+      captured.leadId,
+      captured.created ? 'new' : 'resend',
+    );
     if (input.wantsQuote)
       await this.followUps.trigger(dealershipId, {
         trigger: 'QUOTE_REQUESTED',
@@ -106,7 +113,10 @@ export class SalesToolsService {
   async update(context: ToolContext, input: LeadChange): Promise<CapturedLead | null> {
     if (input.vehicleId) await this.assertVehicle(context.dealershipId, input.vehicleId);
     const lead = await this.openLead(context.dealershipId, context);
-    return lead ? { ...(await this.change(context, lead, input)), created: false } : null;
+    if (!lead) return null;
+    const changed = await this.change(context, lead, input);
+    await this.leadDelivery.deliver(context.dealershipId, lead.id, 'resend');
+    return { ...changed, created: false };
   }
 
   private async change(
