@@ -32,7 +32,7 @@ export class BookingService {
   async book(
     dealershipId: string,
     input: BookAppointmentInput,
-    principal: AuthPrincipal,
+    principal: AuthPrincipal | null,
   ): Promise<AppointmentListItem> {
     assertMayBook(principal, input.type);
     const provider = await this.providers.forDealership(dealershipId);
@@ -87,10 +87,20 @@ export class BookingService {
   }
 }
 
-/** Sales staff may book test drives (`test_drives:create`); everything else needs `appointments:manage`. */
-export function assertMayBook(principal: AuthPrincipal, type: BookAppointmentInput['type']): void {
-  if (hasPermission(principal.role, 'appointments:manage')) return;
-  if (type === 'TEST_DRIVE' && hasPermission(principal.role, 'test_drives:create')) return;
+/**
+ * Sales staff may book test drives (`test_drives:create`); everything else needs
+ * `appointments:manage`. The AI assistant (`null`) books test drives and sales
+ * visits only; service bookings arrive with the service agent.
+ */
+export function assertMayBook(
+  principal: AuthPrincipal | null,
+  type: BookAppointmentInput['type'],
+): void {
+  const allowed = principal
+    ? hasPermission(principal.role, 'appointments:manage') ||
+      (type === 'TEST_DRIVE' && hasPermission(principal.role, 'test_drives:create'))
+    : type === 'TEST_DRIVE' || type === 'SALES_VISIT';
+  if (allowed) return;
   throw new ForbiddenException(
     apiError('AUTH_FORBIDDEN', 'You do not have permission to book this appointment'),
   );

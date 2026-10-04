@@ -131,10 +131,10 @@ export class ToolExecutor {
   /** What the model sees: name, description and the input schema only, never the context. */
   definitions(): ToolDefinition[] {
     return [...this.tools.values()].map((tool) => {
-      const { $schema: _ignored, ...parameters } = z.toJSONSchema(tool.input.strict()) as Record<
-        string,
-        unknown
-      >;
+      const { $schema: _ignored, ...parameters } = z.toJSONSchema(tool.input.strict(), {
+        // What the model sends, before transforms such as phone normalization.
+        io: 'input',
+      }) as Record<string, unknown>;
       return {
         type: 'function',
         function: { name: tool.name, description: tool.description, parameters },
@@ -209,6 +209,9 @@ export class ToolExecutor {
           context,
           services: this.options.services,
           signal: controller.signal,
+          // The session's own context object, so the update lasts for the rest of the run.
+          remember: ({ customerId, leadId }) =>
+            Object.assign(context, customerId && { customerId }, leadId && { leadId }),
         }),
         timeout,
       ]);

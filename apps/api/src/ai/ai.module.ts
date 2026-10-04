@@ -12,7 +12,10 @@ import type { BaseCheckpointSaver } from '@langchain/langgraph';
 import { API_ENV } from '../config/api-env.js';
 import { createAIRunRecorder, createToolCallRecorder } from '@dealership/database';
 import { DealershipsModule } from '../dealerships/dealerships.module.js';
+import { AppointmentsModule } from '../appointments/appointments.module.js';
+import { CustomersModule } from '../customers/customers.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
+import { LeadsModule } from '../leads/leads.module.js';
 import { KnowledgeModule } from '../knowledge/knowledge.module.js';
 import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -25,11 +28,20 @@ import {
   ORCHESTRATOR,
   TOOL_EXECUTOR,
 } from './ai.tokens.js';
+import { SalesToolsService } from './sales-tools.service.js';
 import { ApiToolServices } from './tool-services.js';
 
 /** AI runtime shared by the agents: model settings, tools, run recording, checkpoints and the orchestrator. */
 @Module({
-  imports: [DealershipsModule, SchedulingModule, KnowledgeModule, InventoryModule],
+  imports: [
+    DealershipsModule,
+    SchedulingModule,
+    KnowledgeModule,
+    InventoryModule,
+    CustomersModule,
+    LeadsModule,
+    AppointmentsModule,
+  ],
   controllers: [AISettingsController],
   providers: [
     AISettingsService,
@@ -38,6 +50,7 @@ import { ApiToolServices } from './tool-services.js';
       inject: [PrismaService],
       useFactory: (prisma: PrismaService) => createAIRunRecorder(prisma),
     },
+    SalesToolsService,
     ApiToolServices,
     {
       provide: TOOL_EXECUTOR,

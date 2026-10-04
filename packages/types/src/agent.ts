@@ -149,6 +149,7 @@ export interface HandoffSummary {
   recommendedDepartment: HandoffDepartment;
   intent?: string;
   customerId?: string;
+  leadId?: string;
   vehicleId?: string;
   conversationSummary: string;
   informationCollected: Record<string, unknown>;

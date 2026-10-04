@@ -13,6 +13,7 @@ export const RESERVED_ARGUMENTS = [
   'tenantId',
   'conversationId',
   'customerId',
+  'leadId',
 ] as const;
 
 export interface ToolInvocation {
@@ -20,6 +21,11 @@ export interface ToolInvocation {
   services: ToolServices;
   /** Aborted when the call times out. */
   signal: AbortSignal;
+  /**
+   * Keeps the customer or lead a tool identified or created for the rest of the
+   * run (later tools read them from `context`). Only tools set these, never the model.
+   */
+  remember(update: Pick<ToolContext, 'customerId' | 'leadId'>): void;
 }
 
 export interface Tool<Input extends z.ZodObject = z.ZodObject, Output = unknown> {

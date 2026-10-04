@@ -112,6 +112,7 @@ describe('prompts', () => {
     'orchestrator.router@v1': '7ab81bb583a627ff',
     'agent.sales@v1': 'd90f1d897a78515f',
     'agent.sales@v2': '7e8b9927e3b509b0',
+    'agent.sales@v3': '0af84f2ef70d68ac',
     'sales.requirements@v1': 'df282ddabc14f858',
     'agent.service@v1': 'b2114e3f895d81d6',
     'agent.reception@v1': '941915b1e681e36e',

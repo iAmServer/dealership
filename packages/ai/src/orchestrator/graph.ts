@@ -50,6 +50,7 @@ function languageNode(state: DealershipAgentStateType, config: RunnableConfig) {
     response: undefined,
     requiresHuman: false,
     handoffReason: undefined,
+    handoffDepartment: undefined,
     handoffSummary: undefined,
   };
 }
@@ -149,9 +150,13 @@ async function handoffNode(state: DealershipAgentStateType, config: RunnableConf
     locale: runtime.staffLocale,
     customerLocale: state.locale,
     reason,
-    recommendedDepartment: reason === 'FINANCE' ? 'FINANCE' : DEPARTMENT[intent],
+    recommendedDepartment:
+      reason === 'FINANCE'
+        ? 'FINANCE'
+        : ((state.handoffDepartment as HandoffDepartment | undefined) ?? DEPARTMENT[intent]),
     intent: state.intent,
     customerId: state.customerId,
+    leadId: state.leadId,
     vehicleId: state.vehicleId,
     conversationSummary: await summarize(state, runtime, config),
     informationCollected: state.collectedInformation,

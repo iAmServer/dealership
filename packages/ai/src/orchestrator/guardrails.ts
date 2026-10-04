@@ -9,6 +9,7 @@ export const ACTION_TOOLS = new Set([
   'updateLead',
   'createServiceRequest',
 ]);
+const BOOKING_TOOLS = new Set(['createAppointment']);
 
 export type GuardrailViolation =
   'UNBACKED_PRICE' | 'UNBACKED_AVAILABILITY' | 'UNCONFIRMED_ACTION' | 'PROMPT_LEAK';
@@ -30,12 +31,19 @@ const SAYS_AVAILABLE = [
 ];
 /** "no longer available", "n'est plus disponible": a correct statement about a sold vehicle. */
 const NEGATED = /\b(not|no longer|isn['’]t|aren['’]t|plus|pas|non)[\s-]*(\S+\s+)?$/i;
-const CONFIRMED_ACTION = [
-  /\b(i(’|')?ve|i have) (booked|scheduled|reserved|confirmed|created)\b/i,
-  /\byour (appointment|test drive|booking|reservation|request) (is|has been) (booked|confirmed|scheduled|created)\b/i,
+/** "It's booked": needs a successful createAppointment, not just any action. */
+const CLAIMS_BOOKING = [
+  /\b(i(’|')?ve|i have) (booked|scheduled|reserved)\b/i,
+  /\byour (appointment|test drive|visit|booking|reservation) (is|has been) (booked|confirmed|scheduled)\b/i,
   // No trailing \b here: in JS regex an accented final letter ("é") isn't a word character.
-  /\bj(’|')ai (réservé|confirmé|planifié|créé|fixé)/i,
-  /\bvotre (rendez-vous|essai routier|réservation|demande) (est|a été) (confirmée?|réservée?|planifiée?|créée?)/i,
+  /\bj(’|')ai (réservé|planifié|fixé)/i,
+  /\bvotre (rendez-vous|essai routier|visite|réservation) (est|a été) (confirmée?|réservée?|planifiée?)/i,
+];
+const CLAIMS_ACTION = [
+  /\b(i(’|')?ve|i have) (confirmed|created)\b/i,
+  /\byour (request|file) (is|has been) (confirmed|created)\b/i,
+  /\bj(’|')ai (confirmé|créé)/i,
+  /\bvotre (demande|dossier) (est|a été) (confirmée?|créée?|confirmé|créé)/i,
 ];
 
 /** The integer part of an amount, whatever the format: "$24,999.00", "24 999,00 $" → "24999". */
@@ -166,9 +174,11 @@ export function checkReply(
     return 'UNBACKED_AVAILABILITY';
   if (callsUnavailableAvailable(reply, turnResults)) return 'UNBACKED_AVAILABILITY';
   if (
-    CONFIRMED_ACTION.some((pattern) => pattern.test(reply)) &&
-    !succeeded(turnResults, ACTION_TOOLS)
+    CLAIMS_BOOKING.some((pattern) => pattern.test(reply)) &&
+    !succeeded(turnResults, BOOKING_TOOLS)
   )
+    return 'UNCONFIRMED_ACTION';
+  if (CLAIMS_ACTION.some((pattern) => pattern.test(reply)) && !succeeded(turnResults, ACTION_TOOLS))
     return 'UNCONFIRMED_ACTION';
   return undefined;
 }

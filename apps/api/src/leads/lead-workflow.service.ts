@@ -12,7 +12,8 @@ import { LeadsService } from './leads.service.js';
 
 /**
  * Lead changes: validates the lifecycle and assignment rules, writes through the
- * dealership provider (the CRM of record), then records the history.
+ * dealership provider (the CRM of record), then records the history. A `null`
+ * principal is the AI assistant, which never assigns leads.
  */
 @Injectable()
 export class LeadWorkflowService {
@@ -26,13 +27,13 @@ export class LeadWorkflowService {
   async create(
     dealershipId: string,
     input: CreateLeadInput,
-    principal: AuthPrincipal,
+    principal: AuthPrincipal | null,
   ): Promise<LeadListItem> {
-    assertMayAssign(principal, null, input.assignedUserId);
+    this.assertMayAssign(principal, null, input.assignedUserId);
     if (input.assignedUserId) await this.assertAssignable(dealershipId, input.assignedUserId);
     const provider = await this.providers.forDealership(dealershipId);
     const lead = await provider.createLead(input);
-    await this.activities.record(dealershipId, lead.id, principal.userId, [
+    await this.activities.record(dealershipId, lead.id, principal?.userId ?? null, [
       { type: 'CREATED', toValue: lead.status },
       ...(lead.assignedUserId ? [{ type: 'ASSIGNED' as const, toValue: lead.assignedUserId }] : []),
     ]);
@@ -43,7 +44,7 @@ export class LeadWorkflowService {
     dealershipId: string,
     leadId: string,
     input: UpdateLeadInput,
-    principal: AuthPrincipal,
+    principal: AuthPrincipal | null,
   ): Promise<LeadListItem> {
     const current = await this.prisma.lead.findFirst({ where: { id: leadId, dealershipId } });
     if (!current) throw notFound('Lead');
@@ -60,12 +61,17 @@ export class LeadWorkflowService {
       );
     }
     if (input.assignedUserId !== undefined) {
-      assertMayAssign(principal, current.assignedUserId, input.assignedUserId);
+      this.assertMayAssign(principal, current.assignedUserId, input.assignedUserId);
       if (input.assignedUserId) await this.assertAssignable(dealershipId, input.assignedUserId);
     }
     const provider = await this.providers.forDealership(dealershipId);
     await provider.updateLead(leadId, input);
-    await this.activities.record(dealershipId, leadId, principal.userId, changes(current, input));
+    await this.activities.record(
+      dealershipId,
+      leadId,
+      principal?.userId ?? null,
+      changes(current, input),
+    );
     return this.leads.get(dealershipId, leadId);
   }
 
@@ -73,14 +79,26 @@ export class LeadWorkflowService {
     dealershipId: string,
     leadId: string,
     note: string,
-    principal: AuthPrincipal,
+    principal: AuthPrincipal | null,
   ): Promise<LeadActivity> {
     await this.leads.get(dealershipId, leadId);
-    await this.activities.record(dealershipId, leadId, principal.userId, [
+    await this.activities.record(dealershipId, leadId, principal?.userId ?? null, [
       { type: 'NOTE_ADDED', note },
     ]);
     const [latest] = await this.activities.list(dealershipId, leadId);
     return latest!;
+  }
+
+  private assertMayAssign(
+    principal: AuthPrincipal | null,
+    current: string | null | undefined,
+    next: string | null | undefined,
+  ): void {
+    if (principal) assertMayAssign(principal, current, next);
+    else if (next !== undefined && next !== current)
+      throw new BadRequestException(
+        apiError('VALIDATION_FAILED', 'The assistant cannot assign leads'),
+      );
   }
 
   /** Leads go to active sales staff of the same dealership. */
