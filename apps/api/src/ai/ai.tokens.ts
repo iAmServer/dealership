@@ -10,5 +10,8 @@ export const CHECKPOINTER = Symbol('CHECKPOINTER');
 /** The compiled orchestrator graph (Stage 4.3). */
 export const ORCHESTRATOR = Symbol('ORCHESTRATOR');
 
+/** Circuit breaker per dealership and provider for the backup model (Stage 8.5). */
+export const MODEL_BREAKER = Symbol('MODEL_BREAKER');
+
 /** Builds a dealership's chat model from its settings; tests replace it with a scripted model. */
 export const CHAT_MODEL_FACTORY = Symbol('CHAT_MODEL_FACTORY');

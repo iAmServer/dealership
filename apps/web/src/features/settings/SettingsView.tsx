@@ -8,6 +8,7 @@ import { useApiQuery } from '@/hooks/useApiQuery';
 import { useCan } from '@/hooks/useCan';
 import { AgentModelsForm } from './AgentModelsForm';
 import { AISettingsForm } from './AISettingsForm';
+import { BackupModelForm } from './BackupModelForm';
 import { EscalationSettingsForm } from './EscalationSettingsForm';
 import { IntegrationsStatus } from './IntegrationsStatus';
 import { UsersSettings } from './UsersSettings';
@@ -23,6 +24,7 @@ export function SettingsView() {
         {(data) => (
           <>
             <AISettingsForm data={data} />
+            <BackupModelForm data={data} />
             <AgentModelsForm data={data} />
           </>
         )}

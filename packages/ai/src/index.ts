@@ -80,6 +80,13 @@ export {
   storedAgentOverrides,
   type AIProviderKeys,
 } from './models/chat-model.js';
+export {
+  fallbackReason,
+  FallbackChatModel,
+  ModelCircuitBreaker,
+  type CircuitBreakerOptions,
+  type FallbackModelOptions,
+} from './models/fallback.js';
 export { CHECKPOINT_SCHEMA, createCheckpointer } from './agent/checkpointer.js';
 export { withAIRun, type RunContext } from './observability/run.js';
 export { TokenUsageCollector } from './observability/usage.js';

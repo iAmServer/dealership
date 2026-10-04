@@ -195,6 +195,14 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
     `resolveAgentModels` falls back to the default for an override whose provider has no key or whose model
     left the catalog. The turn passes `runtime.modelFor(agent)` and each node calls `modelOf(runtime, agent)`.
     The AIRun is attributed to the agent that answered and its model (`run.attribute`).
+  - Backup model (Stage 8.5): `AISettings.backupProvider`/`backupModel`, from another provider than the
+    default. The turn wraps each agent's model in `FallbackChatModel`, which switches to the backup on 429,
+    5xx, timeouts, connection errors or a missing key (`fallbackReason`), never on 4xx validation errors or
+    a refusal. `ModelCircuitBreaker` (per dealership and provider, in memory per API process) opens after 3
+    consecutive failures and sends calls straight to the backup for 60 s; then the primary is tried again.
+    Each switch is a `model.fallback` AgentEvent (`{ agent, reason, from, to }`), counted in
+    `DailyMetric.modelFallbacks` and shown on AI Activity. A run that answered on the backup is attributed
+    to the backup model.
   - Embeddings always use OpenAI, whichever chat model a dealership picks, so vectors stay compatible.
 - **Tools** (ADR-0005): typed definitions with zod input schemas. The model sees only the input schema;
   `ToolContext` carries the dealership. `ToolExecutor` refuses tenant arguments, validates before any

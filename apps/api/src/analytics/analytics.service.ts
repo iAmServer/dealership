@@ -11,6 +11,7 @@ const COUNTED = [
   'failedRuns',
   'totalTokens',
   'guardrailBlocks',
+  'modelFallbacks',
   'leadsCreated',
   'leadsByAssistant',
   'appointments',

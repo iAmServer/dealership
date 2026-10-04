@@ -38,12 +38,14 @@ describe('daily metrics (integration — needs a migrated database)', () => {
         },
       });
       await tx.agentEvent.createMany({
-        data: ['handoff.requested', 'guardrail.blocked', 'guardrail.blocked'].map((type) => ({
-          dealershipId,
-          aiRunId: run.id,
-          type,
-          createdAt: inside,
-        })),
+        data: ['handoff.requested', 'guardrail.blocked', 'guardrail.blocked', 'model.fallback'].map(
+          (type) => ({
+            dealershipId,
+            aiRunId: run.id,
+            type,
+            createdAt: inside,
+          }),
+        ),
       });
 
       const metrics = await rollUpDailyMetrics(tx, dealershipId, '2026-07-01', 'America/Moncton');
@@ -55,6 +57,7 @@ describe('daily metrics (integration — needs a migrated database)', () => {
         avgLatencyMs: 500,
         handoffs: 1,
         guardrailBlocks: 2,
+        modelFallbacks: 1,
       });
       await rollUpDailyMetrics(tx, dealershipId, '2026-07-01', 'America/Moncton');
       expect(await tx.dailyMetric.findMany({ where: { dealershipId } })).toEqual([

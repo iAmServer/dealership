@@ -11,6 +11,8 @@ export interface DailyMetrics {
   totalTokens: number;
   avgLatencyMs?: number;
   guardrailBlocks: number;
+  /** Model calls answered by the backup provider (Stage 8.5). */
+  modelFallbacks: number;
   leadsCreated: number;
   leadsByAssistant: number;
   appointments: number;

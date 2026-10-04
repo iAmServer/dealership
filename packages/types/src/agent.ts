@@ -123,6 +123,8 @@ export type AgentModelOverrides = Partial<Record<AgentName, AgentModelOverride>>
 export interface AISettingsResponse {
   settings: AIModelSettings;
   agentModels: AgentModelOverrides;
+  /** Used when the chosen model's provider is down, rate-limited or has no key (Stage 8.5). */
+  backup: AgentModelOverride | null;
   /** Every provider, and whether it can be used on this platform. */
   providers: AIProviderStatus[];
   /** Models a dealership may choose from, across providers. */
@@ -134,7 +136,27 @@ export interface AISettingsResponse {
 export type UpdateAISettingsRequest = Partial<AIModelSettings> & {
   /** `null` removes an agent's override. */
   agentModels?: Partial<Record<AgentName, AgentModelOverride | null>>;
+  /** `null` removes the backup model. */
+  backup?: AgentModelOverride | null;
 };
+
+/** The models a run uses: each agent's, and the backup (null when none is usable). */
+export interface ResolvedAIModels {
+  agents: Record<AgentName, AIModelSettings>;
+  backup: AIModelSettings | null;
+}
+
+/** Why a call went to the backup model instead of the chosen one. */
+export type ModelFallbackReason =
+  'RATE_LIMITED' | 'PROVIDER_ERROR' | 'TIMEOUT' | 'CONNECTION' | 'MISSING_KEY' | 'CIRCUIT_OPEN';
+
+/** Payload of a `model.fallback` AgentEvent. Models are `provider:model`. */
+export interface ModelFallback {
+  agent: AgentName;
+  reason: ModelFallbackReason;
+  from: string;
+  to: string;
+}
 
 /** Why a conversation goes to a person (SPEC §27). */
 export type HandoffReason =
