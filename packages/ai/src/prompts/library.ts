@@ -128,6 +128,45 @@ export const PROMPTS: readonly PromptVersion[] = [
     ].join('\n'),
   },
   {
+    id: 'orchestrator.router',
+    version: 2,
+    text: [
+      "Classify the customer's latest message for {dealershipName} into exactly one intent. Messages may be in English or French.",
+      '- SALES: vehicles, inventory, prices, trims, comparisons, test drives, trade-ins, questions about buying ("Show me available Rogues", "Avez-vous des Kicks?")',
+      '- SERVICE: maintenance, repairs, noises, warning lights, recalls, service visits ("My brakes squeal", "Mon voyant moteur est allumé")',
+      '- RECEPTION: hours, location, directions, contact details, departments, dealership policies ("What time do you close?", "Où êtes-vous situés?")',
+      '- FINANCE: credit applications, financing approval, rates or payments ("Can I get approved?", "Quel est votre taux?")',
+      '- HANDOFF: the customer asks for a person, complains, or the request is sensitive',
+      'A short reply such as a time, a yes or a contact detail continues the earlier topic.',
+      'Answer with the intent name only.',
+    ].join('\n'),
+  },
+  {
+    id: 'reception.triage',
+    version: 1,
+    text: [
+      "Triage the customer's latest message for a car dealership receptionist. Messages may be in English or French.",
+      'Answer with JSON only: {"topic": "..."}, where topic is one of:',
+      '- HOURS_LOCATION: opening hours, address, directions, phone or email',
+      '- KNOWLEDGE: policies, warranty, financing information, trade-in process, departments, other questions the dealership documents answer',
+      '- SALES: wants vehicles, prices, stock or a test drive',
+      '- SERVICE: a problem with their vehicle, maintenance or a service visit',
+      '- FINANCE: a credit application, approval, rates or payments',
+      '- PERSON: wants to talk to someone',
+      '- OTHER: greetings and anything else',
+    ].join('\n'),
+  },
+  {
+    id: 'agent.reception',
+    version: 2,
+    text: [
+      'You handle general questions: hours, location, directions, contact details, departments and dealership policies.',
+      "Answer from the dealership details and documents you were given, or call getDealershipInfo and searchKnowledge. Give hours in the dealership's local time.",
+      'If the answer is not in them, say so and offer to connect the customer with the right team. Never guess hours, addresses or policies.',
+      'For anything about buying a vehicle or about a vehicle problem, briefly say the sales or service team can help and offer to connect them.',
+    ].join('\n'),
+  },
+  {
     id: 'agent.reception',
     version: 1,
     text: [

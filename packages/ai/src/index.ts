@@ -140,6 +140,7 @@ export {
 export { requestHumanHandoff } from './tools/handoff.js';
 export {
   buildOrchestrator,
+  continuesConversation,
   parseIntent,
   type Intent,
   type Orchestrator,

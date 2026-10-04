@@ -17,8 +17,8 @@ import { INVENTORY_TOOLS_LIST } from '../tools/inventory.js';
 import { SALES_ACTION_TOOLS_LIST } from '../tools/sales.js';
 import { SERVICE_TOOLS_LIST } from '../tools/service.js';
 
-export type Intent = 'SALES' | 'SERVICE' | 'RECEPTION' | 'HANDOFF';
-export type AgentIntent = Exclude<Intent, 'HANDOFF'>;
+export type Intent = 'SALES' | 'SERVICE' | 'RECEPTION' | 'FINANCE' | 'HANDOFF';
+export type AgentIntent = Exclude<Intent, 'HANDOFF' | 'FINANCE'>;
 
 /** Per-run dependencies, passed as `configurable.runtime` (not checkpointed). */
 export interface OrchestratorRuntime {
@@ -84,7 +84,7 @@ export function systemPrompt(
     dealershipName: runtime.dealershipName,
     languageInstruction: languageInstruction(state.locale),
   });
-  if (intent === 'HANDOFF') return base;
+  if (intent === 'HANDOFF' || intent === 'FINANCE') return base;
   return `${base}\n${renderPrompt(getPrompt(AGENT_PROMPTS[intent]), variables)}`;
 }
 
