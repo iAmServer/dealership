@@ -14,6 +14,15 @@ const knowledgeEnv = {
   PINECONE_API_KEY: optional,
   PINECONE_INDEX: optional,
   PINECONE_NAMESPACE: optional,
+  /**
+   * Who turns documents into vectors: `openai` (text-embedding-3-small, 1536 dimensions)
+   * or `pinecone` (multilingual-e5-large, 1024). Default: OpenAI when OPENAI_API_KEY is
+   * set, otherwise Pinecone. The Pinecone index's dimension must match.
+   */
+  EMBEDDINGS_PROVIDER: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim()) || undefined,
+    z.enum(['openai', 'pinecone']).optional(),
+  ),
   /** Chat providers a dealership can pick (OPENAI_API_KEY above also serves chat). Each is optional. */
   ANTHROPIC_API_KEY: optional,
   GROQ_API_KEY: optional,

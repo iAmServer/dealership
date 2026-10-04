@@ -18,16 +18,15 @@ export interface VectorStoreConfig extends EmbeddingsConfig {
 export type VectorStoreFactory = (dealershipId: string) => VectorStore;
 
 /**
- * Pinecone when configured. Otherwise, for development and tests only, a file-
+ * Pinecone when configured (its own embeddings unless OpenAI is set up, so never
+ * the offline stand-in). Otherwise, for development and tests only, a file-
  * backed store (when `localDirectory` is set) or an in-memory one. Each call
  * returns a store bound to one dealership.
  */
 export function createVectorStoreFactory(config: VectorStoreConfig): VectorStoreFactory {
   const usePinecone = Boolean(config.pineconeApiKey && config.pineconeIndex);
-  if (config.requirePinecone && (!usePinecone || !config.openAiApiKey)) {
-    throw new VectorStoreError(
-      'Production needs PINECONE_API_KEY, PINECONE_INDEX and OPENAI_API_KEY',
-    );
+  if (config.requirePinecone && !usePinecone) {
+    throw new VectorStoreError('Production needs PINECONE_API_KEY and PINECONE_INDEX');
   }
   const embeddings = createEmbeddings(config);
   if (usePinecone) {

@@ -1,5 +1,11 @@
 export {
+  DEFAULT_PINECONE_EMBEDDING_MODEL,
+  PineconeEmbeddings,
+} from './rag/embeddings/pinecone-embeddings.js';
+export {
   createEmbeddings,
+  embeddingsProviderOf,
+  type EmbeddingsProvider,
   DEFAULT_EMBEDDING_MODEL,
   type EmbeddingsConfig,
 } from './rag/embeddings/create-embeddings.js';

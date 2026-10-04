@@ -183,7 +183,7 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
   (Gemini) and Mistral, all through LangChain's chat-model interface. Models come from a fixed catalog
   (`AI_MODEL_CATALOG`, `@dealership/config`) that records what each one supports. OpenAI, Anthropic and
   Groq are the main providers (`main: true`), listed first; Groq defaults to GPT-OSS 120B (GPT-OSS 20B is
-  the fast option). Embeddings always use OpenAI, whatever chat provider is chosen.
+  the fast option). Embeddings don't depend on the chat provider (see below).
   - API keys are platform-level env vars (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`,
     `GOOGLE_API_KEY`, `MISTRAL_API_KEY`). A provider without a key is listed as unavailable and can't be
     selected.
@@ -215,7 +215,10 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
     `AIKeysService.keysFor`: the dealership's key over the platform's, and the platform's only when
     `ALLOW_PLATFORM_AI_KEYS` is true. A 401/403 marks the key `INVALID` and falls back (`KEY_REJECTED`).
     AI Activity reports runs and tokens per provider (`usageByProvider`) for billing.
-  - Embeddings always use OpenAI, whichever chat model a dealership picks, so vectors stay compatible.
+  - Embeddings are platform-wide, whichever chat model a dealership picks, so vectors stay compatible:
+    OpenAI `text-embedding-3-small` (1536 dimensions) or Pinecone's hosted `multilingual-e5-large`
+    (1024), chosen by `EMBEDDINGS_PROVIDER` (default: OpenAI when it has a key, otherwise Pinecone).
+    With Pinecone set up, the offline stand-in is never used. Switching provider means a new index.
 - **Tools** (ADR-0005): typed definitions with zod input schemas. The model sees only the input schema;
   `ToolContext` carries the dealership. `ToolExecutor` refuses tenant arguments, validates before any
   service runs, times out, normalizes errors to codes and records a `ToolCall`. It counts failures toward
