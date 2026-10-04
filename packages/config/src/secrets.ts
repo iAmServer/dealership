@@ -127,3 +127,13 @@ export class SecretBox {
     };
   }
 }
+
+/** The box for the configured master keys, or null when none are set (dealership secrets are off). */
+export function secretBoxFromEnv(env: {
+  SECRETS_MASTER_KEYS?: string;
+  SECRETS_ACTIVE_KEY_ID?: string;
+}): SecretBox | null {
+  return env.SECRETS_MASTER_KEYS
+    ? new SecretBox(new EnvKeyring(env.SECRETS_MASTER_KEYS, env.SECRETS_ACTIVE_KEY_ID))
+    : null;
+}

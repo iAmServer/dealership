@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Put } from '@nestjs/common';
-import type { EscalationSettings, IntegrationStatus } from '@dealership/types';
+import type { EscalationSettings } from '@dealership/types';
 import { z } from 'zod';
 import { Audited } from '../audit/audited.decorator.js';
 import { RequirePermissions } from '../auth/permissions.decorator.js';
@@ -34,11 +34,5 @@ export class EscalationController {
     body: z.infer<typeof updateEscalationSchema>,
   ): Promise<EscalationSettings> {
     return this.escalation.update(tenant.dealershipId, body);
-  }
-
-  @Get('integrations/status')
-  @RequirePermissions('dealership:manage')
-  integrations(@CurrentTenant() tenant: TenantContext): Promise<IntegrationStatus> {
-    return this.escalation.integrations(tenant.dealershipId);
   }
 }

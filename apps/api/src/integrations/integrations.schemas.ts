@@ -1,0 +1,20 @@
+import { INTEGRATION_PROVIDERS, INTEGRATION_SIDES } from '@dealership/config';
+import { z } from 'zod';
+
+export const integrationSideSchema = z.enum(INTEGRATION_SIDES);
+
+export const updateIntegrationSchema = z
+  .object({
+    provider: z.enum(INTEGRATION_PROVIDERS.map((p) => p.id) as [string, ...string[]]),
+    /** Omitted or empty fields keep their saved value. */
+    credentials: z.record(z.string(), z.string().trim().max(2000)).optional(),
+  })
+  .strict()
+  .transform((value) => ({
+    ...value,
+    credentials:
+      value.credentials &&
+      Object.fromEntries(Object.entries(value.credentials).filter(([, v]) => v !== '')),
+  }));
+
+export type UpdateIntegrationInput = z.infer<typeof updateIntegrationSchema>;

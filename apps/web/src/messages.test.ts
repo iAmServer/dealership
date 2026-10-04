@@ -1,4 +1,4 @@
-import { SUPPORTED_LOCALES } from '@dealership/config';
+import { INTEGRATION_PROVIDERS, SUPPORTED_LOCALES } from '@dealership/config';
 import { describe, expect, it } from 'vitest';
 import en from '../messages/en.json';
 import frCA from '../messages/fr-CA.json';
@@ -27,5 +27,11 @@ describe('message catalogs', () => {
       return typeof leaf === 'string' && leaf.trim() === '';
     });
     expect(empty).toEqual([]);
+  });
+
+  it('labels every integration credential field', () => {
+    const fields = INTEGRATION_PROVIDERS.flatMap((p) => p.credentialFields.map((f) => f.name));
+    const labels = Object.keys(en.Settings.credential);
+    expect(fields.filter((name) => !labels.includes(name))).toEqual([]);
   });
 });

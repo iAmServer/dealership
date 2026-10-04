@@ -44,7 +44,8 @@
     "AI_KEY_INVALID": "Le fournisseur a refusé cette clé d'API. Vérifiez-la et réessayez.",
     "SECRETS_UNAVAILABLE": "Les clés d'API ne peuvent pas encore être enregistrées sur cette plateforme. Communiquez avec l'administrateur de la plateforme.",
     "CHAT_SESSION_INVALID": "Cette conversation a expiré. Commencez-en une nouvelle.",
-    "CONVERSATION_CLOSED": "Cette conversation est fermée."
+    "CONVERSATION_CLOSED": "Cette conversation est fermée.",
+    "INTEGRATION_UNAVAILABLE": "Ce système ne peut pas encore être utilisé. Un accès partenaire est d'abord requis."
   },
   "Login": {
     "title": "Connexion",
@@ -427,12 +428,6 @@
     "escalationHint": "Quand l’assistant transfère une conversation à un service, l’assigner à cette personne. Laissez vide pour la garder non assignée dans la boîte de réception.",
     "nobody": "Personne (non assignée)",
     "integrationsTitle": "Intégrations",
-    "providerMOCK": "Données de démonstration (intégrées)",
-    "providerKEYLOOP": "Keyloop",
-    "keyloop": "Keyloop",
-    "keyloopOff": "Désactivé : sera activé une fois l’accès et la documentation de Keyloop confirmés.",
-    "keyloopOn": "Activé",
-    "integrationProvider": "Système du concessionnaire",
     "keysTitle": "Clés d'API",
     "keysHint": "Entrez votre propre clé d'API pour un fournisseur afin de l'utiliser au lieu de celle de la plateforme; l'utilisation est alors facturée à votre compte chez ce fournisseur. Les clés sont chiffrées et ne peuvent plus être affichées après l'enregistrement.",
     "keysUnavailable": "Les clés d'API ne peuvent pas encore être enregistrées sur cette plateforme.",
@@ -468,7 +463,26 @@
     "messageCustomer": "Client",
     "messagePurpose": "Objet",
     "messageStatus": "Statut",
-    "noMessages": "Aucun message pour l'instant."
+    "noMessages": "Aucun message pour l'instant.",
+    "integrationsHint": "Choisissez le CRM (clients et demandes) et le DMS (inventaire, rendez-vous, historique d'entretien) de votre concession; il peut s'agir de produits différents. Les identifiants sont chiffrés et ne sont plus jamais affichés.",
+    "sideCRM": "CRM : clients et demandes",
+    "sideDMS": "DMS : inventaire, rendez-vous et entretien",
+    "integrationSystem": "Système",
+    "gated": "{provider} (accès partenaire requis)",
+    "savedValue": "Enregistré; laissez vide pour le conserver",
+    "testConnection": "Tester la connexion",
+    "lastTested": "testé le {date}",
+    "lastSync": "dernière synchronisation le {date}",
+    "lastError": "Dernier problème : {error}",
+    "integrationStatus": {
+      "NOT_TESTED": "Non testé",
+      "CONNECTED": "Connecté",
+      "ERROR": "Problème"
+    },
+    "credential": {
+      "clientId": "ID client",
+      "clientSecret": "Secret client"
+    }
   },
   "ChatDemo": {
     "badge": "Données de démonstration",

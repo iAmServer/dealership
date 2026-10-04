@@ -9,6 +9,8 @@ export const QUEUES = {
   notifications: 'notifications',
   followUp: 'follow-up',
   appointmentReminders: 'appointment-reminders',
+  crmSync: 'crm-sync',
+  inventorySync: 'inventory-sync',
 } as const;
 
 /** Daily metrics are rolled up this often (today's and yesterday's rows are rewritten). */
@@ -57,3 +59,7 @@ export const FOLLOW_UP_JOB_OPTIONS = {
   attempts: 3,
   backoff: { type: 'exponential', delay: milliseconds({ minutes: 1 }) },
 } as const;
+
+/** Connected CRMs and DMSs are synced this often (Stage 11.1). */
+export const SYNC_EVERY_MS = milliseconds({ hours: 1 });
+export const SYNC_SCHEDULER = 'sync-all';

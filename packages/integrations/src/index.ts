@@ -36,3 +36,16 @@ export {
   TwilioNotificationProvider,
   type TwilioConfig,
 } from './notifications/twilio-notification.provider.js';
+export {
+  composeDealershipProvider,
+  type CrmProvider,
+  type DmsProvider,
+} from './dealership-provider.js';
+export { RateLimiter } from './rate-limiter.js';
+export {
+  CRM_CONTRACT,
+  DMS_CONTRACT,
+  type ContractCase,
+  type CrmFixture,
+  type DmsFixture,
+} from './contract/provider-contract.js';

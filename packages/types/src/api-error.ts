@@ -21,6 +21,8 @@ export type ApiErrorCode =
   | 'KNOWLEDGE_UNAVAILABLE'
   /** The chosen AI provider has no API key on this platform. */
   | 'AI_PROVIDER_UNAVAILABLE'
+  /** The integration can't be used yet (gated on partner access, or switched off). */
+  | 'INTEGRATION_UNAVAILABLE'
   /** The provider rejected a dealership's API key when it was saved. */
   | 'AI_KEY_INVALID'
   /** Secrets can't be stored: the platform has no master key configured. */

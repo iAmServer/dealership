@@ -64,6 +64,10 @@ export class KeyloopDealershipProvider implements DealershipProvider {
     return this.notImplemented('updateLead');
   }
 
+  testConnection(): Promise<void> {
+    return this.notImplemented('testConnection');
+  }
+
   private notImplemented(method: string): Promise<never> {
     return Promise.reject(
       new DealershipProviderError('NOT_IMPLEMENTED', `Keyloop ${method} is not implemented yet`),

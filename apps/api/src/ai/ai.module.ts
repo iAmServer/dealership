@@ -6,8 +6,10 @@ import {
   ModelCircuitBreaker,
   createCheckpointer,
   ToolExecutor,
+  ToolUnavailableError,
 } from '@dealership/ai';
-import { EnvKeyring, SecretBox, type ApiEnv } from '@dealership/config/node';
+import { DealershipProviderError } from '@dealership/integrations';
+import { secretBoxFromEnv, type ApiEnv } from '@dealership/config/node';
 import type { AIModelSettings } from '@dealership/types';
 import type { AIProviderKeys } from '@dealership/ai';
 import type { BaseCheckpointSaver } from '@langchain/langgraph';
@@ -64,8 +66,8 @@ import { ApiToolServices } from './tool-services.js';
       provide: SECRET_BOX,
       inject: [API_ENV],
       useFactory: (env: ApiEnv) => {
-        if (env.SECRETS_MASTER_KEYS)
-          return new SecretBox(new EnvKeyring(env.SECRETS_MASTER_KEYS, env.SECRETS_ACTIVE_KEY_ID));
+        const box = secretBoxFromEnv(env);
+        if (box) return box;
         if (env.NODE_ENV === 'production')
           new Logger('Secrets').warn('SECRETS_MASTER_KEYS is not set; dealership API keys are off');
         return null;
@@ -90,6 +92,12 @@ import { ApiToolServices } from './tool-services.js';
           services,
           recorder: createToolCallRecorder(prisma),
           onError: (tool, error) => logger.error(`Tool ${tool} failed`, error as Error),
+          // The dealership's CRM or DMS is down: say so and hand off, never answer without it.
+          mapError: (error) =>
+            error instanceof DealershipProviderError &&
+            (error.code === 'UNAVAILABLE' || error.code === 'NOT_IMPLEMENTED')
+              ? new ToolUnavailableError(error.message, { handoff: true })
+              : undefined,
         });
       },
     },

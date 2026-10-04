@@ -113,6 +113,9 @@ export class MockDealershipProvider implements DealershipProvider {
     return row ? toCustomer(row) : null;
   }
 
+  /** The mock is the local database: always reachable. */
+  async testConnection(): Promise<void> {}
+
   async getServiceHistory(vehicleId: string): Promise<ServiceRecord[]> {
     const rows = await this.db.serviceRecord.findMany({
       where: { dealershipId: this.dealershipId, customerVehicleId: vehicleId },

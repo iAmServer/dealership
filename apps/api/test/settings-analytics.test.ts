@@ -129,12 +129,13 @@ describe('Settings → Escalation and Integrations (integration — needs Postgr
     });
   });
 
-  it('reports the integration provider, with Keyloop off', async () => {
-    expect((await as('admin', 'get', '/integrations/status').expect(200)).body).toEqual({
-      provider: 'MOCK',
-      keyloopEnabled: false,
-    });
-    await as('agent', 'get', '/integrations/status').expect(403);
+  it('reports the integrations, with Keyloop gated while switched off', async () => {
+    const { body } = await as('admin', 'get', '/integrations').expect(200);
+    expect(body.connections.CRM).toMatchObject({ provider: 'MOCK', status: 'NOT_TESTED' });
+    expect(body.providers.find((p: { id: string }) => p.id === 'KEYLOOP').availability).toBe(
+      'GATED',
+    );
+    await as('agent', 'get', '/integrations').expect(403);
   });
 });
 

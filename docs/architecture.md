@@ -469,3 +469,36 @@ time zone, and API errors as codes rather than English text.
   channels the customer gave.
 - **Wording:** `draftFollowUp` (`follow-up.draft@v1`) personalizes the rendered template with the
   dealership's `FOLLOW_UP` model and keys. An unsafe draft falls back to the template.
+
+## CRM and DMS integrations (Stage 11.1)
+
+- **Two providers per dealership.** `DealershipProvider` is now `CrmProvider` (customers, leads) plus
+  `DmsProvider` (inventory, appointments, service history). `DealershipProviderFactory` composes the
+  dealership's two choices with `composeDealershipProvider`, which refuses providers bound to
+  different dealerships.
+  - Each side's choice is an `IntegrationConnection` row. Without one, the dealership's original
+    `provider` applies.
+  - The mock and Keyloop implement both sides.
+  - Partner systems are listed in `INTEGRATION_PROVIDERS` and stay `GATED` until their stage opens.
+    Keyloop also needs `KEYLOOP_ENABLED`.
+- **Settings → Integrations** (`/integrations`, `dealership:manage`, audited with credentials
+  redacted):
+  - pick a system per side and enter its credentials;
+  - credentials are sealed with `SecretBox`, bound to dealership, side and system (ADR-0008), and only
+    the names of the saved fields come back;
+  - **Test connection** calls the provider's `testConnection`; the status and the last error are
+    stored and shown.
+- **Sync** (`crm-sync`, `inventory-sync`, hourly):
+  - `runSync` pulls pages from a provider's `syncCustomers`/`syncInventory` within its rate limit
+    (`RateLimiter`, `PROVIDER_RATE_LIMITS`);
+  - records are matched by `(dealershipId, source, externalId)`, else by email/phone or VIN the first
+    time, so nothing is imported twice;
+  - the system of record's fields win;
+  - the cursor is saved per page, so a failed sync resumes, and the error is shown on the connection.
+  - The mock is the local database and needs no sync.
+- **Contract suite:** `CRM_CONTRACT` and `DMS_CONTRACT` (`@dealership/integrations`) are framework-free
+  cases every provider must pass. The mock runs them in `apps/api/test/integrations.test.ts`; partner
+  providers run them against recorded fixtures.
+- **Outages:** a provider `UNAVAILABLE`/`NOT_IMPLEMENTED` error becomes the tool code `UNAVAILABLE`
+  with an immediate handoff (`ToolExecutor` `mapError`), so the assistant never answers from
+  anything else.
