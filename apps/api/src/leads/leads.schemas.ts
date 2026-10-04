@@ -7,6 +7,7 @@ export const leadListSchema = pageQuerySchema.extend({
     .enum(['WEB_CHAT', 'SMS', 'VOICE', 'WEBSITE_FORM', 'PHONE', 'WALK_IN', 'REFERRAL', 'OTHER'])
     .optional(),
   assignedUserId: z.string().min(1).max(64).optional(),
+  customerId: z.string().min(1).max(64).optional(),
 });
 
 export type LeadListParams = z.infer<typeof leadListSchema>;

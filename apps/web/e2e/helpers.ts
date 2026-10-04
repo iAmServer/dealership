@@ -17,3 +17,10 @@ export async function signIn(page: Page, email: string, locale: 'en' | 'fr' = 'e
   await page.locator('button[type="submit"]').click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard`));
 }
+
+/** The list's "N results" count is at least `minimum` (e2e tests add records to the demo data). */
+export async function expectAtLeast(page: Page, minimum: number): Promise<void> {
+  const label = page.getByText(/^\d+ results?$/);
+  await expect(label).toBeVisible();
+  expect(Number((await label.textContent())?.match(/\d+/)?.[0])).toBeGreaterThanOrEqual(minimum);
+}

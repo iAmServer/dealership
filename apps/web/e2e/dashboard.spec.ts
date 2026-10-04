@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEMO_PASSWORD, signIn, USERS } from './helpers';
+import { DEMO_PASSWORD, expectAtLeast, signIn, USERS } from './helpers';
 
 test.describe('staff dashboard (SPEC §44 journey)', () => {
   test('an admin signs in and browses the dealership, inventory, customers, leads and appointments', async ({
@@ -21,15 +21,15 @@ test.describe('staff dashboard (SPEC §44 journey)', () => {
     await expect(page.getByText('VIN', { exact: true })).toBeVisible();
 
     await page.getByRole('link', { name: 'Customers', exact: true }).click();
-    await expect(page.getByText('25 results')).toBeVisible();
+    await expectAtLeast(page, 25); // seeded customers; other tests may add more
     await page.locator('tbody tr a').first().click();
     await expect(page.getByRole('heading', { name: 'Vehicles' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Leads', exact: true }).click();
-    await expect(page.getByText('20 results')).toBeVisible();
+    await expectAtLeast(page, 20); // seeded leads; other tests may add more
 
     await page.getByRole('link', { name: 'Appointments', exact: true }).click();
-    await expect(page.getByText('30 results')).toBeVisible();
+    await expectAtLeast(page, 30); // seeded appointments; other tests may add more
     await page.getByLabel('When').selectOption('upcoming');
     await expect(page).toHaveURL(/when=upcoming/);
     await page.locator('tbody tr a').first().click();

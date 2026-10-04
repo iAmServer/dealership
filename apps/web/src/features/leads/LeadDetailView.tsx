@@ -8,9 +8,12 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { QueryState } from '@/components/ui/QueryState';
 import uiStyles from '@/components/ui/ui.module.scss';
 import { useApiQuery } from '@/hooks/useApiQuery';
+import { useCan } from '@/hooks/useCan';
 import { useFormat } from '@/hooks/useFormat';
 import { Link } from '@/i18n/navigation';
 import { LEAD_STATUS_TONE, personName, vehicleName } from '@/lib/format';
+import { LeadActions } from './LeadActions';
+import { LeadActivityList } from './LeadActivityList';
 
 export function LeadDetailView({ id }: { id: string }) {
   const t = useTranslations('Leads');
@@ -19,6 +22,7 @@ export function LeadDetailView({ id }: { id: string }) {
   const tSource = useTranslations('Enums.LeadSource');
   const format = useFormat();
   const query = useApiQuery<LeadListItem>(`/leads/${encodeURIComponent(id)}`);
+  const canManage = useCan('leads:manage');
 
   return (
     <QueryState query={query}>
@@ -59,6 +63,8 @@ export function LeadDetailView({ id }: { id: string }) {
               ]}
             />
           </section>
+          {canManage && <LeadActions lead={l} />}
+          <LeadActivityList leadId={l.id} />
         </>
       )}
     </QueryState>

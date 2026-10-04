@@ -5,7 +5,12 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { hasPermission } from '@dealership/config';
-import type { AppointmentListItem, AppointmentSlot, AuthPrincipal } from '@dealership/types';
+import type {
+  AppointmentListItem,
+  AppointmentOutcome,
+  AppointmentSlot,
+  AuthPrincipal,
+} from '@dealership/types';
 import { apiError } from '../common/api-error.js';
 import { DealershipProviderFactory } from '../integrations/dealership-provider.factory.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -60,6 +65,17 @@ export class BookingService {
   ): Promise<AppointmentListItem> {
     const provider = await this.providers.forDealership(dealershipId);
     await provider.rescheduleAppointment(id, startsAt);
+    return this.appointments.get(dealershipId, id);
+  }
+
+  /** Confirmed, completed or no-show, through the provider (the DMS of record). */
+  async recordOutcome(
+    dealershipId: string,
+    id: string,
+    outcome: AppointmentOutcome,
+  ): Promise<AppointmentListItem> {
+    const provider = await this.providers.forDealership(dealershipId);
+    await provider.recordAppointmentOutcome(id, outcome);
     return this.appointments.get(dealershipId, id);
   }
 

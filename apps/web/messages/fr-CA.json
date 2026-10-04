@@ -123,7 +123,23 @@
     "vehicles": "Véhicules",
     "noVehicles": "Aucun véhicule au dossier.",
     "vin": "NIV",
-    "mileage": "Kilométrage"
+    "mileage": "Kilométrage",
+    "newCustomer": "Nouveau client",
+    "firstName": "Prénom",
+    "lastName": "Nom",
+    "create": "Créer le client",
+    "edit": "Modifier les coordonnées",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "leads": "Prospects",
+    "appointments": "Rendez-vous",
+    "serviceRequests": "Demandes de service",
+    "serviceHistory": "Historique d’entretien",
+    "noAppointments": "Aucun rendez-vous.",
+    "noServiceRequests": "Aucune demande de service.",
+    "noServiceHistory": "Aucun entretien terminé au dossier.",
+    "bookAppointment": "Prendre un rendez-vous",
+    "newServiceRequest": "Nouvelle demande de service"
   },
   "Leads": {
     "title": "Clients potentiels",
@@ -134,7 +150,24 @@
     "source": "Source",
     "assignedTo": "Attribué à",
     "unassigned": "Non attribué",
-    "notes": "Notes"
+    "notes": "Notes",
+    "actions": "Gérer le prospect",
+    "changeStatus": "Passer à",
+    "assignTo": "Assigner à",
+    "assignToMe": "M’assigner",
+    "unassignMe": "Libérer",
+    "addNote": "Ajouter une note",
+    "note": "Note",
+    "save": "Enregistrer",
+    "activity": "Historique",
+    "noActivity": "Aucun historique pour le moment.",
+    "byAI": "Assistant",
+    "bySystem": "Système",
+    "newLead": "Nouveau prospect",
+    "create": "Créer le prospect",
+    "mine": "Qui me sont assignés",
+    "noLeads": "Aucun prospect pour le moment.",
+    "finalStatus": "Ce prospect est fermé."
   },
   "Conversations": {
     "title": "Conversations",
@@ -196,7 +229,45 @@
     "vehicle": "Véhicule",
     "status": "Statut",
     "assignedTo": "Attribué à",
-    "notes": "Notes"
+    "notes": "Notes",
+    "actions": "Gérer le rendez-vous",
+    "confirm": "Marquer comme confirmé",
+    "complete": "Marquer comme terminé",
+    "noShow": "Marquer comme absent",
+    "reschedule": "Déplacer",
+    "cancel": "Annuler le rendez-vous",
+    "cancelReason": "Raison (facultatif)",
+    "date": "Date",
+    "slot": "Heure disponible",
+    "noSlots": "Aucune plage libre cette journée-là.",
+    "pickSlot": "Choisissez une heure",
+    "book": "Réserver",
+    "customerVehicle": "Véhicule du client",
+    "inventoryVehicle": "Véhicule à essayer",
+    "duration": "Durée",
+    "final": "Ce rendez-vous est fermé."
+  },
+  "Service": {
+    "title": "Service",
+    "requests": "Demandes de service",
+    "history": "Historique d’entretien",
+    "customer": "Client",
+    "vehicle": "Véhicule",
+    "status": "Statut",
+    "category": "Catégorie",
+    "description": "Description",
+    "created": "Créée",
+    "updated": "Mise à jour",
+    "symptoms": "Recueilli par l’assistant",
+    "changeStatus": "Passer à",
+    "actions": "Gérer la demande",
+    "save": "Enregistrer",
+    "create": "Créer la demande",
+    "final": "Cette demande est fermée.",
+    "date": "Date",
+    "mileage": "Kilométrage",
+    "work": "Travaux effectués",
+    "cost": "Total"
   },
   "Knowledge": {
     "title": "Base de connaissances",
@@ -403,6 +474,20 @@
       "SERVICE": "Service",
       "RECEPTION": "Accueil",
       "FINANCE": "Financement"
+    },
+    "ServiceRequestStatus": {
+      "OPEN": "Ouverte",
+      "IN_PROGRESS": "En cours",
+      "AWAITING_CUSTOMER": "En attente du client",
+      "COMPLETED": "Terminée",
+      "CANCELLED": "Annulée"
+    },
+    "LeadActivityType": {
+      "CREATED": "Créé",
+      "STATUS_CHANGED": "Statut modifié",
+      "ASSIGNED": "Assigné",
+      "VEHICLE_CHANGED": "Véhicule modifié",
+      "NOTE_ADDED": "Note"
     }
   }
 }

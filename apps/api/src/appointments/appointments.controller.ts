@@ -11,6 +11,8 @@ import {
   availabilitySchema,
   bookAppointmentSchema,
   cancelSchema,
+  outcomeSchema,
+  type OutcomeInput,
   rescheduleSchema,
   type AppointmentListParams,
   type AvailabilityInput,
@@ -76,6 +78,18 @@ export class AppointmentsController {
     @Body(new ZodValidationPipe(rescheduleSchema)) body: { startsAt: string },
   ): Promise<AppointmentListItem> {
     return this.booking.reschedule(tenant.dealershipId, id, body.startsAt);
+  }
+
+  @Post(':id/status')
+  @HttpCode(200)
+  @RequirePermissions('appointments:manage')
+  @Audited('appointment.status_changed', 'Appointment')
+  recordOutcome(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(outcomeSchema)) body: OutcomeInput,
+  ): Promise<AppointmentListItem> {
+    return this.booking.recordOutcome(tenant.dealershipId, id, body.status);
   }
 
   @Post(':id/cancel')

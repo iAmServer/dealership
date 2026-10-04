@@ -9,9 +9,11 @@ import { QueryState } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
 import uiStyles from '@/components/ui/ui.module.scss';
 import { useApiQuery } from '@/hooks/useApiQuery';
+import { useCan } from '@/hooks/useCan';
 import { useFormat } from '@/hooks/useFormat';
 import { useListParams } from '@/hooks/useListParams';
 import { personName } from '@/lib/format';
+import { CustomerForm } from './CustomerForm';
 
 const FILTERS = ['search'] as const;
 
@@ -21,6 +23,7 @@ export function CustomersView() {
   const format = useFormat();
   const { params, update } = useListParams(FILTERS);
   const query = useApiQuery<Page<Customer>>('/customers', params);
+  const canManage = useCan('customers:manage');
 
   const columns: Column<Customer>[] = [
     { key: 'name', header: t('name'), render: (c) => personName(c) },
@@ -32,6 +35,12 @@ export function CustomersView() {
   return (
     <>
       <PageHeader title={t('title')} />
+      {canManage && (
+        <details className={uiStyles.card}>
+          <summary>{t('newCustomer')}</summary>
+          <CustomerForm />
+        </details>
+      )}
       <div className={uiStyles.filters}>
         <SearchInput
           value={params.search}
