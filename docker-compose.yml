@@ -25,5 +25,17 @@ services:
       timeout: 5s
       retries: 10
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: local_mailpit
+    ports:
+      - '1025:1025' # SMTP server port
+      - '8025:8025' # Web UI port
+    volumes:
+      - mailpit_data:/data
+    environment:
+      - MP_DATA_DIR=/data
+
 volumes:
   postgres-data:
+  mailpit_data:
