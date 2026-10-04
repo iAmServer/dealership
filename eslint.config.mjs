@@ -31,6 +31,11 @@ export default defineConfig([
     },
   },
   {
+    // The embeddable chat widget: plain browser JavaScript served as a static file.
+    files: ['apps/web/public/**/*.js'],
+    languageOptions: { globals: globals.browser, sourceType: 'script' },
+  },
+  {
     files: ['apps/web/**/*.{ts,tsx}'],
     extends: [nextVitals],
     settings: { next: { rootDir: 'apps/web' } },

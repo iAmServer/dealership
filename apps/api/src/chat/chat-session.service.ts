@@ -8,6 +8,7 @@ import {
 import type { ChatSession } from '@dealership/database';
 import type {
   ChatMessage,
+  ChatProgress,
   Locale,
   SendChatMessageResponse,
   StartChatResponse,
@@ -110,7 +111,12 @@ export class ChatSessionService {
   }
 
   /** Stores the visitor's message, then lets the assistant answer it (unless staff have the conversation). */
-  async send(session: ChatSession, input: SendChatMessageInput): Promise<SendChatMessageResponse> {
+  async send(
+    session: ChatSession,
+    input: SendChatMessageInput,
+    onAccepted?: (message: ChatMessage) => void,
+    onProgress?: (progress: ChatProgress) => void,
+  ): Promise<SendChatMessageResponse> {
     await this.limiter.assertMessageAllowed(session.id);
     const { dealershipId, conversationId } = session;
     const conversation = await this.prisma.conversation.findFirst({
@@ -133,7 +139,8 @@ export class ChatSessionService {
         data: { lastSeenAt: now, expiresAt: new Date(now.getTime() + SESSION_TTL_MS) },
       }),
     ]);
-    const turn = await this.turns.respond(dealershipId, conversationId, input.content);
+    onAccepted?.(toChatMessage(message));
+    const turn = await this.turns.respond(dealershipId, conversationId, input.content, onProgress);
     return { message: toChatMessage(message), ...turn };
   }
 }

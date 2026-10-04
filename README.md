@@ -49,6 +49,9 @@ install it once with `pnpm --filter @dealership/worker exec playwright-core inst
 
 Then open http://localhost:3000 and sign in with one of the [demo logins](#demo-data). You'll be redirected to `/en` or `/fr` based on your browser language.
 
+To try the customer web chat, open http://localhost:3000/en/chat-demo (or `/fr/chat-demo`). Without AI provider keys
+the assistant replies with a fixed message and hands the conversation to staff.
+
 | Command                             | What it does                                                                                                    |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `pnpm dev`                          | Builds shared packages, then runs web, API and worker in watch mode                                             |

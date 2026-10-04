@@ -80,3 +80,25 @@ export interface SendChatMessageResponse {
   /** The conversation is now with a member of the team. */
   handedOff: boolean;
 }
+
+/** Progress while the assistant works, shown as "thinking…" / "checking…" (never the draft text). */
+export interface ChatProgress {
+  stage: 'thinking' | 'tool';
+  tool?: string;
+}
+
+/**
+ * WebSocket messages on `/chat/ws`, as `{ event, data }` JSON. The reply text is
+ * streamed only after the guardrails have approved it (SPEC §28): a draft that
+ * could be replaced is never shown to the customer.
+ */
+export type ChatClientEvent =
+  { event: 'auth'; data: { token: string } } | { event: 'message'; data: SendChatMessageRequest };
+
+export type ChatServerEvent =
+  | { event: 'ready'; data: { conversationId: string; locale: Locale; messages: ChatMessage[] } }
+  | { event: 'accepted'; data: ChatMessage }
+  | { event: 'status'; data: ChatProgress }
+  | { event: 'reply.delta'; data: { id: string; text: string } }
+  | { event: 'reply'; data: { message?: ChatMessage; handedOff: boolean } }
+  | { event: 'error'; data: { code: string } };
