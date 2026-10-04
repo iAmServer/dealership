@@ -3,6 +3,7 @@ import { createAIRunRecorder } from '@dealership/database';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AISettingsService } from '../src/ai/ai-settings.service.js';
 import { API_ENV } from '../src/config/api-env.js';
 import { createTestApp } from './app.js';
 import {
@@ -73,6 +74,11 @@ describe('AI settings (integration — needs PostgreSQL)', () => {
         body.providers.map((p: { id: string; configured: boolean }) => [p.id, p.configured]),
       ),
     ).toEqual({ openai: true, anthropic: true, groq: false, google: false, mistral: false });
+    // OpenAI, Anthropic and Groq are the main providers.
+    expect(
+      body.providers.filter((p: { main: boolean }) => p.main).map((p: { id: string }) => p.id),
+    ).toEqual(['openai', 'anthropic', 'groq']);
+    expect(body.singleModel).toBe(false);
     expect(body.models).toContainEqual(
       expect.objectContaining({
         provider: 'anthropic',
@@ -159,6 +165,40 @@ describe('AI settings (integration — needs PostgreSQL)', () => {
       SALES: { provider: 'anthropic', model: 'claude-opus-5-5' },
     });
     expect((await call('get', 'admin-b').expect(200)).body.agentModels).toEqual({});
+  });
+
+  it('uses one model for every agent, keeping per-agent choices for when it is turned off', async () => {
+    const service = app.get(AISettingsService);
+    const sales = { provider: 'anthropic', model: 'claude-opus-5-5' };
+    await call('patch')
+      .send({ agentModels: { SALES: sales } })
+      .expect(200);
+    expect((await service.resolveModels(A)).agents.SALES).toMatchObject(sales);
+
+    const single = await call('patch').send({ singleModel: true }).expect(200);
+    expect(single.body).toMatchObject({ singleModel: true, agentModels: { SALES: sales } });
+    const models = await service.resolveModels(A);
+    for (const agent of Object.values(models.agents))
+      expect(agent).toMatchObject({
+        provider: single.body.settings.provider,
+        model: single.body.settings.model,
+      });
+
+    await call('patch').send({ singleModel: false }).expect(200);
+    expect((await service.resolveModels(A)).agents.SALES).toMatchObject(sales);
+    await call('patch').send({ singleModel: 'yes' }).expect(400);
+
+    // The mode can change while the default model's provider has no key.
+    await prisma.aISettings.create({
+      data: {
+        dealershipId: B,
+        provider: 'groq',
+        model: 'openai/gpt-oss-120b',
+        temperature: 0.2,
+        maxOutputTokens: 800,
+      },
+    });
+    await call('patch', 'admin-b').send({ singleModel: true }).expect(200);
   });
 
   it('sets a backup model from another usable provider, and removes it with null', async () => {

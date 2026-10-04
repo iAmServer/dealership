@@ -1,11 +1,15 @@
 import type { AIModelOption, AIModelSettings, AIProvider } from '@dealership/types';
 
-export const AI_PROVIDERS: readonly { id: AIProvider; label: string }[] = [
-  { id: 'openai', label: 'OpenAI' },
-  { id: 'anthropic', label: 'Anthropic (Claude)' },
-  { id: 'groq', label: 'Groq' },
-  { id: 'google', label: 'Google (Gemini)' },
-  { id: 'mistral', label: 'Mistral' },
+/**
+ * `main` providers are the recommended ones, listed first in settings: OpenAI,
+ * Anthropic and Groq. The others stay available.
+ */
+export const AI_PROVIDERS: readonly { id: AIProvider; label: string; main: boolean }[] = [
+  { id: 'openai', label: 'OpenAI', main: true },
+  { id: 'anthropic', label: 'Anthropic (Claude)', main: true },
+  { id: 'groq', label: 'Groq', main: true },
+  { id: 'google', label: 'Google (Gemini)', main: false },
+  { id: 'mistral', label: 'Mistral', main: false },
 ];
 
 const model = (
@@ -42,7 +46,7 @@ export const AI_MODEL_CATALOG: readonly AIModelOption[] = [
   model('anthropic', 'claude-opus-5-5', 'Claude Opus 5.5', 'best', ADAPTIVE_CLAUDE),
   model('anthropic', 'claude-sonnet-5-5', 'Claude Sonnet 5.5', 'balanced', ADAPTIVE_CLAUDE),
   model('anthropic', 'claude-haiku-4-5', 'Claude Haiku 4.5', 'fast'),
-  model('groq', 'openai/gpt-oss-120b', 'Llama 3.3 70B', 'balanced'),
+  // Groq's production models with tool use (Llama 3.3 70B was retired in 2026).
   model('groq', 'openai/gpt-oss-120b', 'GPT-OSS 120B', 'best'),
   model('groq', 'openai/gpt-oss-20b', 'GPT-OSS 20B', 'fast'),
   model('google', 'gemini-2.5-flash', 'Gemini 2.5 Flash', 'balanced'),
