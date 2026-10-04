@@ -231,7 +231,8 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
 ```
 POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orchestrator graph (checkpointed per conversation)
    language ─► router ─┬─► salesRequirements ─► (salesKnowledge) ─► salesAgent ─┬─► guardrails ─► reply
-                       ├─► agent (service | reception prompt, common tools) ───┤
+                       ├─► serviceIntake ─► serviceAgent ──────────────────────┤
+                       ├─► agent (reception prompt, common tools) ─────────────┤
                        └─► handoff ◄──────── requestHumanHandoff / 2+ tool failures ┘
 ```
 
@@ -266,7 +267,18 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
     turns.
   - Financing approvals and rates go to staff: `requestHumanHandoff` with reason or department FINANCE.
     A customer ready to buy goes to SALES.
-- **Agent**: service and reception share one node with role prompts until Phases 6–7.
+- **Service** (Stage 6.1):
+  - `serviceIntake` collects the symptoms, warning lights, when it happens, since when and the vehicle into
+    `collectedInformation.serviceIntake`, merged across turns. It also classifies the category (BRAKES,
+    ENGINE…) and the urgency.
+  - The urgency never goes down. Brakes, steering, smoke, overheating or a flashing warning light, in
+    English or French, force SAFETY whatever the model said.
+  - `serviceAgent` recommends an inspection. When the urgency is SAFETY it advises not to drive the
+    vehicle, and it asks one clarifying question about up to two missing details.
+- **Diagnostics** (SPEC §15): `VehicleDiagnosticsProvider` (`getDiagnosticCodes`, `getVehicleData`) in
+  `@dealership/integrations`, with a deterministic `MockVehicleDiagnosticsProvider`. No AI tool reads it
+  yet: diagnostics are customer data, and the chat customer is unverified.
+- **Agent**: reception uses one shared node with its role prompt until Phase 7.
 - **Both kinds of agent node**:
   - Loop through up to 4 tool rounds via `ToolSession`.
   - See and may call only their own tools (`AGENT_TOOLS`); any other tool is refused as `UNKNOWN_TOOL`.
@@ -277,7 +289,10 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
   - calls a vehicle the tools returned as sold, reserved or unavailable "available";
   - says something was booked without a successful `createAppointment`, or saved or confirmed without a
     successful action tool;
-  - repeats the system prompt.
+  - repeats the system prompt;
+  - (service only) states a diagnosis as fact: "your pads are worn", "le problème vient de…". A sentence
+    that hedges before the claim ("could mean", "pourrait indiquer") is allowed. The fallback recommends
+    an inspection instead.
 
   The violation is stored on the message and as an `AgentEvent`.
 

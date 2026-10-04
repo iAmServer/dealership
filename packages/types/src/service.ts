@@ -48,3 +48,37 @@ export interface UpdateServiceRequestRequest {
   category?: string | null;
   description?: string;
 }
+
+/** What a customer's service request is about, as the Service Agent classifies it (SPEC §14). */
+export type ServiceCategory =
+  | 'BRAKES'
+  | 'ENGINE'
+  | 'TRANSMISSION'
+  | 'ELECTRICAL'
+  | 'STEERING_SUSPENSION'
+  | 'TIRES_WHEELS'
+  | 'HVAC'
+  | 'EXHAUST'
+  | 'FLUID_LEAK'
+  | 'WARNING_LIGHT'
+  | 'MAINTENANCE'
+  | 'RECALL'
+  | 'BODY_GLASS'
+  | 'OTHER';
+
+/** SAFETY: may be unsafe to drive; SOON: within days; ROUTINE: next convenient visit. */
+export type ServiceUrgency = 'SAFETY' | 'SOON' | 'ROUTINE';
+
+/** Symptoms and context the Service Agent has gathered so far in a conversation. */
+export interface ServiceIntake {
+  category?: ServiceCategory;
+  urgency?: ServiceUrgency;
+  /** In the customer's words, translated to English for staff. */
+  symptoms: string[];
+  warningLights: string[];
+  /** When it happens: braking, turning, cold start… */
+  conditions?: string;
+  /** Since when: "two weeks", "this morning"… */
+  since?: string;
+  vehicle?: { year?: number; make?: string; model?: string; mileageKm?: number };
+}

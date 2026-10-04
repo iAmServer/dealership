@@ -18,6 +18,7 @@ import {
   type Intent,
   type OrchestratorRuntime,
 } from './runtime.js';
+import { serviceAgentNode, serviceIntakeNode } from './service.js';
 import {
   needsKnowledge,
   salesAgentNode,
@@ -82,10 +83,9 @@ async function routerNode(state: DealershipAgentStateType, config: RunnableConfi
     : { intent };
 }
 
-/** Service and reception share the generic agent until their own graphs (Phases 6–7). */
+/** Reception uses the generic agent until its own graph (Phase 7). */
 async function agentNode(state: DealershipAgentStateType, config: RunnableConfig) {
-  const intent = state.intent === 'SERVICE' ? 'SERVICE' : 'RECEPTION';
-  return runAgent(state, config, { intent });
+  return runAgent(state, config, { intent: 'RECEPTION' });
 }
 
 /** SPEC §28: replace replies that state what no tool backed up, or leak the prompt. */
@@ -93,17 +93,25 @@ async function guardrailNode(state: DealershipAgentStateType, config: RunnableCo
   const runtime = runtimeOf(config);
   const reply = state.response?.trim() || fixedMessage('guardrailFallback', state.locale);
   const intent = (state.intent as Intent | undefined) ?? 'RECEPTION';
-  // Only the fixed instructions count as the prompt: requirements are the customer's own words.
+  // Only the fixed instructions count as the prompt: requirements and intake are the customer's own words.
   const violation = checkReply(
     reply,
     state.turnToolResults,
     systemPrompt(state, runtime, intent, {
       requirements: '',
       followUp: '',
+      intake: '',
+      safety: '',
     }),
+    { forbidDiagnosis: intent === 'SERVICE' },
   );
   if (violation) await runtime.onEvent?.('guardrail.blocked', { violation, reply });
-  const response = violation ? fixedMessage('guardrailFallback', state.locale) : reply;
+  const response = violation
+    ? fixedMessage(
+        violation === 'DEFINITIVE_DIAGNOSIS' ? 'inspectionFallback' : 'guardrailFallback',
+        state.locale,
+      )
+    : reply;
   return { response, guardrailViolation: violation, messages: [assistantMessage(response)] };
 }
 
@@ -176,13 +184,20 @@ async function handoffNode(state: DealershipAgentStateType, config: RunnableConf
   };
 }
 
+/** Where each intent's own graph starts; reception uses the shared agent. */
+const FIRST_NODE: Record<string, 'salesRequirements' | 'serviceIntake'> = {
+  SALES: 'salesRequirements',
+  SERVICE: 'serviceIntake',
+};
+
 const afterAgent = (state: DealershipAgentStateType) =>
   state.requiresHuman ? 'handoff' : 'guardrails';
 
 /**
  * The orchestrator (SPEC §11): language → router → one of
  * - sales: requirements → documents (policy questions only) → sales agent with inventory tools
- * - service or reception: the shared agent with common tools (own graphs in Phases 6–7)
+ * - service: intake (symptoms, category, urgency) → service agent, which recommends an inspection
+ * - reception: the shared agent with common tools (own graph in Phase 7)
  * - handoff
  * Every agent reply then passes the guardrails, unless the agent handed off.
  */
@@ -193,6 +208,8 @@ export function buildOrchestrator(checkpointer?: BaseCheckpointSaver) {
     .addNode('salesRequirements', salesRequirementsNode)
     .addNode('salesKnowledge', salesKnowledgeNode)
     .addNode('salesAgent', salesAgentNode)
+    .addNode('serviceIntake', serviceIntakeNode)
+    .addNode('serviceAgent', serviceAgentNode)
     .addNode('agent', agentNode)
     .addNode('guardrails', guardrailNode)
     .addNode('handoff', handoffNode)
@@ -200,10 +217,11 @@ export function buildOrchestrator(checkpointer?: BaseCheckpointSaver) {
     .addEdge('language', 'router')
     .addConditionalEdges(
       'router',
-      (state) =>
-        state.requiresHuman ? 'handoff' : state.intent === 'SALES' ? 'salesRequirements' : 'agent',
-      ['handoff', 'salesRequirements', 'agent'],
+      (state) => (state.requiresHuman ? 'handoff' : (FIRST_NODE[state.intent ?? ''] ?? 'agent')),
+      ['handoff', 'salesRequirements', 'serviceIntake', 'agent'],
     )
+    .addEdge('serviceIntake', 'serviceAgent')
+    .addConditionalEdges('serviceAgent', afterAgent, ['handoff', 'guardrails'])
     .addConditionalEdges(
       'salesRequirements',
       (state) => (needsKnowledge(state) ? 'salesKnowledge' : 'salesAgent'),
