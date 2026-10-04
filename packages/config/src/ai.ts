@@ -42,7 +42,7 @@ export const AI_MODEL_CATALOG: readonly AIModelOption[] = [
   model('anthropic', 'claude-opus-5-5', 'Claude Opus 5.5', 'best', ADAPTIVE_CLAUDE),
   model('anthropic', 'claude-sonnet-5-5', 'Claude Sonnet 5.5', 'balanced', ADAPTIVE_CLAUDE),
   model('anthropic', 'claude-haiku-4-5', 'Claude Haiku 4.5', 'fast'),
-  model('groq', 'llama-3.3-70b-versatile', 'Llama 3.3 70B', 'balanced'),
+  model('groq', 'openai/gpt-oss-120b', 'Llama 3.3 70B', 'balanced'),
   model('groq', 'openai/gpt-oss-120b', 'GPT-OSS 120B', 'best'),
   model('groq', 'openai/gpt-oss-20b', 'GPT-OSS 20B', 'fast'),
   model('google', 'gemini-2.5-flash', 'Gemini 2.5 Flash', 'balanced'),

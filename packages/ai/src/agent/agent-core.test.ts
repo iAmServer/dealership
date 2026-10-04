@@ -194,7 +194,7 @@ describe('model settings', () => {
     const cases = [
       ['openai', 'gpt-4.1', 'ChatOpenAI'],
       ['anthropic', 'claude-haiku-4-5', 'ChatAnthropic'],
-      ['groq', 'llama-3.3-70b-versatile', 'ChatGroq'],
+      ['groq', 'openai/gpt-oss-120b', 'ChatGroq'],
       ['google', 'gemini-2.5-flash', 'ChatGoogleGenerativeAI'],
       ['mistral', 'mistral-small-latest', 'ChatMistralAI'],
     ] as const;
