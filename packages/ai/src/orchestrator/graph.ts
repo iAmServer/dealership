@@ -12,12 +12,17 @@ import {
   assistantMessage,
   history,
   lastUserMessage,
-  runAgent,
   runtimeOf,
   systemPrompt,
   type Intent,
   type OrchestratorRuntime,
 } from './runtime.js';
+import {
+  afterTriage,
+  receptionAgentNode,
+  receptionLookupNode,
+  receptionTriageNode,
+} from './reception.js';
 import { serviceAgentNode, serviceIntakeNode } from './service.js';
 import {
   needsKnowledge,
@@ -47,6 +52,7 @@ function languageNode(state: DealershipAgentStateType, config: RunnableConfig) {
     // Each turn starts clean; earlier turns' flags stay in the stored conversation.
     turnToolResults: [],
     salesTopic: undefined,
+    receptionTopic: undefined,
     guardrailViolation: undefined,
     response: undefined,
     requiresHuman: false,
@@ -57,8 +63,31 @@ function languageNode(state: DealershipAgentStateType, config: RunnableConfig) {
 }
 
 export function parseIntent(text: string): Intent {
-  const match = /\b(SALES|SERVICE|RECEPTION|HANDOFF)\b/i.exec(text);
+  const match = /\b(SALES|SERVICE|RECEPTION|FINANCE|HANDOFF)\b/i.exec(text);
   return (match?.[1]?.toUpperCase() as Intent | undefined) ?? 'RECEPTION';
+}
+
+/**
+ * A short follow-up (a yes, a time, a contact detail) continues the current sales
+ * or service conversation instead of being classified on its own: "10 works,
+ * marie@example.com" must reach the agent that offered the time.
+ */
+const CONTINUES = [
+  /^\s*(yes|yeah|yep|ok(ay)?|sure|sounds good|perfect|great|that works|no|nope|oui|non|d['’]accord|parfait|bien sûr|super|ça marche)\b/i,
+  /[\w.+-]+@[\w-]+\.[\w.]+/,
+  /\d{3}[\s.-]?\d{3}[\s.-]?\d{4}/,
+  /\b\d{1,2}(:\d{2})?\s?(am|pm|h\d{0,2})\b/i,
+  /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain)\b/i,
+];
+const STICKY_INTENTS = new Set(['SALES', 'SERVICE']);
+const CONTINUATION_MAX_LENGTH = 120;
+
+export function continuesConversation(previousIntent: string | undefined, message: string) {
+  return (
+    STICKY_INTENTS.has(previousIntent ?? '') &&
+    message.length <= CONTINUATION_MAX_LENGTH &&
+    CONTINUES.some((pattern) => pattern.test(message))
+  );
 }
 
 async function routerNode(state: DealershipAgentStateType, config: RunnableConfig) {
@@ -66,26 +95,30 @@ async function routerNode(state: DealershipAgentStateType, config: RunnableConfi
   const message = lastUserMessage(state);
   if (ASKS_FOR_HUMAN.some((pattern) => pattern.test(message)))
     return { intent: 'HANDOFF', requiresHuman: true, handoffReason: 'CUSTOMER_REQUEST' };
-  const prompt = renderPrompt(getPrompt('orchestrator.router'), {
-    dealershipName: runtime.dealershipName,
-  });
+  if (continuesConversation(state.intent, message)) {
+    await runtime.onEvent?.('router.intent', { intent: state.intent, continued: true });
+    return { intent: state.intent };
+  }
+  const routerPrompt = getPrompt('orchestrator.router');
   const answer = await runtime.model.invoke(
-    [new SystemMessage(prompt), ...history(state).slice(-6)],
+    [
+      new SystemMessage(renderPrompt(routerPrompt, { dealershipName: runtime.dealershipName })),
+      ...history(state).slice(-6),
+    ],
     config,
   );
   const intent = parseIntent(String(answer.content));
-  await runtime.onEvent?.('router.intent', {
-    intent,
-    prompt: promptRef(getPrompt('orchestrator.router')),
-  });
+  await runtime.onEvent?.('router.intent', { intent, prompt: promptRef(routerPrompt) });
+  if (intent === 'FINANCE')
+    return {
+      intent,
+      requiresHuman: true,
+      handoffReason: 'FINANCE',
+      handoffDepartment: 'FINANCE',
+    };
   return intent === 'HANDOFF'
     ? { intent, requiresHuman: true, handoffReason: 'OTHER' }
     : { intent };
-}
-
-/** Reception uses the generic agent until its own graph (Phase 7). */
-async function agentNode(state: DealershipAgentStateType, config: RunnableConfig) {
-  return runAgent(state, config, { intent: 'RECEPTION' });
 }
 
 /** SPEC §28: replace replies that state what no tool backed up, or leak the prompt. */
@@ -116,6 +149,7 @@ async function guardrailNode(state: DealershipAgentStateType, config: RunnableCo
 }
 
 const DEPARTMENT: Record<Intent, HandoffDepartment> = {
+  FINANCE: 'FINANCE',
   SALES: 'SALES',
   SERVICE: 'SERVICE',
   RECEPTION: 'RECEPTION',
@@ -184,10 +218,11 @@ async function handoffNode(state: DealershipAgentStateType, config: RunnableConf
   };
 }
 
-/** Where each intent's own graph starts; reception uses the shared agent. */
-const FIRST_NODE: Record<string, 'salesRequirements' | 'serviceIntake'> = {
+/** Where each intent's own graph starts. */
+const FIRST_NODE: Record<string, 'salesRequirements' | 'serviceIntake' | 'receptionTriage'> = {
   SALES: 'salesRequirements',
   SERVICE: 'serviceIntake',
+  RECEPTION: 'receptionTriage',
 };
 
 const afterAgent = (state: DealershipAgentStateType) =>
@@ -197,7 +232,8 @@ const afterAgent = (state: DealershipAgentStateType) =>
  * The orchestrator (SPEC §11): language → router → one of
  * - sales: requirements → documents (policy questions only) → sales agent with inventory tools
  * - service: intake (symptoms, category, urgency) → service agent, which recommends an inspection
- * - reception: the shared agent with common tools (own graph in Phase 7)
+ * - reception: triage → (dealership details and documents) → reception agent, or on to sales,
+ *   service or a person
  * - handoff
  * Every agent reply then passes the guardrails, unless the agent handed off.
  */
@@ -210,16 +246,28 @@ export function buildOrchestrator(checkpointer?: BaseCheckpointSaver) {
     .addNode('salesAgent', salesAgentNode)
     .addNode('serviceIntake', serviceIntakeNode)
     .addNode('serviceAgent', serviceAgentNode)
-    .addNode('agent', agentNode)
+    .addNode('receptionTriage', receptionTriageNode)
+    .addNode('receptionLookup', receptionLookupNode)
+    .addNode('receptionAgent', receptionAgentNode)
     .addNode('guardrails', guardrailNode)
     .addNode('handoff', handoffNode)
     .addEdge(START, 'language')
     .addEdge('language', 'router')
     .addConditionalEdges(
       'router',
-      (state) => (state.requiresHuman ? 'handoff' : (FIRST_NODE[state.intent ?? ''] ?? 'agent')),
-      ['handoff', 'salesRequirements', 'serviceIntake', 'agent'],
+      (state) =>
+        state.requiresHuman ? 'handoff' : (FIRST_NODE[state.intent ?? ''] ?? 'receptionTriage'),
+      ['handoff', 'salesRequirements', 'serviceIntake', 'receptionTriage'],
     )
+    .addConditionalEdges('receptionTriage', afterTriage, [
+      'handoff',
+      'salesRequirements',
+      'serviceIntake',
+      'receptionLookup',
+      'receptionAgent',
+    ])
+    .addEdge('receptionLookup', 'receptionAgent')
+    .addConditionalEdges('receptionAgent', afterAgent, ['handoff', 'guardrails'])
     .addEdge('serviceIntake', 'serviceAgent')
     .addConditionalEdges('serviceAgent', afterAgent, ['handoff', 'guardrails'])
     .addConditionalEdges(
@@ -229,7 +277,6 @@ export function buildOrchestrator(checkpointer?: BaseCheckpointSaver) {
     )
     .addEdge('salesKnowledge', 'salesAgent')
     .addConditionalEdges('salesAgent', afterAgent, ['handoff', 'guardrails'])
-    .addConditionalEdges('agent', afterAgent, ['handoff', 'guardrails'])
     .addEdge('guardrails', END)
     .addEdge('handoff', END)
     .compile({ checkpointer });

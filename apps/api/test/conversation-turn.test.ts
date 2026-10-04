@@ -24,13 +24,11 @@ const model = new ScriptedChatModel((call) => {
   const said = lastHuman(call);
   if (call.system.startsWith('Classify')) return /Rogue|contact/.test(said) ? 'SALES' : 'RECEPTION';
   if (call.system.startsWith('Extract')) return '{"topic": "OTHER"}';
+  if (call.system.startsWith('Triage'))
+    return said.includes('fermez') ? '{"topic": "HOURS_LOCATION"}' : '{"topic": "OTHER"}';
   if (call.system.startsWith('Summarize')) return 'Le client veut parler à une personne.';
   const usedTool = call.messages.at(-1)?.constructor.name === 'ToolMessage';
-  if (said.includes('fermez') && !usedTool)
-    return new AIMessage({
-      content: '',
-      tool_calls: [{ id: 'c1', name: 'getDealershipInfo', args: {} }],
-    });
+  // Reception looked the hours up before asking the model.
   if (said.includes('fermez')) return 'Nous fermons à 17 h le samedi.';
   if (said.includes('contact') && !usedTool)
     return new AIMessage({
@@ -90,7 +88,7 @@ afterAll(async () => {
 });
 
 describe('assistant replies through the web chat (integration — needs PostgreSQL and Redis)', () => {
-  it('answers in French using a tool, and records the run, the tool call and the transcript', async () => {
+  it('answers in French from the hours it looked up, and records the run, the tool calls and the transcript', async () => {
     const conversation = await chat('en');
     const { body } = await conversation.say('À quelle heure fermez-vous samedi?');
     expect(body).toMatchObject({
@@ -106,13 +104,17 @@ describe('assistant replies through the web chat (integration — needs PostgreS
       },
     });
     expect(stored).toMatchObject({ locale: 'fr-CA', activeAgent: 'RECEPTION', status: 'ACTIVE' });
-    expect(stored.messages.map((m) => m.role)).toEqual(['USER', 'TOOL', 'ASSISTANT']);
+    expect(stored.messages.map((m) => m.role)).toEqual(['USER', 'TOOL', 'TOOL', 'ASSISTANT']);
     expect(stored.aiRuns).toEqual([
       expect.objectContaining({
         status: 'SUCCEEDED',
         model: 'openai:gpt-4.1-mini',
         promptVersion: 'assistant.base@v1',
-        toolCalls: [expect.objectContaining({ tool: 'getDealershipInfo', status: 'SUCCEEDED' })],
+        toolCalls: [
+          expect.objectContaining({ tool: 'getDealershipInfo', status: 'SUCCEEDED' }),
+          // No documents in this test dealership: the search reports nothing relevant.
+          expect.objectContaining({ tool: 'searchKnowledge' }),
+        ],
       }),
     ]);
   });
