@@ -539,6 +539,10 @@ const SERVICE_FLOWS = {
       'A squeal when braking could mean the pads are wearing, but only an inspection can tell. Please avoid driving it until our technicians check it. What vehicle do you drive?',
     vehicle: "It's a 2019 Nissan Rogue, started last week",
     instruction: 'Respond in English',
+    book: 'Monday at 10 works. Marie Leblanc, marie@example.com',
+    booked: 'Your service appointment is booked for Monday at 10:00.',
+    estimate: 'How much will the brake job cost? Can a technician tell me?',
+    history: 'What did you do on my car last time?',
   },
   'fr-CA': {
     brakes: 'Mes freins font un bruit de grincement quand j’arrête',
@@ -547,6 +551,10 @@ const SERVICE_FLOWS = {
       'Un grincement au freinage pourrait indiquer que les plaquettes s’usent, mais seule une inspection peut le confirmer. Évitez de conduire le véhicule d’ici là. Quel véhicule conduisez-vous?',
     vehicle: 'C’est un Nissan Rogue 2019, depuis la semaine dernière',
     instruction: 'Respond in French as spoken in Canada',
+    book: 'Lundi à 10 h, parfait. Marie Leblanc, marie@example.com',
+    booked: 'Votre rendez-vous de service est confirmé pour lundi à 10 h.',
+    estimate: 'Combien va coûter la réparation des freins? Un technicien peut me le dire?',
+    history: 'Qu’avez-vous fait sur ma voiture la dernière fois?',
   },
 } satisfies Record<Locale, Record<string, string>>;
 
@@ -609,6 +617,96 @@ describe.each(Object.entries(SERVICE_FLOWS) as [Locale, (typeof SERVICE_FLOWS)['
       });
       // Everything is known: no more clarifying questions.
       expect(agentCalls(chat.model)[1]!.system).not.toContain('clarifying question');
+    });
+
+    const MONDAY_TEN = new Date('2026-10-12T10:00:00-03:00').toISOString();
+    const serviceRequest = {
+      firstName: 'Marie',
+      lastName: 'Leblanc',
+      email: 'marie@example.com',
+      description: 'Squealing noise when braking',
+      category: 'BRAKES',
+      urgency: 'SAFETY',
+      symptoms: ['squealing noise'],
+    };
+
+    it('saves a service request and books the confirmed service visit', async () => {
+      const chat = conversation({ fallbackLocale: locale });
+      const state = await chat.say(t.book, {
+        intent: 'SERVICE',
+        intake: brakeIntake,
+        agent: [
+          toolCall('createServiceRequest', serviceRequest),
+          toolCall('createAppointment', {
+            type: 'SERVICE',
+            startsAt: MONDAY_TEN,
+            customerConfirmed: true,
+          }),
+          t.booked,
+        ],
+      });
+      expect(state).toMatchObject({ response: t.booked, customerId: 'cust-marie' });
+      expect(state.guardrailViolation).toBeUndefined();
+      expect(chat.store.serviceRequests).toEqual([
+        expect.objectContaining({ id: 'sr-1', category: 'BRAKES', urgency: 'SAFETY' }),
+      ]);
+      expect(chat.store.appointments).toEqual([
+        expect.objectContaining({ type: 'SERVICE', serviceRequestId: 'sr-1' }),
+      ]);
+    });
+
+    it('never says the service visit is booked when the booking failed', async () => {
+      const chat = conversation({ fallbackLocale: locale });
+      const state = await chat.say(t.book, {
+        intent: 'SERVICE',
+        intake: brakeIntake,
+        agent: [
+          toolCall('createServiceRequest', serviceRequest),
+          // 3 a.m. is not an open slot.
+          toolCall('createAppointment', {
+            type: 'SERVICE',
+            startsAt: new Date('2026-10-12T03:00:00-03:00').toISOString(),
+            customerConfirmed: true,
+          }),
+          t.booked,
+        ],
+      });
+      expect(state.turnToolResults[1]).toMatchObject({ ok: false, errorCode: 'SLOT_UNAVAILABLE' });
+      expect(state.guardrailViolation).toBe('UNCONFIRMED_ACTION');
+    });
+
+    it('never reads service history in web chat: the customer is not verified', async () => {
+      const chat = conversation({ fallbackLocale: locale });
+      const state = await chat.say(t.history, {
+        intent: 'SERVICE',
+        intake: { category: 'MAINTENANCE' },
+        agent: [toolCall('getServiceHistory', {}), fixedMessage('inspectionFallback', locale)],
+      });
+      expect(state.turnToolResults[0]).toMatchObject({
+        ok: false,
+        errorCode: 'CUSTOMER_NOT_VERIFIED',
+      });
+    });
+
+    it('escalates to a service advisor when a technician’s judgment is needed', async () => {
+      const chat = conversation({ fallbackLocale: locale, staffLocale: 'en' });
+      const state = await chat.say(t.estimate, {
+        intent: 'SERVICE',
+        intake: brakeIntake,
+        summary: 'Customer wants a brake repair estimate; squeal when braking.',
+        agent: [
+          toolCall('requestHumanHandoff', { reason: 'TECHNICIAN_REVIEW', department: 'SERVICE' }),
+        ],
+      });
+      expect(state).toMatchObject({
+        requiresHuman: true,
+        response: fixedMessage('handoff', locale),
+        handoffSummary: {
+          reason: 'TECHNICIAN_REVIEW',
+          recommendedDepartment: 'SERVICE',
+          informationCollected: { serviceIntake: { category: 'BRAKES', urgency: 'SAFETY' } },
+        },
+      });
     });
 
     it('hands the intake to a service advisor', async () => {

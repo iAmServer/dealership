@@ -15,6 +15,7 @@ import { COMMON_TOOLS } from '../tools/catalog.js';
 import type { ToolSession } from '../tools/executor.js';
 import { INVENTORY_TOOLS_LIST } from '../tools/inventory.js';
 import { SALES_ACTION_TOOLS_LIST } from '../tools/sales.js';
+import { SERVICE_TOOLS_LIST } from '../tools/service.js';
 
 export type Intent = 'SALES' | 'SERVICE' | 'RECEPTION' | 'HANDOFF';
 export type AgentIntent = Exclude<Intent, 'HANDOFF'>;
@@ -47,7 +48,7 @@ export const AGENT_TOOLS: Record<AgentIntent, ReadonlySet<string>> = {
     ...names(INVENTORY_TOOLS_LIST),
     ...names(SALES_ACTION_TOOLS_LIST),
   ]),
-  SERVICE: new Set(names(COMMON_TOOLS)),
+  SERVICE: new Set([...names(COMMON_TOOLS), ...names(SERVICE_TOOLS_LIST)]),
   RECEPTION: new Set(names(COMMON_TOOLS)),
 };
 

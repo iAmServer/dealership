@@ -14,6 +14,8 @@ export const RESERVED_ARGUMENTS = [
   'conversationId',
   'customerId',
   'leadId',
+  'serviceRequestId',
+  'customerVerified',
 ] as const;
 
 export interface ToolInvocation {
@@ -25,7 +27,7 @@ export interface ToolInvocation {
    * Keeps the customer or lead a tool identified or created for the rest of the
    * run (later tools read them from `context`). Only tools set these, never the model.
    */
-  remember(update: Pick<ToolContext, 'customerId' | 'leadId'>): void;
+  remember(update: Pick<ToolContext, 'customerId' | 'leadId' | 'serviceRequestId'>): void;
 }
 
 export interface Tool<Input extends z.ZodObject = z.ZodObject, Output = unknown> {

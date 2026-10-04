@@ -2,7 +2,30 @@ import { canTransitionLead, appointmentSetPath } from '@dealership/config';
 import type { LeadStatus, ToolContext } from '@dealership/types';
 import { ToolError } from './define-tool.js';
 import { SCENARIO_VEHICLES } from './fake-inventory.js';
-import type { BookedAppointment, CapturedLead, LocalSlot, ToolServices } from './services.js';
+import type {
+  BookedAppointment,
+  CapturedLead,
+  LocalSlot,
+  ServiceHistoryEntry,
+  ServiceRequestCapture,
+  ToolServices,
+} from './services.js';
+
+/** Marie's completed service work, newest first. */
+export const MARIE_HISTORY: ServiceHistoryEntry[] = [
+  {
+    serviceDate: '2026-05-02',
+    vehicle: '2019 Nissan Rogue',
+    mileageKm: 88000,
+    description: 'Oil change and tire rotation',
+  },
+  {
+    serviceDate: '2025-11-14',
+    vehicle: '2019 Nissan Rogue',
+    mileageKm: 80500,
+    description: 'Winter tire installation',
+  },
+];
 
 interface FakeCustomer {
   id: string;
@@ -26,7 +49,18 @@ interface FakeLead {
 export interface FakeSalesStore {
   customers: FakeCustomer[];
   leads: FakeLead[];
-  appointments: (BookedAppointment & { customerId: string; leadId?: string })[];
+  appointments: (BookedAppointment & {
+    customerId: string;
+    leadId?: string;
+    serviceRequestId?: string;
+  })[];
+  serviceRequests: (ServiceRequestCapture & {
+    id: string;
+    dealershipId: string;
+    customerId: string;
+    conversationId?: string;
+    status: 'OPEN';
+  })[];
 }
 
 const OPEN = (lead: FakeLead) => lead.status !== 'WON' && lead.status !== 'LOST';
@@ -55,7 +89,10 @@ function localSlots(date: string, days: number): LocalSlot[] {
  * An in-memory CRM and calendar for scenario tests: one returning customer
  * (marie@example.com) in `dealer-a`, two slots a day, and the scenario vehicles.
  */
-export function fakeSales(): Pick<ToolServices, 'customers' | 'leads' | 'appointments'> & {
+export function fakeSales(): Pick<
+  ToolServices,
+  'customers' | 'leads' | 'appointments' | 'service'
+> & {
   store: FakeSalesStore;
 } {
   const store: FakeSalesStore = {
@@ -71,6 +108,7 @@ export function fakeSales(): Pick<ToolServices, 'customers' | 'leads' | 'appoint
     ],
     leads: [],
     appointments: [],
+    serviceRequests: [],
   };
   const byContact = (dealershipId: string, contact: { email?: string; phone?: string }) =>
     store.customers.find(
@@ -86,6 +124,27 @@ export function fakeSales(): Pick<ToolServices, 'customers' | 'leads' | 'appoint
         OPEN(lead) &&
         (lead.id === context.leadId || lead.customerId === context.customerId),
     );
+  /** The conversation's customer, else the one with this contact, else a new one. */
+  const resolveCustomer = (
+    context: ToolContext,
+    person: { firstName?: string; lastName?: string; email?: string; phone?: string },
+  ): FakeCustomer => {
+    const found =
+      store.customers.find(
+        (c) => c.id === context.customerId && c.dealershipId === context.dealershipId,
+      ) ?? byContact(context.dealershipId, person);
+    if (found) return found;
+    const customer = {
+      id: `cust-${store.customers.length + 1}`,
+      dealershipId: context.dealershipId,
+      firstName: person.firstName ?? '',
+      lastName: person.lastName ?? '',
+      email: person.email,
+      phone: person.phone,
+    };
+    store.customers.push(customer);
+    return customer;
+  };
   const captured = (lead: FakeLead, created: boolean): CapturedLead => ({
     leadId: lead.id,
     customerId: lead.customerId,
@@ -108,18 +167,7 @@ export function fakeSales(): Pick<ToolServices, 'customers' | 'leads' | 'appoint
     },
     leads: {
       capture: async (context, { vehicleId, notes, ...person }) => {
-        let customer =
-          store.customers.find(
-            (c) => c.id === context.customerId && c.dealershipId === context.dealershipId,
-          ) ?? byContact(context.dealershipId, person);
-        if (!customer) {
-          customer = {
-            id: `cust-${store.customers.length + 1}`,
-            dealershipId: context.dealershipId,
-            ...person,
-          };
-          store.customers.push(customer);
-        }
+        const customer = resolveCustomer(context, person);
         const existing = openLead({ ...context, customerId: customer.id });
         if (existing) {
           existing.vehicleId = vehicleId ?? existing.vehicleId;
@@ -162,7 +210,8 @@ export function fakeSales(): Pick<ToolServices, 'customers' | 'leads' | 'appoint
             throw new ToolError('VEHICLE_NOT_AVAILABLE');
         }
         const lead = openLead(context);
-        if (lead && appointmentSetPath(lead.status)) lead.status = 'APPOINTMENT_SET';
+        if (type !== 'SERVICE' && lead && appointmentSetPath(lead.status))
+          lead.status = 'APPOINTMENT_SET';
         const appointment = {
           ...slot,
           appointmentId: `appt-${store.appointments.length + 1}`,
@@ -170,11 +219,50 @@ export function fakeSales(): Pick<ToolServices, 'customers' | 'leads' | 'appoint
           status: 'SCHEDULED' as const,
           vehicleId,
           customerId: context.customerId!,
-          leadId: lead?.id,
+          leadId: type === 'SERVICE' ? undefined : lead?.id,
+          serviceRequestId: type === 'SERVICE' ? context.serviceRequestId : undefined,
         };
         store.appointments.push(appointment);
-        const { customerId: _c, leadId: _l, ...booked } = appointment;
+        const { customerId: _c, leadId: _l, serviceRequestId: _s, ...booked } = appointment;
         return booked;
+      },
+    },
+    service: {
+      history: async ({ customerId }) => (customerId === 'cust-marie' ? MARIE_HISTORY : []),
+      createRequest: async (context, { firstName, lastName, email, phone, ...request }) => {
+        const customer = resolveCustomer(context, { firstName, lastName, email, phone });
+        const open = store.serviceRequests.find(
+          (r) =>
+            r.dealershipId === context.dealershipId &&
+            r.customerId === customer.id &&
+            (r.id === context.serviceRequestId ||
+              (context.conversationId !== undefined &&
+                r.conversationId === context.conversationId)),
+        );
+        if (open) {
+          Object.assign(open, request);
+          return {
+            serviceRequestId: open.id,
+            customerId: customer.id,
+            status: 'OPEN',
+            created: false,
+          };
+        }
+        const created = {
+          ...request,
+          id: `sr-${store.serviceRequests.length + 1}`,
+          dealershipId: context.dealershipId,
+          customerId: customer.id,
+          conversationId: context.conversationId,
+          status: 'OPEN' as const,
+        };
+        store.serviceRequests.push(created);
+        return {
+          serviceRequestId: created.id,
+          customerId: customer.id,
+          status: 'OPEN',
+          created: true,
+        };
       },
     },
   };

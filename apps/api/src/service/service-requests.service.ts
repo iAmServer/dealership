@@ -72,9 +72,11 @@ export class ServiceRequestsService {
     return toListItem(row);
   }
 
+  /** `conversationId` links a request the AI assistant created to its conversation. */
   async create(
     dealershipId: string,
     input: CreateServiceRequestInput,
+    conversationId?: string,
   ): Promise<ServiceRequestListItem> {
     const customer = await this.prisma.customer.count({
       where: { id: input.customerId, dealershipId },
@@ -87,6 +89,7 @@ export class ServiceRequestsService {
         ...input,
         symptoms: input.symptoms as Prisma.InputJsonValue | undefined,
         dealershipId,
+        conversationId,
       },
       include: INCLUDE,
     });

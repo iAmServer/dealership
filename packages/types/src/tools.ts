@@ -10,6 +10,14 @@ export interface ToolContext {
   customerId?: string;
   /** The lead created or updated in this conversation, when there is one. */
   leadId?: string;
+  /** The service request created in this conversation, when there is one. */
+  serviceRequestId?: string;
+  /**
+   * True only when the channel proved who the customer is (e.g. a signed-in
+   * customer). Web chat never does: identifying someone by the email they type
+   * doesn't. Tools that read a customer's records require it.
+   */
+  customerVerified?: boolean;
   locale: Locale;
   /** The AIRun the call belongs to; calls are recorded against it. */
   aiRunId?: string;

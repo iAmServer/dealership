@@ -3,6 +3,10 @@ import type {
   AppointmentType,
   Department,
   LeadStatus,
+  ServiceCategory,
+  ServiceIntake,
+  ServiceRequestStatus,
+  ServiceUrgency,
   DepartmentOpeningHours,
   RetrievedDocument,
   InventoryFilters,
@@ -73,6 +77,44 @@ export interface ToolServices {
     /** Books for the conversation's customer. Resolves only once the provider confirmed it. */
     book(context: ToolContext, request: BookingRequest): Promise<BookedAppointment>;
   };
+  service: {
+    /** Completed work on the conversation customer's vehicles, newest first. Callers check verification. */
+    history(context: ToolContext): Promise<ServiceHistoryEntry[]>;
+    /**
+     * Finds or creates the customer (as for leads), then creates a service request
+     * for this conversation, or updates its open one instead of duplicating it.
+     */
+    createRequest(
+      context: ToolContext,
+      input: ServiceRequestCapture,
+    ): Promise<CapturedServiceRequest>;
+  };
+}
+
+export interface ServiceHistoryEntry {
+  serviceDate: string;
+  /** "2019 Nissan Rogue". */
+  vehicle: string;
+  mileageKm?: number;
+  description: string;
+  workPerformed?: string;
+}
+
+export interface ServiceRequestCapture extends CustomerContact {
+  firstName?: string;
+  lastName?: string;
+  description: string;
+  category?: ServiceCategory;
+  urgency?: ServiceUrgency;
+  symptoms?: string[];
+  vehicle?: ServiceIntake['vehicle'];
+}
+
+export interface CapturedServiceRequest {
+  serviceRequestId: string;
+  customerId: string;
+  status: ServiceRequestStatus;
+  created: boolean;
 }
 
 export interface CustomerContact {
@@ -102,11 +144,11 @@ export interface CapturedLead {
   created: boolean;
 }
 
-/** The sales agent books these; service appointments arrive with the service agent. */
-export type SalesAppointmentType = Extract<AppointmentType, 'TEST_DRIVE' | 'SALES_VISIT'>;
+/** What the assistant may book: test drives and visits (sales), service visits (service). */
+export type AgentAppointmentType = AppointmentType;
 
 export interface SlotSearch {
-  type: SalesAppointmentType;
+  type: AgentAppointmentType;
   /** `YYYY-MM-DD` in the dealership's time zone. */
   date: string;
   days: number;
@@ -122,7 +164,7 @@ export interface LocalSlot {
 }
 
 export interface BookingRequest {
-  type: SalesAppointmentType;
+  type: AgentAppointmentType;
   startsAt: string;
   vehicleId?: string;
   notes?: string;
@@ -130,7 +172,7 @@ export interface BookingRequest {
 
 export interface BookedAppointment extends LocalSlot {
   appointmentId: string;
-  type: SalesAppointmentType;
+  type: AgentAppointmentType;
   status: AppointmentStatus;
   vehicleId?: string;
 }

@@ -99,7 +99,10 @@ export type {
   LeadCapture,
   LeadChange,
   LocalSlot,
-  SalesAppointmentType,
+  AgentAppointmentType,
+  CapturedServiceRequest,
+  ServiceHistoryEntry,
+  ServiceRequestCapture,
   SlotSearch,
   ToolServices,
 } from './tools/services.js';
@@ -121,9 +124,13 @@ export {
   vehicleForAgent,
 } from './tools/inventory.js';
 export {
+  APPOINTMENT_TOOLS,
   createAppointment,
-  createLead,
   findAppointmentAvailability,
+} from './tools/appointments.js';
+export { createServiceRequest, getServiceHistory, SERVICE_TOOLS_LIST } from './tools/service.js';
+export {
+  createLead,
   findCustomer,
   recordTradeIn,
   SALES_ACTION_TOOLS_LIST,
