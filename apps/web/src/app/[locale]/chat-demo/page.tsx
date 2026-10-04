@@ -23,10 +23,10 @@ export default async function ChatDemoPage({ params }: PageProps<'/[locale]/chat
       <p>{t('intro')}</p>
       <p>{t('howTo')}</p>
       <pre className={styles.snippet}>
-        {`<script src="https://your-app/widget.js" data-widget-key="wk_…" async></script>`}
+        {`<script src="https://your-app/widget.min.js" data-widget-key="wk_…" async></script>`}
       </pre>
       <Script
-        src="/widget.js"
+        src="/widget.min.js"
         strategy="afterInteractive"
         data-widget-key={DEMO_WIDGET_KEY}
         data-api-url={API_URL}

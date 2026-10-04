@@ -228,7 +228,7 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
 - Staff read conversations through `GET /conversations` and `GET /conversations/:id` (`conversations:read`),
   scoped to their dealership. The detail includes tool messages, so staff can see what the agent did.
 - The demo dealership's widget key is `wk_demo_rallye_nissan`.
-- **Widget**: `apps/web/public/widget.js` is plain JavaScript in a shadow root, so the host site's CSS
+- **Widget**: `apps/web/src/widget/widget.js` is plain JavaScript in a shadow root, so the host site's CSS
   can't break it. A dealership adds one script tag (`data-widget-key`, optional `data-api-url` and
   `data-locale`). It starts in the page or browser language, with an EN/FR switch, and keeps the
   conversation across reloads (sessionStorage). The demo page is `/en/chat-demo`.
