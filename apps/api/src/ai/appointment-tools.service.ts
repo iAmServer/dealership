@@ -6,7 +6,9 @@ import {
   type LocalSlot,
   type SlotSearch,
 } from '@dealership/ai';
-import { DealershipProviderError, zonedInstant } from '@dealership/integrations';
+import { addDays, localMidnight, zonedParts } from '@dealership/config';
+import { DealershipProviderError } from '@dealership/integrations';
+import { parseISO } from 'date-fns';
 import type { ToolContext } from '@dealership/types';
 import { BookingService } from '../appointments/booking.service.js';
 import { DealershipsService } from '../dealerships/dealerships.service.js';
@@ -30,8 +32,8 @@ export class AppointmentToolsService {
     const { timeZone } = await this.dealerships.get(context.dealershipId);
     const slots = await this.booking.availability(context.dealershipId, {
       type: search.type,
-      from: localMidnight(search.date, 0, timeZone).toISOString(),
-      to: localMidnight(search.date, search.days, timeZone).toISOString(),
+      from: localMidnight(search.date, timeZone).toISOString(),
+      to: localMidnight(addDays(search.date, search.days), timeZone).toISOString(),
     });
     return slots.map((slot) => toLocalSlot(slot.startsAt, timeZone));
   }
@@ -78,38 +80,7 @@ function bookingError(error: unknown): never {
   throw error;
 }
 
-/** Midnight of `date` plus `days`, in the dealership's time zone. */
-function localMidnight(date: string, days: number, timeZone: string): Date {
-  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
-  const shifted = new Date(Date.UTC(year, month - 1, day + days));
-  return zonedInstant(
-    { year: shifted.getUTCFullYear(), month: shifted.getUTCMonth() + 1, day: shifted.getUTCDate() },
-    0,
-    timeZone,
-  );
-}
-
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
 export function toLocalSlot(startsAt: string, timeZone: string): LocalSlot {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      weekday: 'short',
-      hourCycle: 'h23',
-    })
-      .formatToParts(new Date(startsAt))
-      .map((part) => [part.type, part.value]),
-  );
-  return {
-    startsAt,
-    localDate: `${parts.year}-${parts.month}-${parts.day}`,
-    localTime: `${parts.hour}:${parts.minute}`,
-    weekday: WEEKDAYS.indexOf(parts.weekday ?? ''),
-  };
+  const { date, time, weekday } = zonedParts(parseISO(startsAt), timeZone);
+  return { startsAt, localDate: date, localTime: time, weekday };
 }

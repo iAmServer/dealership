@@ -13,8 +13,8 @@ import { notFound } from '../common/not-found.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { toCrawlRunSummary } from './knowledge-mapping.js';
 import { CRAWL_QUEUE } from './knowledge.tokens.js';
+import { addMilliseconds, milliseconds } from 'date-fns';
 
-const HOUR_MS = 60 * 60 * 1000;
 const RECENT_CRAWLS = 10;
 
 /**
@@ -75,10 +75,10 @@ export class WebsiteSourcesService {
       await this.unschedule(sourceId);
       return;
     }
-    const every = config.recrawlIntervalHours * HOUR_MS;
+    const every = milliseconds({ hours: config.recrawlIntervalHours });
     await this.queue.upsertJobScheduler(
       crawlJobKey(sourceId),
-      { every, startDate: Date.now() + every },
+      { every, startDate: addMilliseconds(new Date(), every) },
       {
         name: 'crawl',
         data: { dealershipId, sourceId, trigger: 'scheduled' },

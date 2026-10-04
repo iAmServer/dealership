@@ -2,10 +2,11 @@ import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import { apiError } from '../common/api-error.js';
 import { CHAT_LIMITS, CHAT_REDIS, type ChatLimits } from './chat.tokens.js';
+import { milliseconds } from 'date-fns';
 
-const HOUR_MS = 60 * 60 * 1000;
-const MINUTE_MS = 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
+const HOUR_MS = milliseconds({ hours: 1 });
+const MINUTE_MS = milliseconds({ minutes: 1 });
+const DAY_MS = milliseconds({ days: 1 });
 
 /**
  * Fixed-window counters in Redis, so limits hold across API instances. The public

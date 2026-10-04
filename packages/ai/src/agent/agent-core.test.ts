@@ -191,7 +191,7 @@ describe('model settings', () => {
     const stored = {
       SALES: { provider: 'anthropic', model: 'claude-haiku-4-5' },
       // No key for Groq, a model of another provider, an unknown agent, junk.
-      SERVICE: { provider: 'groq', model: 'llama-3.3-70b-versatile' },
+      SERVICE: { provider: 'groq', model: 'openai/gpt-oss-20b' },
       RECEPTION: { provider: 'openai', model: 'claude-opus-5-5' },
       BILLING: { provider: 'openai', model: 'gpt-4o' },
       FOLLOW_UP: 'gpt-4o',
@@ -207,7 +207,7 @@ describe('model settings', () => {
     // Settings show valid overrides, whether or not their provider has a key today.
     expect(storedAgentOverrides(stored)).toEqual({
       SALES: { provider: 'anthropic', model: 'claude-haiku-4-5' },
-      SERVICE: { provider: 'groq', model: 'llama-3.3-70b-versatile' },
+      SERVICE: { provider: 'groq', model: 'openai/gpt-oss-20b' },
     });
   });
 

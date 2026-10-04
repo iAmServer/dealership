@@ -1,21 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { findOpenSlots, searchWindowTooLong, zonedInstant } from './availability.js';
+import { localDate } from '@dealership/config';
+import { findOpenSlots, searchWindowTooLong } from './availability.js';
 import { defaultScheduleRules } from './schedule.js';
 
 const rules = defaultScheduleRules('America/Moncton');
 const at = (iso: string) => new Date(iso);
-
-describe('zonedInstant', () => {
-  it('converts Moncton wall-clock time on both sides of the DST change', () => {
-    // ADT (UTC-3) until 1 November 2026, then AST (UTC-4).
-    expect(
-      zonedInstant({ year: 2026, month: 10, day: 30 }, 9 * 60, 'America/Moncton').toISOString(),
-    ).toBe('2026-10-30T12:00:00.000Z');
-    expect(
-      zonedInstant({ year: 2026, month: 11, day: 2 }, 9 * 60, 'America/Moncton').toISOString(),
-    ).toBe('2026-11-02T13:00:00.000Z');
-  });
-});
 
 describe('findOpenSlots', () => {
   it('offers slots only on open days during opening hours', () => {
@@ -25,11 +14,7 @@ describe('findOpenSlots', () => {
       { type: 'TEST_DRIVE', from: at('2026-10-09T03:00:00Z'), to: at('2026-10-13T03:00:00Z') },
       [],
     );
-    const localDays = new Set(
-      slots.map((s) =>
-        new Date(s.startsAt).toLocaleDateString('en-CA', { timeZone: 'America/Moncton' }),
-      ),
-    );
+    const localDays = new Set(slots.map((s) => localDate(new Date(s.startsAt), 'America/Moncton')));
     expect([...localDays]).toEqual(['2026-10-09', '2026-10-12']);
     expect(slots[0]).toEqual({
       type: 'TEST_DRIVE',

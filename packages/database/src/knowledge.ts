@@ -1,3 +1,4 @@
+import { max } from 'date-fns';
 import type { IngestionStatus, PrismaClient } from './generated/prisma/client.js';
 
 /** A source's status, counts and last index time, derived from its documents and any running crawl. */
@@ -23,7 +24,7 @@ export async function refreshSourceStatus(
         : documents.length
           ? 'COMPLETED'
           : 'PENDING';
-  const indexedTimes = documents.map((d) => d.lastIndexedAt?.getTime() ?? 0).filter(Boolean);
+  const indexed = documents.flatMap((d) => (d.lastIndexedAt ? [d.lastIndexedAt] : []));
   await prisma.knowledgeSource.updateMany({
     where: { id: sourceId, dealershipId },
     data: {
@@ -31,7 +32,7 @@ export async function refreshSourceStatus(
       documentCount: documents.length,
       chunkCount: documents.reduce((sum, document) => sum + document.chunkCount, 0),
       errorMessage: failed ? `${failed} document(s) failed to index` : null,
-      lastIndexedAt: indexedTimes.length ? new Date(Math.max(...indexedTimes)) : undefined,
+      lastIndexedAt: indexed.length ? max(indexed) : undefined,
     },
   });
 }

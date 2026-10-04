@@ -16,6 +16,8 @@ export default defineConfig([
     'packages/database/src/generated/**',
     '**/playwright-report/**',
     '**/test-results/**',
+    // Built from apps/web/src/widget by scripts/build-widget.ts.
+    'apps/web/public/widget.min.js',
   ]),
   js.configs.recommended,
   tseslint.configs.recommended,
@@ -31,8 +33,8 @@ export default defineConfig([
     },
   },
   {
-    // The embeddable chat widget: plain browser JavaScript served as a static file.
-    files: ['apps/web/public/**/*.js'],
+    // The embeddable chat widget: plain browser JavaScript, minified into public/ by build:widget.
+    files: ['apps/web/src/widget/**/*.js', 'apps/web/public/**/*.js'],
     languageOptions: { globals: globals.browser, sourceType: 'script' },
   },
   {

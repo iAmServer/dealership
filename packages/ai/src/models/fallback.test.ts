@@ -95,7 +95,7 @@ describe('FallbackChatModel', () => {
       agent: 'ORCHESTRATOR',
       primary: new AINotConfiguredError('groq'),
       backup: new ScriptedChatModel(() => 'From the backup.'),
-      primaryRef: 'groq:llama-3.3-70b-versatile',
+      primaryRef: 'groq:openai/gpt-oss-20b',
       backupRef: 'openai:gpt-4.1-mini',
       breaker: new ModelCircuitBreaker(),
       breakerKey: 'dealer-a:groq',

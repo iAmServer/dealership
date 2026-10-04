@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { apiError } from '../common/api-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { REFRESH_REUSE_GRACE_MS, REFRESH_TOKEN_TTL_MS } from './auth.constants.js';
+import { addMilliseconds, differenceInMilliseconds } from 'date-fns';
 
 export interface IssuedRefreshToken {
   token: string;
@@ -34,7 +35,7 @@ export class RefreshTokenService {
   /** Issues a token. Omit `familyId` to start a new family (a new login). */
   async issue(userId: string, familyId: string = randomUUID()): Promise<IssuedRefreshToken> {
     const token = randomBytes(32).toString('base64url');
-    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+    const expiresAt = addMilliseconds(new Date(), REFRESH_TOKEN_TTL_MS);
     await this.prisma.refreshToken.create({
       data: { userId, familyId, tokenHash: hashToken(token), expiresAt },
     });
@@ -76,7 +77,7 @@ export class RefreshTokenService {
   private replace(token: StoredToken): Promise<IssuedRefreshToken> {
     return this.prisma.$transaction(async (tx) => {
       const fresh = randomBytes(32).toString('base64url');
-      const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+      const expiresAt = addMilliseconds(new Date(), REFRESH_TOKEN_TTL_MS);
       const created = await tx.refreshToken.create({
         data: {
           userId: token.userId,
@@ -100,7 +101,8 @@ export class RefreshTokenService {
    */
   private async unusedReplacement(rotated: StoredToken): Promise<StoredToken | null> {
     const recent =
-      rotated.revokedAt && Date.now() - rotated.revokedAt.getTime() <= REFRESH_REUSE_GRACE_MS;
+      rotated.revokedAt &&
+      differenceInMilliseconds(new Date(), rotated.revokedAt) <= REFRESH_REUSE_GRACE_MS;
     if (!recent || !rotated.replacedById) return null;
     const replacement = await this.prisma.refreshToken.findUnique({
       where: { id: rotated.replacedById },

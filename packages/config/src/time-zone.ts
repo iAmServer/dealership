@@ -1,35 +1,56 @@
-/** The UTC offset of `timeZone` at `instant`, in milliseconds (e.g. −3 h in Moncton in summer). */
-function offsetMs(instant: Date, timeZone: string): number {
-  const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
-    .formatToParts(instant)
-    .find((part) => part.type === 'timeZoneName')?.value;
-  const match = /GMT([+-])(\d{2}):(\d{2})/.exec(name ?? '');
-  if (!match) return 0;
-  const [, sign, hours, minutes] = match;
-  return (sign === '-' ? -1 : 1) * (Number(hours) * 60 + Number(minutes)) * 60_000;
+import { TZDate, tz } from '@date-fns/tz';
+import {
+  addDays as addCalendarDays,
+  eachDayOfInterval,
+  format,
+  getDay,
+  getISODay,
+  parseISO,
+  set,
+} from 'date-fns';
+
+/** A local calendar day, `YYYY-MM-DD`. */
+const DAY = 'yyyy-MM-dd';
+
+/** The instant of a local wall-clock time, `minutesFromMidnight` into `date`, in `timeZone`. */
+export function zonedTime(date: string, minutesFromMidnight: number, timeZone: string): Date {
+  const local = set(
+    parseISO(date, { in: tz(timeZone) }),
+    { hours: Math.floor(minutesFromMidnight / 60), minutes: minutesFromMidnight % 60 },
+    { in: tz(timeZone) },
+  );
+  return new Date(local.getTime());
 }
 
 /** Midnight at the start of a local `YYYY-MM-DD` day in `timeZone`, as an instant. */
 export function localMidnight(date: string, timeZone: string): Date {
-  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
-  const wallClock = Date.UTC(year, month - 1, day);
-  const guess = wallClock - offsetMs(new Date(wallClock), timeZone);
-  // Re-check at the guessed instant so days that start a DST change resolve correctly.
-  return new Date(wallClock - offsetMs(new Date(guess), timeZone));
+  return zonedTime(date, 0, timeZone);
 }
 
 /** The local `YYYY-MM-DD` of an instant in `timeZone`. */
 export function localDate(instant: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(instant);
+  return format(instant, DAY, { in: tz(timeZone) });
 }
 
 /** The local day before or after `date`, `days` days away. */
 export function addDays(date: string, days: number): string {
-  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
-  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+  return format(addCalendarDays(parseISO(date), days), DAY);
+}
+
+/** An instant as the dealership sees it: local day, `HH:mm`, and weekday (0 = Sunday, ISO 1 = Monday). */
+export function zonedParts(instant: Date, timeZone: string) {
+  const local = new TZDate(instant, timeZone);
+  return {
+    date: format(local, DAY),
+    time: format(local, 'HH:mm'),
+    weekday: getDay(local),
+    isoWeekday: getISODay(local),
+  };
+}
+
+/** Every local day touched by [from, to] in `timeZone`, in order. */
+export function localDaysBetween(from: Date, to: Date, timeZone: string): string[] {
+  return eachDayOfInterval({ start: from, end: to }, { in: tz(timeZone) }).map((day) =>
+    format(day, DAY),
+  );
 }

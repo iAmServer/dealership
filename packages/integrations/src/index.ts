@@ -12,7 +12,6 @@ export {
 export * from './keyloop/index.js';
 export {
   findOpenSlots,
-  zonedInstant,
   type BookedInterval,
   type OpeningHours,
   type ScheduleRules,

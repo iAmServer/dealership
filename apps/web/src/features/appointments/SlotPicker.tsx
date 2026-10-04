@@ -2,12 +2,13 @@
 
 import type { AppointmentSlot, AppointmentType } from '@dealership/types';
 import { useTranslations } from 'next-intl';
+import { addDays, format, parseISO, startOfDay } from 'date-fns';
 import { useState } from 'react';
 import uiStyles from '@/components/ui/ui.module.scss';
 import { useApiQuery } from '@/hooks/useApiQuery';
 import { useFormat } from '@/hooks/useFormat';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => format(new Date(), 'yyyy-MM-dd');
 
 /** Pick a date, then one of the open times the dealership's schedule offers that day. */
 export function SlotPicker({
@@ -22,8 +23,8 @@ export function SlotPicker({
   const t = useTranslations('Appointments');
   const format = useFormat();
   const [date, setDate] = useState(today);
-  const from = new Date(`${date}T00:00:00`);
-  const to = new Date(from.getTime() + 24 * 3600_000);
+  const from = startOfDay(parseISO(date));
+  const to = addDays(from, 1);
   const slots = useApiQuery<AppointmentSlot[]>(
     '/appointments/availability',
     { type, from: from.toISOString(), to: to.toISOString() },

@@ -19,7 +19,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@date-fns/tz": "^1.5.0",
     "@dealership/types": "workspace:*",
+    "date-fns": "^4.4.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {

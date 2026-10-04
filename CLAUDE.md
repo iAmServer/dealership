@@ -20,6 +20,9 @@ Guidance for Claude Code when working in this repository.
   `LeadWorkflowService`, which records `LeadActivity` history.
 - Knowledge search goes through a `VectorStore` bound to one dealership (`packages/ai`, ADR-0004). Never query
   Pinecone directly. Inventory, availability, prices and customer data never come from RAG (SPEC §20).
+- Dates use `date-fns` (time zones via `@date-fns/tz`); never hand-roll date math, offsets or durations
+  (`getTime()` arithmetic, `* 60_000`, `Intl` parsing). Dealership-local days and times go through the
+  `@dealership/config` helpers (`localDate`, `localMidnight`, `zonedTime`, `zonedParts`, `addDays`).
 - API errors are `{ code, message }` with `ApiErrorCode` from `@dealership/types`. Add a new code there and
   translate it in both web catalogs.
 - Integration tests use a real PostgreSQL. Create data with unique ids (`testRunId()`) and remove it in `afterAll`
