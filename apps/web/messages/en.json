@@ -136,6 +136,54 @@
     "unassigned": "Unassigned",
     "notes": "Notes"
   },
+  "Conversations": {
+    "title": "Conversations",
+    "needsPerson": "Needs a person",
+    "mine": "Assigned to me",
+    "everyone": "Everyone",
+    "status": "Status",
+    "assigned": "Assigned",
+    "customer": "Customer",
+    "visitor": "Website visitor",
+    "agent": "Handled by",
+    "assignedTo": "Assigned to",
+    "unassigned": "Unassigned",
+    "lastActivity": "Last activity",
+    "preview": "Last message",
+    "live": "Live",
+    "polling": "Refreshing every few seconds",
+    "transcript": "Transcript",
+    "handoff": "Handoff summary",
+    "reason": "Reason",
+    "department": "Recommended team",
+    "summary": "Summary",
+    "collected": "Information collected",
+    "customerPanel": "Customer",
+    "contact": "Contact",
+    "preferredLanguage": "Preferred language",
+    "vehiclesOnFile": "Vehicles on file",
+    "vehicleOfInterest": "Vehicle of interest",
+    "noCustomer": "The customer hasn't shared their details yet.",
+    "none": "None",
+    "takeOver": "Take over",
+    "handBack": "Hand back to the assistant",
+    "close": "Close conversation",
+    "assignTo": "Assign to",
+    "reply": "Reply to the customer",
+    "replyLabel": "Your message",
+    "send": "Send",
+    "stateACTIVE": "The assistant is answering this conversation.",
+    "stateAWAITING_HUMAN": "The customer is waiting for a team member.",
+    "stateHUMAN_ACTIVE": "A team member is handling this conversation. The assistant stays quiet.",
+    "stateCLOSED": "This conversation is closed.",
+    "roleUSER": "Customer",
+    "roleASSISTANT": "Assistant",
+    "roleHUMAN_AGENT": "Team",
+    "roleTOOL": "Tool",
+    "roleSYSTEM": "System",
+    "toolUsed": "Used {tool}",
+    "toolFailed": "{tool} failed"
+  },
   "Appointments": {
     "title": "Appointments",
     "when": "When",
@@ -324,6 +372,37 @@
       "canonical": "Duplicate of another address",
       "outside-domains": "Outside the allowed domains",
       "remove-failed": "Could not be removed yet; will retry"
+    },
+    "ConversationStatus": {
+      "ACTIVE": "Assistant",
+      "AWAITING_HUMAN": "Needs a person",
+      "HUMAN_ACTIVE": "With a team member",
+      "CLOSED": "Closed"
+    },
+    "AgentName": {
+      "ORCHESTRATOR": "Assistant",
+      "SALES": "Sales assistant",
+      "SERVICE": "Service assistant",
+      "RECEPTION": "Reception assistant",
+      "FOLLOW_UP": "Follow-up assistant"
+    },
+    "HandoffReason": {
+      "CUSTOMER_REQUEST": "The customer asked for a person",
+      "COMPLAINT": "Complaint",
+      "FINANCE": "Financing",
+      "SENSITIVE": "Sensitive request",
+      "UNCERTAIN": "The assistant wasn't sure",
+      "UNSUPPORTED": "Not something the assistant can do",
+      "TECHNICIAN_REVIEW": "Needs a technician's judgment",
+      "TOOL_FAILURES": "The assistant's tools kept failing",
+      "AI_UNAVAILABLE": "The assistant was unavailable",
+      "OTHER": "Other"
+    },
+    "HandoffDepartment": {
+      "SALES": "Sales",
+      "SERVICE": "Service",
+      "RECEPTION": "Reception",
+      "FINANCE": "Finance"
     }
   }
 }

@@ -1,0 +1,124 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: 1rem;
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.main,
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.state {
+  margin: -0.5rem 0 1rem;
+  color: var(--color-muted);
+}
+
+.live {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+
+  &[data-live='true']::before {
+    content: '';
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.35rem;
+    border-radius: 50%;
+    background: #2e9e5b;
+  }
+}
+
+.transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.message {
+  max-width: 80%;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--color-badge-neutral);
+
+  header {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+    font-size: 0.8rem;
+    color: var(--color-muted);
+  }
+
+  p {
+    margin: 0.25rem 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  &[data-role='USER'] {
+    align-self: flex-start;
+  }
+
+  &[data-role='ASSISTANT'] {
+    align-self: flex-end;
+    background: var(--color-badge-info);
+  }
+
+  &[data-role='HUMAN_AGENT'] {
+    align-self: flex-end;
+    background: var(--color-badge-warning);
+  }
+}
+
+.tool {
+  align-self: center;
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+.reply {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  textarea {
+    width: 100%;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.collected {
+  margin: 0;
+  padding: 0.5rem;
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

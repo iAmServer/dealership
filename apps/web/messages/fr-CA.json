@@ -136,6 +136,54 @@
     "unassigned": "Non attribué",
     "notes": "Notes"
   },
+  "Conversations": {
+    "title": "Conversations",
+    "needsPerson": "En attente d’une personne",
+    "mine": "Qui me sont assignées",
+    "everyone": "Tout le monde",
+    "status": "Statut",
+    "assigned": "Assignation",
+    "customer": "Client",
+    "visitor": "Visiteur du site Web",
+    "agent": "Traitée par",
+    "assignedTo": "Assignée à",
+    "unassigned": "Non assignée",
+    "lastActivity": "Dernière activité",
+    "preview": "Dernier message",
+    "live": "En direct",
+    "polling": "Actualisation toutes les quelques secondes",
+    "transcript": "Transcription",
+    "handoff": "Résumé du transfert",
+    "reason": "Raison",
+    "department": "Équipe recommandée",
+    "summary": "Résumé",
+    "collected": "Renseignements recueillis",
+    "customerPanel": "Client",
+    "contact": "Coordonnées",
+    "preferredLanguage": "Langue préférée",
+    "vehiclesOnFile": "Véhicules au dossier",
+    "vehicleOfInterest": "Véhicule d’intérêt",
+    "noCustomer": "Le client n’a pas encore donné ses coordonnées.",
+    "none": "Aucun",
+    "takeOver": "Prendre en charge",
+    "handBack": "Remettre à l’assistant",
+    "close": "Fermer la conversation",
+    "assignTo": "Assigner à",
+    "reply": "Répondre au client",
+    "replyLabel": "Votre message",
+    "send": "Envoyer",
+    "stateACTIVE": "L’assistant répond à cette conversation.",
+    "stateAWAITING_HUMAN": "Le client attend un membre de l’équipe.",
+    "stateHUMAN_ACTIVE": "Un membre de l’équipe s’occupe de cette conversation. L’assistant ne répond pas.",
+    "stateCLOSED": "Cette conversation est fermée.",
+    "roleUSER": "Client",
+    "roleASSISTANT": "Assistant",
+    "roleHUMAN_AGENT": "Équipe",
+    "roleTOOL": "Outil",
+    "roleSYSTEM": "Système",
+    "toolUsed": "A utilisé {tool}",
+    "toolFailed": "Échec de {tool}"
+  },
   "Appointments": {
     "title": "Rendez-vous",
     "when": "Période",
@@ -324,6 +372,37 @@
       "canonical": "Doublon d'une autre adresse",
       "outside-domains": "Hors des domaines autorisés",
       "remove-failed": "Pas encore retirée; nouvel essai à venir"
+    },
+    "ConversationStatus": {
+      "ACTIVE": "Assistant",
+      "AWAITING_HUMAN": "En attente d’une personne",
+      "HUMAN_ACTIVE": "Avec un membre de l’équipe",
+      "CLOSED": "Fermée"
+    },
+    "AgentName": {
+      "ORCHESTRATOR": "Assistant",
+      "SALES": "Assistant des ventes",
+      "SERVICE": "Assistant du service",
+      "RECEPTION": "Assistant de l’accueil",
+      "FOLLOW_UP": "Assistant de suivi"
+    },
+    "HandoffReason": {
+      "CUSTOMER_REQUEST": "Le client a demandé une personne",
+      "COMPLAINT": "Plainte",
+      "FINANCE": "Financement",
+      "SENSITIVE": "Demande délicate",
+      "UNCERTAIN": "L’assistant n’était pas certain",
+      "UNSUPPORTED": "Hors de la portée de l’assistant",
+      "TECHNICIAN_REVIEW": "Requiert l’avis d’un technicien",
+      "TOOL_FAILURES": "Les outils de l’assistant ont échoué à répétition",
+      "AI_UNAVAILABLE": "L’assistant n’était pas disponible",
+      "OTHER": "Autre"
+    },
+    "HandoffDepartment": {
+      "SALES": "Ventes",
+      "SERVICE": "Service",
+      "RECEPTION": "Accueil",
+      "FINANCE": "Financement"
     }
   }
 }

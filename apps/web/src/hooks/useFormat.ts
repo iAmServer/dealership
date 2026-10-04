@@ -15,6 +15,7 @@ export function useFormat() {
     date: (iso: string) => format.dateTime(new Date(iso), { dateStyle: 'medium' }),
     dateTime: (iso: string) =>
       format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' }),
+    time: (iso: string) => format.dateTime(new Date(iso), { timeStyle: 'short' }),
     phone: (value: string | undefined) => (value ? formatPhone(value, locale) : '—'),
     /** "2.5 MB" / "2,5 Mo". */
     bytes: (value: number | undefined) => {

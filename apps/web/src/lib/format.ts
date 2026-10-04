@@ -1,5 +1,6 @@
 import type {
   AppointmentStatus,
+  ConversationStatus,
   LeadStatus,
   PersonRef,
   VehicleRef,
@@ -38,4 +39,11 @@ export const APPOINTMENT_STATUS_TONE: Record<AppointmentStatus, BadgeTone> = {
   COMPLETED: 'neutral',
   CANCELLED: 'negative',
   NO_SHOW: 'negative',
+};
+
+export const CONVERSATION_STATUS_TONE: Record<ConversationStatus, BadgeTone> = {
+  ACTIVE: 'info',
+  AWAITING_HUMAN: 'negative',
+  HUMAN_ACTIVE: 'warning',
+  CLOSED: 'neutral',
 };
