@@ -327,6 +327,24 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
   conversation summary is written in the assigned staff member's language, else the dealership default,
   and the transcript stays as written. The conversation becomes `AWAITING_HUMAN`, and the assistant stays
   quiet until it is handed back.
+- **Handoff inbox** (Stage 8.1), at Dashboard → Conversations:
+  - **Statuses:** `ACTIVE` (the assistant answers), `AWAITING_HUMAN` (needs a person), `HUMAN_ACTIVE`
+    (staff have it and the assistant stays quiet) and `CLOSED`.
+  - **Staff actions:**
+    - take over;
+    - reply (`HUMAN_AGENT` message), which also takes the conversation over;
+    - assign to active staff of the same dealership;
+    - hand back;
+    - close.
+      Each is audited.
+  - **Hand-back:** first appends what the customer and staff said meanwhile to the assistant's
+    checkpointed memory, so it continues the same conversation.
+  - **Live updates:** `ConversationEventsService` publishes `message.created` and `conversation.updated`
+    on a per-dealership Redis channel, so every API instance can forward them.
+    - `/staff/ws` authenticates with the staff access token and forwards that dealership's events. It
+      closes when the token expires, and the dashboard reconnects with a refreshed one. While it is down,
+      pages poll every 5 s.
+    - `/chat/ws` forwards staff replies to the customer's widget, for its own conversation only.
 - **No model** (no provider key) or a model failure: a fixed "our team will get back to you" reply, and the
   conversation goes to staff with reason `AI_UNAVAILABLE`. The failed run is recorded.
 - **Scenario tests** (`packages/ai/src/orchestrator/scenarios.test.ts`) use a scripted model, so every

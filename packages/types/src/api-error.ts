@@ -25,6 +25,8 @@ export type ApiErrorCode =
   | 'CONFLICT'
   /** The web-chat session token is missing, unknown or expired; start a new chat. */
   | 'CHAT_SESSION_INVALID'
+  /** The conversation is closed: no more messages or changes. */
+  | 'CONVERSATION_CLOSED'
   /** Inventory comes from the dealership's DMS and can't be edited here. */
   | 'INVENTORY_MANAGED_EXTERNALLY'
   /** The dealership's DMS/CRM integration is switched off or unreachable. */

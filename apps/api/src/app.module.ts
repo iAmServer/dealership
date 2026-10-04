@@ -19,6 +19,7 @@ import { IntegrationsModule } from './integrations/integrations.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { KnowledgeModule } from './knowledge/knowledge.module.js';
 import { LeadsModule } from './leads/leads.module.js';
+import { RealtimeModule } from './realtime/realtime.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { SchedulingModule } from './scheduling/scheduling.module.js';
 import { ServiceModule } from './service/service.module.js';
@@ -30,6 +31,7 @@ import { VehiclesModule } from './vehicles/vehicles.module.js';
   imports: [
     ConfigModule,
     PrismaModule,
+    RealtimeModule,
     AuditModule,
     SchedulingModule,
     IntegrationsModule,

@@ -1,9 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@dealership/database';
-import type { ConversationDetail, ConversationListItem, Locale, Page } from '@dealership/types';
+import type {
+  ConversationCustomer,
+  ConversationDetail,
+  ConversationListItem,
+  ConversationMessage,
+  Locale,
+  Page,
+} from '@dealership/types';
 import { skipTake, toPage } from '../common/pagination.js';
 import { notFound } from '../common/not-found.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ConversationEventsService } from '../realtime/conversation-events.service.js';
 import type { ConversationListParams } from './conversations.schemas.js';
 
 const PREVIEW_LENGTH = 120;
@@ -33,10 +41,52 @@ const toListItem = (row: Row): ConversationListItem => ({
   createdAt: row.createdAt.toISOString(),
 });
 
-/** Staff view of conversations (SPEC §26); replies and assignment come with the inbox (Stage 8.1). */
+export const toConversationMessage = (m: {
+  id: string;
+  role: ConversationMessage['role'];
+  content: string;
+  createdAt: Date;
+}): ConversationMessage => ({
+  id: m.id,
+  role: m.role,
+  content: m.content,
+  createdAt: m.createdAt.toISOString(),
+});
+
+const VEHICLE = { select: { id: true, year: true, make: true, model: true, trim: true } } as const;
+
+/** Staff view of conversations (SPEC §26). Inbox actions are in ConversationInboxService. */
 @Injectable()
 export class ConversationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly events: ConversationEventsService,
+  ) {}
+
+  /** Publishes new messages and the conversation's current state to live listeners. */
+  async announce(
+    dealershipId: string,
+    conversationId: string,
+    messages: Parameters<typeof toConversationMessage>[0][] = [],
+  ): Promise<void> {
+    for (const message of messages)
+      await this.events.publish({
+        type: 'message.created',
+        dealershipId,
+        conversationId,
+        message: toConversationMessage(message),
+      });
+    const row = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, dealershipId },
+      include: INCLUDE,
+    });
+    if (row)
+      await this.events.publish({
+        type: 'conversation.updated',
+        dealershipId,
+        conversation: toListItem(row),
+      });
+  }
 
   async list(
     dealershipId: string,
@@ -46,6 +96,7 @@ export class ConversationsService {
       dealershipId,
       status: query.status,
       channel: query.channel,
+      assignedUserId: query.assignedUserId,
     };
     const [rows, total] = await Promise.all([
       this.prisma.conversation.findMany({
@@ -70,16 +121,40 @@ export class ConversationsService {
       where: { dealershipId, conversationId: id, role: { not: 'SYSTEM' } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
+    const vehicleId = (row.handoffSummary as { vehicleId?: unknown } | null)?.vehicleId;
+    const [customerDetails, vehicle] = await Promise.all([
+      row.customerId ? this.customerPanel(dealershipId, row.customerId) : undefined,
+      typeof vehicleId === 'string'
+        ? this.prisma.vehicle.findFirst({ where: { id: vehicleId, dealershipId }, ...VEHICLE })
+        : null,
+    ]);
     return {
       ...toListItem(row),
       handoffReason: row.handoffReason ?? undefined,
       handoffSummary: row.handoffSummary ?? undefined,
-      messages: messages.map((m) => ({
-        id: m.id,
-        role: m.role,
-        content: m.content,
-        createdAt: m.createdAt.toISOString(),
-      })),
+      messages: messages.map(toConversationMessage),
+      customerDetails,
+      vehicleOfInterest: vehicle ? { ...vehicle, trim: vehicle.trim ?? undefined } : undefined,
+    };
+  }
+
+  private async customerPanel(
+    dealershipId: string,
+    customerId: string,
+  ): Promise<ConversationCustomer | undefined> {
+    const customer = await this.prisma.customer.findFirst({
+      where: { id: customerId, dealershipId },
+      include: { vehicles: VEHICLE },
+    });
+    if (!customer) return undefined;
+    return {
+      id: customer.id,
+      firstName: customer.firstName,
+      lastName: customer.lastName,
+      email: customer.email ?? undefined,
+      phone: customer.phone ?? undefined,
+      preferredLocale: customer.preferredLocale as Locale,
+      vehicles: customer.vehicles.map((v) => ({ ...v, trim: v.trim ?? undefined })),
     };
   }
 }

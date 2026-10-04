@@ -15,6 +15,7 @@ import type {
 } from '@dealership/types';
 import { createHash, randomBytes } from 'node:crypto';
 import { apiError } from '../common/api-error.js';
+import { ConversationsService } from '../conversations/conversations.service.js';
 import { ConversationTurnService } from '../conversations/conversation-turn.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ChatRateLimiter } from './chat-rate-limiter.js';
@@ -41,6 +42,7 @@ export class ChatSessionService {
     private readonly prisma: PrismaService,
     private readonly limiter: ChatRateLimiter,
     private readonly turns: ConversationTurnService,
+    private readonly conversations: ConversationsService,
   ) {}
 
   async start(input: StartChatInput, meta: ChatRequestMeta): Promise<StartChatResponse> {
@@ -140,6 +142,8 @@ export class ChatSessionService {
       }),
     ]);
     onAccepted?.(toChatMessage(message));
+    // Staff see the customer's message at once, even while the assistant is still thinking.
+    await this.conversations.announce(dealershipId, conversationId, [message]);
     const turn = await this.turns.respond(dealershipId, conversationId, input.content, onProgress);
     return { message: toChatMessage(message), ...turn };
   }

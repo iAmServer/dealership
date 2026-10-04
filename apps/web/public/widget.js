@@ -225,6 +225,10 @@
     } else if (event === 'reply') {
       if (data.message) addMessage('ASSISTANT', data.message.content, data.message.id);
       finishTurn(data.handedOff);
+    } else if (event === 'message') {
+      // A team member wrote to the customer.
+      addMessage(data.role, data.content, data.id);
+      setStatus(null);
     } else if (event === 'error') {
       if (data.code === 'CHAT_SESSION_INVALID') expire();
       setStatus(ERROR_STRING[data.code] || 'error');
