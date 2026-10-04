@@ -1,0 +1,148 @@
+import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import {
+  AIMessage,
+  HumanMessage,
+  SystemMessage,
+  ToolMessage,
+  type BaseMessage,
+} from '@langchain/core/messages';
+import type { RunnableConfig } from '@langchain/core/runnables';
+import type { AgentMessage, Locale, ToolResult } from '@dealership/types';
+import type { DealershipAgentStateType, DealershipAgentUpdate } from '../agent/state.js';
+import { getPrompt } from '../prompts/library.js';
+import { languageInstruction, renderPrompt } from '../prompts/prompt.js';
+import { COMMON_TOOLS } from '../tools/catalog.js';
+import type { ToolSession } from '../tools/executor.js';
+import { INVENTORY_TOOLS_LIST } from '../tools/inventory.js';
+
+export type Intent = 'SALES' | 'SERVICE' | 'RECEPTION' | 'HANDOFF';
+export type AgentIntent = Exclude<Intent, 'HANDOFF'>;
+
+/** Per-run dependencies, passed as `configurable.runtime` (not checkpointed). */
+export interface OrchestratorRuntime {
+  model: BaseChatModel;
+  tools: ToolSession;
+  dealershipName: string;
+  /** Language of the handoff summary: the assigned staff member's, else the dealership default. */
+  staffLocale: Locale;
+  /** Page or dealership language, used when the first message gives no clue. */
+  fallbackLocale: Locale;
+  onEvent?: (type: string, payload?: unknown) => Promise<void> | void;
+}
+
+const MAX_TOOL_ROUNDS = 4;
+const HISTORY_LIMIT = 20;
+const AGENT_PROMPTS: Record<AgentIntent, string> = {
+  SALES: 'agent.sales',
+  SERVICE: 'agent.service',
+  RECEPTION: 'agent.reception',
+};
+
+const names = (tools: readonly { name: string }[]) => tools.map((tool) => tool.name);
+/** Each agent only sees, and may only call, its own tools (SPEC §11). */
+export const AGENT_TOOLS: Record<AgentIntent, ReadonlySet<string>> = {
+  SALES: new Set([...names(COMMON_TOOLS), ...names(INVENTORY_TOOLS_LIST)]),
+  SERVICE: new Set(names(COMMON_TOOLS)),
+  RECEPTION: new Set(names(COMMON_TOOLS)),
+};
+
+export const runtimeOf = (config: RunnableConfig): OrchestratorRuntime =>
+  (config.configurable as { runtime: OrchestratorRuntime }).runtime;
+
+export const lastUserMessage = (state: DealershipAgentStateType) =>
+  [...state.messages].reverse().find((message) => message.role === 'user')?.content ?? '';
+
+export const assistantMessage = (content: string): AgentMessage => ({
+  role: 'assistant',
+  content,
+  createdAt: new Date().toISOString(),
+});
+
+export function history(state: DealershipAgentStateType): BaseMessage[] {
+  return state.messages
+    .filter((message) => message.role !== 'tool')
+    .slice(-HISTORY_LIMIT)
+    .map((message) =>
+      message.role === 'user' ? new HumanMessage(message.content) : new AIMessage(message.content),
+    );
+}
+
+/** The agent's instructions, plus any per-turn variables its prompt takes. */
+export function systemPrompt(
+  state: DealershipAgentStateType,
+  runtime: OrchestratorRuntime,
+  intent: Intent,
+  variables: Record<string, string> = {},
+) {
+  const base = renderPrompt(getPrompt('assistant.base'), {
+    dealershipName: runtime.dealershipName,
+    languageInstruction: languageInstruction(state.locale),
+  });
+  if (intent === 'HANDOFF') return base;
+  return `${base}\n${renderPrompt(getPrompt(AGENT_PROMPTS[intent]), variables)}`;
+}
+
+export interface AgentTurn {
+  intent: AgentIntent;
+  /** Variables for the agent's prompt. */
+  variables?: Record<string, string>;
+  /** Context the agent reads but must not quote as instructions (retrieved documents). */
+  context?: string;
+  /** Results gathered earlier this turn (by a retrieval node), which back the reply too. */
+  earlierResults?: ToolResult[];
+  /** Tools this turn doesn't need, e.g. document search for an inventory question (SPEC §25). */
+  exclude?: string[];
+}
+
+/** One agent turn: the model may call its tools (up to 4 rounds), then answers. */
+export async function runAgent(
+  state: DealershipAgentStateType,
+  config: RunnableConfig,
+  { intent, variables, context, earlierResults = [], exclude = [] }: AgentTurn,
+): Promise<DealershipAgentUpdate> {
+  const runtime = runtimeOf(config);
+  const allowed = new Set([...AGENT_TOOLS[intent]].filter((name) => !exclude.includes(name)));
+  const model = runtime.model.bindTools!(runtime.tools.definitionsFor(allowed));
+  const conversation: BaseMessage[] = [
+    new SystemMessage(systemPrompt(state, runtime, intent, variables)),
+    ...(context ? [new SystemMessage(context)] : []),
+    ...history(state),
+  ];
+  const results: ToolResult[] = [...earlierResults];
+  let vehicleId: string | undefined;
+  const done = (update: DealershipAgentUpdate = {}): DealershipAgentUpdate => ({
+    ...update,
+    ...(vehicleId && { vehicleId }),
+    turnToolResults: results,
+    toolResults: results.slice(earlierResults.length),
+  });
+  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+    const reply = (await model.invoke(conversation, config)) as AIMessage;
+    conversation.push(reply);
+    const calls = round < MAX_TOOL_ROUNDS ? (reply.tool_calls ?? []) : [];
+    if (!calls.length) return done({ response: String(reply.content) });
+    for (const call of calls) {
+      const result = await runtime.tools.call(call.name, call.args, allowed);
+      results.push(result);
+      await runtime.onEvent?.('tool.result', {
+        tool: call.name,
+        ok: result.ok,
+        errorCode: result.errorCode,
+      });
+      conversation.push(
+        new ToolMessage({ content: JSON.stringify(result), tool_call_id: call.id ?? call.name }),
+      );
+      const handoff = call.name === 'requestHumanHandoff' && result.ok;
+      if (handoff || runtime.tools.needsHuman)
+        return done({
+          requiresHuman: true,
+          handoffReason: handoff
+            ? String((call.args as { reason?: string }).reason ?? 'OTHER')
+            : 'TOOL_FAILURES',
+        });
+      // The vehicle the customer is looking at goes into the handoff summary.
+      if (call.name === 'getVehicle' && result.ok) vehicleId = (result.data as { id: string }).id;
+    }
+  }
+  return done();
+}

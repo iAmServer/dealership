@@ -2,7 +2,10 @@ import type {
   Department,
   DepartmentOpeningHours,
   RetrievedDocument,
+  InventoryFilters,
   ToolContext,
+  Vehicle,
+  VehicleComparison,
   VectorSearchOptions,
 } from '@dealership/types';
 
@@ -21,7 +24,7 @@ export interface DealershipProfile {
  * The port AI tools call (ADR-0005). `apps/api` implements it with Nest
  * services, so `packages/ai` never imports Nest, Prisma or a provider. Every
  * method takes the runtime's `ToolContext` and scopes to its dealership.
- * Later stages add inventory, leads, appointments and service.
+ * Later stages add leads, appointments and service.
  */
 export interface ToolServices {
   dealership: {
@@ -33,5 +36,13 @@ export interface ToolServices {
       query: string,
       options?: Pick<VectorSearchOptions, 'topK' | 'documentTypes'>,
     ): Promise<RetrievedDocument[]>;
+  };
+  /** Live inventory through the dealership's provider (SPEC §8). */
+  inventory: {
+    search(context: ToolContext, filters: InventoryFilters): Promise<Vehicle[]>;
+    /** `null` when the vehicle doesn't exist in this dealership. */
+    get(context: ToolContext, vehicleId: string): Promise<Vehicle | null>;
+    /** `null` when any of the vehicles doesn't exist in this dealership. */
+    compare(context: ToolContext, vehicleIds: string[]): Promise<VehicleComparison | null>;
   };
 }

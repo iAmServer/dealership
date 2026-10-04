@@ -32,6 +32,40 @@ beforeAll(async () => {
     .get<AIRunRecorder>(AI_RUN_RECORDER)
     .start({ dealershipId: A, agent: 'RECEPTION', model: 'gpt-4.1-mini' });
   aiRunId = run.id;
+  const nissan = { make: 'Nissan', condition: 'NEW' as const, year: 2026, model: 'Rogue' };
+  const vin = (n: number) =>
+    `1N4BL4BV${runId.slice(0, 5).toUpperCase()}${String(n).padStart(4, '0')}`;
+  await prisma.vehicle.createMany({
+    data: [
+      {
+        ...nissan,
+        id: `${A}-sv`,
+        dealershipId: A,
+        vin: vin(1),
+        trim: 'SV',
+        price: 37_998,
+        status: 'AVAILABLE',
+      },
+      {
+        ...nissan,
+        id: `${A}-sl`,
+        dealershipId: A,
+        vin: vin(2),
+        trim: 'SL',
+        price: 43_498,
+        status: 'SOLD',
+      },
+      {
+        ...nissan,
+        id: `${B}-sv`,
+        dealershipId: B,
+        vin: vin(3),
+        trim: 'SV',
+        price: 36_000,
+        status: 'AVAILABLE',
+      },
+    ],
+  });
   await vectorStores(A).upsert([
     {
       id: vectorId('warranty', 0),
@@ -94,5 +128,32 @@ describe('AI tools through the API services (integration — needs PostgreSQL)',
       [A, 'searchKnowledge', 'SUCCEEDED'],
     ]);
     expect(calls[1]!.arguments).toEqual({ query: 'powertrain warranty' });
+  });
+
+  it("searches, details and compares only the context dealership's inventory, sold never available", async () => {
+    const session = executor.session({ dealershipId: A, locale: 'en' });
+    const search = await session.call('searchInventory', { model: 'rogue', yearMin: 2026 });
+    expect(search).toMatchObject({
+      ok: true,
+      data: { count: 1, vehicles: [{ id: `${A}-sv`, availableNow: true, price: 37_998 }] },
+    });
+    expect(await session.call('getVehicle', { vehicleId: `${A}-sl` })).toMatchObject({
+      ok: true,
+      data: { status: 'SOLD', availableNow: false },
+    });
+    const comparison = await session.call('compareVehicles', {
+      vehicleIds: [`${A}-sv`, `${A}-sl`],
+    });
+    expect(comparison.ok).toBe(true);
+
+    // Dealership B's vehicle is invisible to A, as if it didn't exist.
+    expect(await session.call('getVehicle', { vehicleId: `${B}-sv` })).toMatchObject({
+      ok: false,
+      errorCode: 'VEHICLE_NOT_FOUND',
+    });
+    expect(
+      await session.call('compareVehicles', { vehicleIds: [`${A}-sv`, `${B}-sv`] }),
+    ).toMatchObject({ ok: false, errorCode: 'VEHICLE_NOT_FOUND' });
+    expect(session.failures).toBe(0);
   });
 });

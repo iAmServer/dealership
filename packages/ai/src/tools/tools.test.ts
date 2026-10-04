@@ -5,6 +5,7 @@ import { createChatModel, resolveModelSettings } from '../models/chat-model.js';
 import { COMMON_TOOLS } from './catalog.js';
 import { defineTool, ToolDefinitionError, ToolError, ToolUnavailableError } from './define-tool.js';
 import { ToolExecutor } from './executor.js';
+import { fakeInventory } from './fake-inventory.js';
 import type { ToolServices } from './services.js';
 
 const context: ToolContext = {
@@ -40,7 +41,11 @@ function setup(extraTools: Parameters<typeof defineTool>[0][] = []) {
     timeZone: 'America/Moncton',
     hours: { SALES: [], SERVICE: [] },
   }));
-  const services: ToolServices = { knowledge: { search }, dealership: { getProfile } };
+  const services: ToolServices = {
+    knowledge: { search },
+    dealership: { getProfile },
+    inventory: fakeInventory(),
+  };
   const records: ToolCallRecord[] = [];
   const onError = vi.fn();
   const executor = new ToolExecutor([...COMMON_TOOLS, ...extraTools], {

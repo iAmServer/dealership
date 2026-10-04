@@ -1,7 +1,13 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ToolUnavailableError, type DealershipProfile, type ToolServices } from '@dealership/ai';
-import type { RetrievedDocument, ToolContext, VectorSearchOptions } from '@dealership/types';
+import type {
+  InventoryFilters,
+  RetrievedDocument,
+  ToolContext,
+  VectorSearchOptions,
+} from '@dealership/types';
 import { DealershipsService } from '../dealerships/dealerships.service.js';
+import { InventoryService } from '../inventory/inventory.service.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
 import { SchedulingService } from '../scheduling/scheduling.service.js';
 
@@ -24,10 +30,27 @@ export class ApiToolServices implements ToolServices {
     ) => this.searchKnowledge(context.dealershipId, query, options),
   };
 
+  readonly inventory = {
+    search: (context: ToolContext, filters: InventoryFilters) =>
+      this.inventoryService.search(context.dealershipId, filters),
+    get: (context: ToolContext, vehicleId: string) =>
+      this.inventoryService.get(context.dealershipId, vehicleId),
+    compare: async (context: ToolContext, vehicleIds: string[]) => {
+      try {
+        return await this.inventoryService.compare(context.dealershipId, vehicleIds);
+      } catch (error) {
+        // Missing or another dealership's vehicle: the tool reports VEHICLE_NOT_FOUND.
+        if (error instanceof NotFoundException) return null;
+        throw error;
+      }
+    },
+  };
+
   constructor(
     private readonly dealerships: DealershipsService,
     private readonly scheduling: SchedulingService,
     private readonly knowledgeService: KnowledgeService,
+    private readonly inventoryService: InventoryService,
   ) {}
 
   private async profile(dealershipId: string): Promise<DealershipProfile> {

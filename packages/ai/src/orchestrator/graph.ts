@@ -1,91 +1,37 @@
-import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import {
-  AIMessage,
-  HumanMessage,
-  SystemMessage,
-  ToolMessage,
-  type BaseMessage,
-} from '@langchain/core/messages';
+import { SystemMessage } from '@langchain/core/messages';
 import type { RunnableConfig } from '@langchain/core/runnables';
 import { END, START, StateGraph, type BaseCheckpointSaver } from '@langchain/langgraph';
-import type {
-  AgentMessage,
-  HandoffDepartment,
-  HandoffReason,
-  HandoffSummary,
-  Locale,
-  ToolResult,
-} from '@dealership/types';
+import type { HandoffDepartment, HandoffReason, HandoffSummary } from '@dealership/types';
 import { resolveConversationLocale } from '../agent/language.js';
 import { DealershipAgentState, type DealershipAgentStateType } from '../agent/state.js';
 import { getPrompt } from '../prompts/library.js';
 import { languageInstruction, promptRef, renderPrompt } from '../prompts/prompt.js';
-import type { ToolSession } from '../tools/executor.js';
 import { checkReply } from './guardrails.js';
 import { fixedMessage } from './messages.js';
+import {
+  assistantMessage,
+  history,
+  lastUserMessage,
+  runAgent,
+  runtimeOf,
+  systemPrompt,
+  type Intent,
+  type OrchestratorRuntime,
+} from './runtime.js';
+import {
+  needsKnowledge,
+  salesAgentNode,
+  salesKnowledgeNode,
+  salesRequirementsNode,
+} from './sales.js';
 
-export type Intent = 'SALES' | 'SERVICE' | 'RECEPTION' | 'HANDOFF';
+export type { Intent, OrchestratorRuntime } from './runtime.js';
 
-/** Per-run dependencies, passed as `configurable.runtime` (not checkpointed). */
-export interface OrchestratorRuntime {
-  model: BaseChatModel;
-  tools: ToolSession;
-  dealershipName: string;
-  /** Language of the handoff summary: the assigned staff member's, else the dealership default. */
-  staffLocale: Locale;
-  /** Page or dealership language, used when the first message gives no clue. */
-  fallbackLocale: Locale;
-  onEvent?: (type: string, payload?: unknown) => Promise<void> | void;
-}
-
-const MAX_TOOL_ROUNDS = 4;
-const HISTORY_LIMIT = 20;
-const AGENT_PROMPTS: Record<Exclude<Intent, 'HANDOFF'>, string> = {
-  SALES: 'agent.sales',
-  SERVICE: 'agent.service',
-  RECEPTION: 'agent.reception',
-};
 /** "Can I talk to a person?" goes straight to staff, without asking the model (SPEC §27). */
 const ASKS_FOR_HUMAN = [
   /\b(human|real person|live (agent|person)|representative|speak (to|with) (someone|a person|an agent)|talk (to|with) (someone|a person|an agent))\b/i,
   /\b(humain|vraie personne|conseiller|conseillère|représentant|parler (à|avec) (quelqu’un|quelqu'un|une personne))\b/i,
 ];
-
-const runtimeOf = (config: RunnableConfig): OrchestratorRuntime =>
-  (config.configurable as { runtime: OrchestratorRuntime }).runtime;
-
-const lastUserMessage = (state: DealershipAgentStateType) =>
-  [...state.messages].reverse().find((message) => message.role === 'user')?.content ?? '';
-
-const now = () => new Date().toISOString();
-
-const assistantMessage = (content: string): AgentMessage => ({
-  role: 'assistant',
-  content,
-  createdAt: now(),
-});
-
-function history(state: DealershipAgentStateType): BaseMessage[] {
-  return state.messages
-    .filter((message) => message.role !== 'tool')
-    .slice(-HISTORY_LIMIT)
-    .map((message) =>
-      message.role === 'user' ? new HumanMessage(message.content) : new AIMessage(message.content),
-    );
-}
-
-function systemPrompt(
-  state: DealershipAgentStateType,
-  runtime: OrchestratorRuntime,
-  intent: Intent,
-) {
-  const base = renderPrompt(getPrompt('assistant.base'), {
-    dealershipName: runtime.dealershipName,
-    languageInstruction: languageInstruction(state.locale),
-  });
-  const role = intent === 'HANDOFF' ? '' : `\n${getPrompt(AGENT_PROMPTS[intent]).text}`;
-  return base + role;
-}
 
 /** Follows the customer's language (SPEC §46, ADR-0007). */
 function languageNode(state: DealershipAgentStateType, config: RunnableConfig) {
@@ -99,6 +45,7 @@ function languageNode(state: DealershipAgentStateType, config: RunnableConfig) {
     }),
     // Each turn starts clean; earlier turns' flags stay in the stored conversation.
     turnToolResults: [],
+    salesTopic: undefined,
     guardrailViolation: undefined,
     response: undefined,
     requiresHuman: false,
@@ -134,46 +81,10 @@ async function routerNode(state: DealershipAgentStateType, config: RunnableConfi
     : { intent };
 }
 
-/** One agent turn: the model may call tools (up to 4 rounds), then answers. */
+/** Service and reception share the generic agent until their own graphs (Phases 6–7). */
 async function agentNode(state: DealershipAgentStateType, config: RunnableConfig) {
-  const runtime = runtimeOf(config);
-  const intent = (state.intent as Intent | undefined) ?? 'RECEPTION';
-  const model = runtime.model.bindTools!(runtime.tools.definitions);
-  const conversation: BaseMessage[] = [
-    new SystemMessage(systemPrompt(state, runtime, intent)),
-    ...history(state),
-  ];
-  const results: ToolResult[] = [];
-  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-    const reply = (await model.invoke(conversation, config)) as AIMessage;
-    conversation.push(reply);
-    const calls = round < MAX_TOOL_ROUNDS ? (reply.tool_calls ?? []) : [];
-    if (!calls.length)
-      return { response: String(reply.content), turnToolResults: results, toolResults: results };
-    for (const call of calls) {
-      const result = await runtime.tools.call(call.name, call.args);
-      results.push(result);
-      await runtime.onEvent?.('tool.result', {
-        tool: call.name,
-        ok: result.ok,
-        errorCode: result.errorCode,
-      });
-      conversation.push(
-        new ToolMessage({ content: JSON.stringify(result), tool_call_id: call.id ?? call.name }),
-      );
-      const handoff = call.name === 'requestHumanHandoff' && result.ok;
-      if (handoff || runtime.tools.needsHuman)
-        return {
-          requiresHuman: true,
-          handoffReason: handoff
-            ? String((call.args as { reason?: string }).reason ?? 'OTHER')
-            : 'TOOL_FAILURES',
-          turnToolResults: results,
-          toolResults: results,
-        };
-    }
-  }
-  return { turnToolResults: results, toolResults: results };
+  const intent = state.intent === 'SERVICE' ? 'SERVICE' : 'RECEPTION';
+  return runAgent(state, config, { intent });
 }
 
 /** SPEC §28: replace replies that state what no tool backed up, or leak the prompt. */
@@ -181,7 +92,15 @@ async function guardrailNode(state: DealershipAgentStateType, config: RunnableCo
   const runtime = runtimeOf(config);
   const reply = state.response?.trim() || fixedMessage('guardrailFallback', state.locale);
   const intent = (state.intent as Intent | undefined) ?? 'RECEPTION';
-  const violation = checkReply(reply, state.turnToolResults, systemPrompt(state, runtime, intent));
+  // Only the fixed instructions count as the prompt: requirements are the customer's own words.
+  const violation = checkReply(
+    reply,
+    state.turnToolResults,
+    systemPrompt(state, runtime, intent, {
+      requirements: '',
+      followUp: '',
+    }),
+  );
   if (violation) await runtime.onEvent?.('guardrail.blocked', { violation, reply });
   const response = violation ? fixedMessage('guardrailFallback', state.locale) : reply;
   return { response, guardrailViolation: violation, messages: [assistantMessage(response)] };
@@ -252,28 +171,42 @@ async function handoffNode(state: DealershipAgentStateType, config: RunnableConf
   };
 }
 
+const afterAgent = (state: DealershipAgentStateType) =>
+  state.requiresHuman ? 'handoff' : 'guardrails';
+
 /**
- * The orchestrator (SPEC §11): language → router → (sales | service | reception
- * agent with tools → guardrails) or handoff. Agent-specific graphs replace the
- * shared agent node in Phases 5–7.
+ * The orchestrator (SPEC §11): language → router → one of
+ * - sales: requirements → documents (policy questions only) → sales agent with inventory tools
+ * - service or reception: the shared agent with common tools (own graphs in Phases 6–7)
+ * - handoff
+ * Every agent reply then passes the guardrails, unless the agent handed off.
  */
 export function buildOrchestrator(checkpointer?: BaseCheckpointSaver) {
   return new StateGraph(DealershipAgentState)
     .addNode('language', languageNode)
     .addNode('router', routerNode)
+    .addNode('salesRequirements', salesRequirementsNode)
+    .addNode('salesKnowledge', salesKnowledgeNode)
+    .addNode('salesAgent', salesAgentNode)
     .addNode('agent', agentNode)
     .addNode('guardrails', guardrailNode)
     .addNode('handoff', handoffNode)
     .addEdge(START, 'language')
     .addEdge('language', 'router')
-    .addConditionalEdges('router', (state) => (state.requiresHuman ? 'handoff' : 'agent'), [
-      'handoff',
-      'agent',
-    ])
-    .addConditionalEdges('agent', (state) => (state.requiresHuman ? 'handoff' : 'guardrails'), [
-      'handoff',
-      'guardrails',
-    ])
+    .addConditionalEdges(
+      'router',
+      (state) =>
+        state.requiresHuman ? 'handoff' : state.intent === 'SALES' ? 'salesRequirements' : 'agent',
+      ['handoff', 'salesRequirements', 'agent'],
+    )
+    .addConditionalEdges(
+      'salesRequirements',
+      (state) => (needsKnowledge(state) ? 'salesKnowledge' : 'salesAgent'),
+      ['salesKnowledge', 'salesAgent'],
+    )
+    .addEdge('salesKnowledge', 'salesAgent')
+    .addConditionalEdges('salesAgent', afterAgent, ['handoff', 'guardrails'])
+    .addConditionalEdges('agent', afterAgent, ['handoff', 'guardrails'])
     .addEdge('guardrails', END)
     .addEdge('handoff', END)
     .compile({ checkpointer });

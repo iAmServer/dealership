@@ -230,8 +230,9 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
 
 ```
 POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orchestrator graph (checkpointed per conversation)
-   language ─► router ─┬─► agent (sales | service | reception prompt, tools) ─┬─► guardrails ─► reply
-                       └─► handoff ◄──────────── requestHumanHandoff / 2+ tool failures ┘
+   language ─► router ─┬─► salesRequirements ─► (salesKnowledge) ─► salesAgent ─┬─► guardrails ─► reply
+                       ├─► agent (service | reception prompt, common tools) ───┤
+                       └─► handoff ◄──────── requestHumanHandoff / 2+ tool failures ┘
 ```
 
 - **Language**: the conversation follows the customer (ADR-0007), and ambiguous messages keep the current
@@ -239,11 +240,25 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
 - **Router**: a request for a person ("talk to a real person", "parler à un conseiller") goes straight to
   handoff without asking the model. Otherwise the model classifies the message as SALES, SERVICE, RECEPTION
   or HANDOFF.
-- **Agent**: one shared node with role prompts until Phases 5–7. It loops through up to 4 tool rounds via
-  `ToolSession`. A successful `requestHumanHandoff`, or repeated tool failures, goes to handoff.
+- **Sales** (Stage 5.1):
+  - `salesRequirements` extracts what the customer wants (model, body style, budget, condition…) into
+    `collectedInformation.vehicleInterest`, merged across turns, and classifies the message as an
+    inventory, knowledge or mixed question.
+  - `salesKnowledge` retrieves dealership documents only for knowledge questions (SPEC §25). An inventory
+    question doesn't even get the `searchKnowledge` tool.
+  - `salesAgent` answers with `searchInventory`, `getVehicle` and `compareVehicles`, then asks one
+    follow-up question about whatever is still unknown.
+  - The inventory tools only return vehicles for sale unless asked otherwise, and mark each one with
+    `availableNow`.
+- **Agent**: service and reception share one node with role prompts until Phases 6–7.
+- **Both kinds of agent node**:
+  - Loop through up to 4 tool rounds via `ToolSession`.
+  - See and may call only their own tools (`AGENT_TOOLS`); any other tool is refused as `UNKNOWN_TOOL`.
+  - Go to handoff on a successful `requestHumanHandoff`, or on repeated tool failures.
 - **Guardrails** (SPEC §28) replace the reply with a fixed bilingual fallback when it:
   - states a price that this turn's tool results don't contain;
-  - claims stock without an inventory tool result;
+  - claims stock without an inventory tool result that returned an available vehicle;
+  - calls a vehicle the tools returned as sold, reserved or unavailable "available";
   - says something was booked or confirmed without a successful action tool;
   - repeats the system prompt.
 

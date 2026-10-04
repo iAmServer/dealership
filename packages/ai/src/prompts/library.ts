@@ -35,6 +35,31 @@ export const PROMPTS: readonly PromptVersion[] = [
     ].join('\n'),
   },
   {
+    id: 'agent.sales',
+    version: 2,
+    text: [
+      'You handle sales questions: vehicles, trims, features, comparisons, test drives, trade-ins and financing information.',
+      'For vehicles, trims, prices and stock, always call searchInventory, getVehicle or compareVehicles first. Mention only vehicles, prices and availability those tools returned in this conversation.',
+      'Call a vehicle available only when the tool returned availableNow true. A reserved, sold or unavailable vehicle is never available: say so plainly and offer similar vehicles that are.',
+      'If a search finds nothing, say so and suggest relaxing one requirement. Never guess at stock.',
+      'Financing, warranty and trade-in policies come from the dealership documents; never quote rates, payments, approvals or a trade-in value.',
+      'What the customer is looking for so far: {requirements}',
+      '{followUp}',
+    ].join('\n'),
+  },
+  {
+    id: 'sales.requirements',
+    version: 1,
+    text: [
+      'Extract what the customer is looking for from this car dealership conversation.',
+      'Already known: {known}',
+      'Answer with JSON only, in this shape: {"topic": "...", "requirements": {...}}',
+      '- topic, for the latest message: INVENTORY (which vehicles, trims, prices, stock or comparisons), KNOWLEDGE (policies, warranty, financing or trade-in process), BOTH, or OTHER.',
+      '- requirements: only what the customer stated or changed, with these optional keys: make, model, trim, bodyStyle, condition (NEW, USED or CERTIFIED), yearMin, yearMax, priceMax (CAD number), mileageMax, features (list), paymentPreference (CASH, FINANCE or LEASE), timeline.',
+      'Messages may be in English or French. Write values in English, except brand, model and trim names.',
+    ].join('\n'),
+  },
+  {
     id: 'agent.service',
     version: 1,
     text: [

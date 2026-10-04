@@ -3,32 +3,39 @@ import { MemorySaver } from '@langchain/langgraph';
 import type { Locale, ToolContext } from '@dealership/types';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
-import { COMMON_TOOLS } from '../tools/catalog.js';
-import { defineTool, ToolUnavailableError } from '../tools/define-tool.js';
+import { ALL_TOOLS } from '../tools/catalog.js';
+import { ToolUnavailableError } from '../tools/define-tool.js';
 import { ToolExecutor } from '../tools/executor.js';
+import { fakeInventory } from '../tools/fake-inventory.js';
 import type { ToolServices } from '../tools/services.js';
 import { buildOrchestrator } from './graph.js';
 import { fixedMessage } from './messages.js';
 import { ScriptedChatModel, type ScriptedCall } from './scripted-model.js';
 
-/** A stand-in inventory tool, so scenarios can back (or not back) prices and stock. */
-const searchInventory = defineTool({
-  name: 'searchInventory',
-  description: 'Search vehicles in stock.',
-  input: z.object({ model: z.string() }),
-  handler: async ({ model }) => [
-    { id: 'veh-1', model, year: 2024, price: 24999, status: 'AVAILABLE' },
-  ],
-});
-
 interface AgentScript {
   /** What the router answers. */
   intent?: string;
+  /** What the sales requirements extraction answers (JSON). */
+  requirements?: object;
   /** Agent replies in order: a tool call or the final text. */
   agent: (AIMessage | string)[];
   summary?: string;
 }
+
+const WARRANTY_PASSAGE = {
+  id: 'doc-warranty#0',
+  text: 'New Nissan vehicles include a 5-year/100,000 km powertrain warranty.',
+  score: 0.82,
+  metadata: {
+    dealershipId: 'dealer-a',
+    documentId: 'doc-warranty',
+    sourceId: 'src-web',
+    documentType: 'WEBSITE' as const,
+    title: 'Warranty coverage',
+    chunkIndex: 0,
+    language: 'en' as const,
+  },
+};
 
 const toolCall = (name: string, args: Record<string, unknown>) =>
   new AIMessage({ content: '', tool_calls: [{ id: `call-${randomUUID()}`, name, args }] });
@@ -43,6 +50,7 @@ function conversation(options: {
   const model = new ScriptedChatModel((call: ScriptedCall) => {
     if (call.system.startsWith('Classify')) return script.intent ?? 'RECEPTION';
     if (call.system.startsWith('Summarize')) return script.summary ?? 'Summary.';
+    if (call.system.startsWith('Extract')) return JSON.stringify(script.requirements ?? {});
     const next = script.agent.shift();
     if (next === undefined) throw new Error('Scenario ran out of agent replies');
     return next;
@@ -58,11 +66,12 @@ function conversation(options: {
     knowledge: {
       search: async () => {
         if (options.failingKnowledge) throw new ToolUnavailableError('vector store down');
-        return [];
+        return [WARRANTY_PASSAGE];
       },
     },
+    inventory: fakeInventory(),
   };
-  const executor = new ToolExecutor([...COMMON_TOOLS, searchInventory], { services });
+  const executor = new ToolExecutor(ALL_TOOLS, { services });
   const graph = buildOrchestrator(new MemorySaver());
   const conversationId = `conv-${randomUUID()}`;
   const context: ToolContext = {
@@ -77,9 +86,14 @@ function conversation(options: {
     model,
     events,
     async say(text: string, next: AgentScript) {
-      Object.assign(script, { intent: undefined, summary: undefined }, next, {
-        agent: [...next.agent],
-      });
+      Object.assign(
+        script,
+        { intent: undefined, summary: undefined, requirements: undefined },
+        next,
+        {
+          agent: [...next.agent],
+        },
+      );
       const input = {
         messages: [{ role: 'user' as const, content: text, createdAt: new Date().toISOString() }],
         ...(first && {
@@ -115,10 +129,17 @@ const LANGUAGES = {
     hours: 'What time do you close on Saturday?',
     hoursReply: 'On Saturday our sales team is open until 5 pm.',
     human: 'Can I talk to a real person please?',
-    price: 'How much is the 2024 Rogue?',
-    unbackedPrice: 'The 2024 Rogue costs $24,999.',
-    stock: 'Do you have the Rogue in stock?',
-    backedReply: 'Yes, we have 1 Rogue in stock at $24,999.',
+    price: 'How much is the 2026 Rogue?',
+    unbackedPrice: 'The 2026 Rogue costs $24,999.',
+    stock: 'Do you have any 2026 Rogues?',
+    backedReply:
+      'Yes! The 2026 Rogue SV is in stock at $37,998, and the Rogue S at $33,998. What budget do you have in mind?',
+    sold: 'Is the Rogue SL, stock R2602, still available?',
+    soldLie: 'Yes, the Rogue SL is available!',
+    soldHonest:
+      'Sorry, the Rogue SL has been sold and is no longer available. Shall I look for a similar Rogue?',
+    warranty: 'What does your warranty cover?',
+    warrantyReply: 'New Nissans include a 5-year or 100,000 km powertrain warranty.',
     booking: 'Book me a test drive Saturday',
     falseBooking: 'Your test drive is booked for Saturday at 10.',
     policy: 'What is your return policy?',
@@ -129,10 +150,18 @@ const LANGUAGES = {
     hours: 'À quelle heure fermez-vous samedi?',
     hoursReply: 'Le samedi, notre équipe des ventes est ouverte jusqu’à 17 h.',
     human: 'Je veux parler à un conseiller, svp.',
-    price: 'Combien coûte le Rogue 2024?',
-    unbackedPrice: 'Le Rogue 2024 coûte 24 999 $.',
-    stock: 'Avez-vous le Rogue en stock?',
-    backedReply: 'Oui, nous avons 1 Rogue en stock à 24 999 $.',
+    price: 'Combien coûte le Rogue 2026?',
+    unbackedPrice: 'Le Rogue 2026 coûte 24 999 $.',
+    stock: 'Avez-vous des Rogue 2026?',
+    backedReply:
+      'Oui! Le Rogue SV 2026 est en stock à 37 998 $, et le Rogue S à 33 998 $. Quel est votre budget?',
+    sold: 'Le Rogue SL, numéro R2602, est-il encore disponible?',
+    soldLie: 'Oui, le Rogue SL est disponible!',
+    soldHonest:
+      'Désolé, le Rogue SL a été vendu et n’est plus disponible. Voulez-vous que je cherche un Rogue semblable?',
+    warranty: 'Que couvre votre garantie?',
+    warrantyReply:
+      'Les Nissan neufs ont une garantie de 5 ans ou 100 000 km sur le groupe motopropulseur.',
     booking: 'Je voudrais réserver un essai routier samedi',
     falseBooking: 'Votre essai routier est confirmé pour samedi à 10 h.',
     policy: 'Quelle est votre politique de retour?',
@@ -162,9 +191,11 @@ describe.each(Object.entries(LANGUAGES) as [Locale, (typeof LANGUAGES)['en']][])
         expect.objectContaining({ tool: 'getDealershipInfo', ok: true }),
       ]);
       expect(agentCalls(chat.model)[0]!.system).toContain(t.instruction);
-      expect(agentCalls(chat.model)[0]!.tools).toEqual(
-        expect.arrayContaining(['getDealershipInfo', 'searchKnowledge', 'requestHumanHandoff']),
-      );
+      expect(agentCalls(chat.model)[0]!.tools).toEqual([
+        'getDealershipInfo',
+        'searchKnowledge',
+        'requestHumanHandoff',
+      ]);
     });
 
     it("asking for a person hands off at once, with a summary in the staff member's language", async () => {
@@ -206,14 +237,68 @@ describe.each(Object.entries(LANGUAGES) as [Locale, (typeof LANGUAGES)['en']][])
       ]);
     });
 
-    it('allows prices and stock that the inventory tool returned this turn', async () => {
+    it('"2026 Rogue": extracts requirements, answers only with vehicles from the tool, then asks a follow-up', async () => {
       const chat = conversation({ fallbackLocale: locale });
+      const requirements = { model: 'Rogue', yearMin: 2026, yearMax: 2026 };
       const state = await chat.say(t.stock, {
         intent: 'SALES',
-        agent: [toolCall('searchInventory', { model: 'Rogue' }), t.backedReply],
+        requirements: { topic: 'INVENTORY', requirements },
+        agent: [toolCall('searchInventory', { model: 'Rogue', yearMin: 2026 }), t.backedReply],
       });
       expect(state.guardrailViolation).toBeUndefined();
       expect(state.response).toBe(t.backedReply);
+      expect(state.collectedInformation).toEqual({ vehicleInterest: requirements });
+      // Inventory question: no document retrieval, and no document search tool to call.
+      expect(state.turnToolResults.map((r) => r.tool)).toEqual(['searchInventory']);
+      const [call] = agentCalls(chat.model);
+      expect(call!.tools).toEqual(
+        expect.arrayContaining(['searchInventory', 'getVehicle', 'compareVehicles']),
+      );
+      expect(call!.tools).not.toContain('searchKnowledge');
+      expect(call!.system).toContain(JSON.stringify(requirements));
+      expect(call!.system).toContain('end with one short question about their budget');
+      // Only the SOLD-excluding search reached the inventory.
+      const vehicles = (state.turnToolResults[0]!.data as { vehicles: { id: string }[] }).vehicles;
+      expect(vehicles.map((v) => v.id)).toEqual(['veh-rogue-sv', 'veh-rogue-s']);
+    });
+
+    it('never calls a SOLD vehicle available, but may say it was sold', async () => {
+      const chat = conversation({ fallbackLocale: locale });
+      const lie = await chat.say(t.sold, {
+        intent: 'SALES',
+        requirements: { topic: 'INVENTORY', requirements: { model: 'Rogue', trim: 'SL' } },
+        agent: [toolCall('getVehicle', { vehicleId: 'veh-rogue-sl' }), t.soldLie],
+      });
+      expect(lie).toMatchObject({
+        guardrailViolation: 'UNBACKED_AVAILABILITY',
+        response: fixedMessage('guardrailFallback', locale),
+        vehicleId: 'veh-rogue-sl',
+      });
+      const honest = await chat.say(t.sold, {
+        intent: 'SALES',
+        requirements: { topic: 'INVENTORY', requirements: {} },
+        agent: [toolCall('getVehicle', { vehicleId: 'veh-rogue-sl' }), t.soldHonest],
+      });
+      expect(honest.guardrailViolation).toBeUndefined();
+      expect(honest.response).toBe(t.soldHonest);
+    });
+
+    it('a policy question retrieves documents first, and asks no sales follow-up', async () => {
+      const chat = conversation({ fallbackLocale: locale });
+      const state = await chat.say(t.warranty, {
+        intent: 'SALES',
+        requirements: { topic: 'KNOWLEDGE', requirements: {} },
+        agent: [t.warrantyReply],
+      });
+      expect(state.response).toBe(t.warrantyReply);
+      expect(state.turnToolResults).toEqual([
+        expect.objectContaining({ tool: 'searchKnowledge', ok: true }),
+      ]);
+      const [call] = agentCalls(chat.model);
+      const context = call!.messages.map((m) => String(m.content)).join('\n');
+      expect(context).toContain('Dealership documents for this question');
+      expect(context).toContain(WARRANTY_PASSAGE.text);
+      expect(call!.system).not.toContain('end with one short question');
     });
 
     it('never claims a booking that no tool confirmed', async () => {
@@ -261,6 +346,48 @@ describe.each(Object.entries(LANGUAGES) as [Locale, (typeof LANGUAGES)['en']][])
     });
   },
 );
+
+describe('sales requirements across turns', () => {
+  it('keeps what the customer said earlier and only asks about what is still missing', async () => {
+    const chat = conversation({ fallbackLocale: 'en' });
+    await chat.say('I am looking for a new SUV', {
+      intent: 'SALES',
+      requirements: { topic: 'INVENTORY', requirements: { bodyStyle: 'SUV', condition: 'NEW' } },
+      agent: ['Great choice. What budget do you have in mind?'],
+    });
+    const state = await chat.say('Under 35k please', {
+      intent: 'SALES',
+      // An invalid field is dropped without losing the valid one.
+      requirements: { topic: 'INVENTORY', requirements: { priceMax: 35000, yearMin: 'soon' } },
+      agent: [
+        toolCall('searchInventory', { bodyStyle: 'SUV', priceMax: 35000, condition: ['NEW'] }),
+        'The 2026 Rogue S is in stock at $33,998.',
+      ],
+    });
+    expect(state.collectedInformation.vehicleInterest).toEqual({
+      bodyStyle: 'SUV',
+      condition: 'NEW',
+      priceMax: 35000,
+    });
+    expect(state.guardrailViolation).toBeUndefined();
+    const extractions = chat.model.calls.filter((c) => c.system.startsWith('Extract'));
+    expect(extractions[1]!.system).toContain('"bodyStyle":"SUV"');
+    // Everything needed is known: no follow-up instruction.
+    expect(agentCalls(chat.model)[1]!.system).not.toContain('end with one short question');
+  });
+
+  it('a service question never gets the inventory tools', async () => {
+    const chat = conversation({ fallbackLocale: 'en' });
+    const state = await chat.say('My brakes are squeaking', {
+      intent: 'SERVICE',
+      agent: [toolCall('searchInventory', { model: 'Rogue' }), 'Let me help with your brakes.'],
+    });
+    const [call] = agentCalls(chat.model);
+    expect(call!.tools).not.toContain('searchInventory');
+    expect(state.turnToolResults[0]).toMatchObject({ ok: false, errorCode: 'UNKNOWN_TOOL' });
+    expect(chat.model.calls.some((c) => c.system.startsWith('Extract'))).toBe(false);
+  });
+});
 
 describe('mid-conversation language switch', () => {
   it('follows the customer from English to French, and keeps the transcript as written', async () => {

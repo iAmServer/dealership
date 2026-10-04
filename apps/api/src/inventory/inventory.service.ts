@@ -7,7 +7,7 @@ import { compareVehicles } from './comparison.js';
 /**
  * Live inventory through the dealership's provider (SPEC §8): availability always
  * comes from dealership data, never from search over documents. The Sales Agent's
- * inventory tools (Phase 5) call this service.
+ * inventory tools call this service too (through `ApiToolServices`).
  */
 @Injectable()
 export class InventoryService {
@@ -16,6 +16,12 @@ export class InventoryService {
   async search(dealershipId: string, filters: InventoryFilters): Promise<Vehicle[]> {
     const provider = await this.providers.forDealership(dealershipId);
     return provider.searchInventory(filters);
+  }
+
+  /** `null` when the vehicle doesn't exist in this dealership. */
+  async get(dealershipId: string, vehicleId: string): Promise<Vehicle | null> {
+    const provider = await this.providers.forDealership(dealershipId);
+    return provider.getVehicle(vehicleId);
   }
 
   async compare(dealershipId: string, vehicleIds: string[]): Promise<VehicleComparison> {

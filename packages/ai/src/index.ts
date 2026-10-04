@@ -99,7 +99,15 @@ export {
   ToolSession,
   type ToolExecutorOptions,
 } from './tools/executor.js';
-export { COMMON_TOOLS, getDealershipInfo, searchKnowledge } from './tools/catalog.js';
+export { ALL_TOOLS, COMMON_TOOLS, getDealershipInfo, searchKnowledge } from './tools/catalog.js';
+export {
+  compareVehicles,
+  getVehicle,
+  INVENTORY_TOOLS_LIST,
+  searchInventory,
+  SELLABLE_STATUSES,
+  vehicleForAgent,
+} from './tools/inventory.js';
 export { requestHumanHandoff } from './tools/handoff.js';
 export {
   buildOrchestrator,

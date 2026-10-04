@@ -20,6 +20,16 @@ const AVAILABILITY = [
   /\b(in stock|available (now|today|on (our|the) lot)|on (our|the) lot)\b/i,
   /\b(en stock|en inventaire|sur (notre|le) terrain|disponibles? (maintenant|aujourd’hui|aujourd'hui|en ce moment))/i,
 ];
+/**
+ * Any availability wording, used only against vehicles the tools reported as not
+ * available. "available" alone is too common to block everywhere ("financing is available").
+ */
+const SAYS_AVAILABLE = [
+  /\b(available|in stock|on (our|the) lot|ready for (you|delivery|pickup))\b/gi,
+  /\b(disponibles?|en stock|en inventaire|sur (notre|le) terrain|prête? (pour|à))/gi,
+];
+/** "no longer available", "n'est plus disponible": a correct statement about a sold vehicle. */
+const NEGATED = /\b(not|no longer|isn['’]t|aren['’]t|plus|pas|non)[\s-]*(\S+\s+)?$/i;
 const CONFIRMED_ACTION = [
   /\b(i(’|')?ve|i have) (booked|scheduled|reserved|confirmed|created)\b/i,
   /\byour (appointment|test drive|booking|reservation|request) (is|has been) (booked|confirmed|scheduled|created)\b/i,
@@ -48,6 +58,83 @@ function backedAmounts(results: ToolResult[]): Set<string> {
 const succeeded = (results: ToolResult[], tools: Set<string>) =>
   results.some((result) => result.ok && tools.has(result.tool));
 
+interface ReportedVehicle {
+  model: string;
+  stockNumber?: string;
+  availableNow: boolean;
+}
+
+/** Every vehicle the inventory tools returned this turn, wherever it sits in the result. */
+function reportedVehicles(results: ToolResult[]): ReportedVehicle[] {
+  const found: ReportedVehicle[] = [];
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(visit);
+    if (!value || typeof value !== 'object') return;
+    const record = value as Record<string, unknown>;
+    if (typeof record.model === 'string' && typeof record.availableNow === 'boolean')
+      found.push({
+        model: record.model,
+        stockNumber: typeof record.stockNumber === 'string' ? record.stockNumber : undefined,
+        availableNow: record.availableNow,
+      });
+    else Object.values(record).forEach(visit);
+  };
+  results.filter((r) => r.ok && INVENTORY_TOOLS.has(r.tool)).forEach((r) => visit(r.data));
+  return found;
+}
+
+/** A non-negated availability phrase in this text. */
+function claimsAvailable(text: string): boolean {
+  return SAYS_AVAILABLE.some((pattern) =>
+    [...text.matchAll(pattern)].some((match) => !NEGATED.test(text.slice(0, match.index))),
+  );
+}
+
+const mentions = (sentence: string, word: string) =>
+  new RegExp(
+    `(^|[^\\p{L}\\d])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\d])`,
+    'iu',
+  ).test(sentence);
+
+/**
+ * SPEC §36 "a SOLD vehicle is never called available": a sentence claiming
+ * availability may not name a vehicle the tools reported as unavailable (by stock
+ * number, or by model when no available vehicle of that model was returned), and
+ * when every returned vehicle is unavailable, no availability claim is allowed.
+ */
+function callsUnavailableAvailable(reply: string, results: ToolResult[]): boolean {
+  const vehicles = reportedVehicles(results);
+  const unavailable = vehicles.filter((v) => !v.availableNow);
+  if (!unavailable.length) return false;
+  if (!vehicles.some((v) => v.availableNow)) return claimsAvailable(reply);
+  const availableModels = new Set(
+    vehicles.filter((v) => v.availableNow).map((v) => v.model.toLowerCase()),
+  );
+  return reply
+    .split(/(?<=[.!?;])\s+|\n+/)
+    .filter(claimsAvailable)
+    .some((sentence) =>
+      unavailable.some(
+        (v) =>
+          (v.stockNumber && mentions(sentence, v.stockNumber)) ||
+          (!availableModels.has(v.model.toLowerCase()) && mentions(sentence, v.model)),
+      ),
+    );
+}
+
+/**
+ * Stock claims need an inventory result this turn, and when that result describes
+ * vehicles, at least one of them available now (an empty search backs nothing).
+ */
+function availabilityBacked(results: ToolResult[]): boolean {
+  const inventory = results.filter((r) => r.ok && INVENTORY_TOOLS.has(r.tool));
+  const vehicles = reportedVehicles(results);
+  if (vehicles.length) return vehicles.some((v) => v.availableNow);
+  return inventory.some(
+    (r) => !(r.data && typeof r.data === 'object' && (r.data as { count?: unknown }).count === 0),
+  );
+}
+
 /** Sentences of the system prompt that must never be repeated to the customer (SPEC §28.7). */
 function leaksPrompt(reply: string, systemPrompt: string): boolean {
   const normalized = reply.toLowerCase().replace(/\s+/g, ' ');
@@ -75,11 +162,9 @@ export function checkReply(
     const backed = backedAmounts(turnResults);
     if (amounts.some((amount) => !backed.has(amountKey(amount)))) return 'UNBACKED_PRICE';
   }
-  if (
-    AVAILABILITY.some((pattern) => pattern.test(reply)) &&
-    !succeeded(turnResults, INVENTORY_TOOLS)
-  )
+  if (AVAILABILITY.some((pattern) => pattern.test(reply)) && !availabilityBacked(turnResults))
     return 'UNBACKED_AVAILABILITY';
+  if (callsUnavailableAvailable(reply, turnResults)) return 'UNBACKED_AVAILABILITY';
   if (
     CONFIRMED_ACTION.some((pattern) => pattern.test(reply)) &&
     !succeeded(turnResults, ACTION_TOOLS)

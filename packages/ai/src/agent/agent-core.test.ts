@@ -111,6 +111,8 @@ describe('prompts', () => {
     'assistant.base@v1': 'ebdf7bd0cd49fd5c',
     'orchestrator.router@v1': '7ab81bb583a627ff',
     'agent.sales@v1': 'd90f1d897a78515f',
+    'agent.sales@v2': '7e8b9927e3b509b0',
+    'sales.requirements@v1': 'df282ddabc14f858',
     'agent.service@v1': 'b2114e3f895d81d6',
     'agent.reception@v1': '941915b1e681e36e',
     'handoff.summary@v1': '3ee57c26b4c69ca2',

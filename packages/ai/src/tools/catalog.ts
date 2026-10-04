@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { defineTool, ToolError } from './define-tool.js';
 import { requestHumanHandoff } from './handoff.js';
+import { INVENTORY_TOOLS_LIST } from './inventory.js';
 
 /** Hours, address and contact details: answers "when are you open?" without RAG (SPEC §25). */
 export const getDealershipInfo = defineTool({
@@ -39,5 +40,8 @@ export const searchKnowledge = defineTool({
   },
 });
 
-/** Tools every agent may use. Agent-specific tools arrive with their agents (Phases 5–7). */
+/** Tools every agent may use. */
 export const COMMON_TOOLS = [getDealershipInfo, searchKnowledge, requestHumanHandoff];
+
+/** Every tool the executor knows; each agent is bound to its own subset (see the graph). */
+export const ALL_TOOLS = [...COMMON_TOOLS, ...INVENTORY_TOOLS_LIST];
