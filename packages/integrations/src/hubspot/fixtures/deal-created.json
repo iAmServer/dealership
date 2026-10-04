@@ -1,0 +1,14 @@
+{
+  "id": "9001",
+  "properties": {
+    "amount": null,
+    "createdate": "2026-10-04T15:00:01.000Z",
+    "dealname": "Noah Cormier – 2026 Nissan Rogue SV",
+    "dealstage": "appointmentscheduled",
+    "hs_object_id": "9001",
+    "pipeline": "default"
+  },
+  "createdAt": "2026-10-04T15:00:01.000Z",
+  "updatedAt": "2026-10-04T15:00:01.000Z",
+  "archived": false
+}

@@ -1,0 +1,17 @@
+{
+  "totalSize": 1,
+  "done": true,
+  "records": [
+    {
+      "attributes": {
+        "type": "Contact",
+        "url": "/services/data/v61.0/sobjects/Contact/0035g00000AbCdEAAV"
+      },
+      "Id": "0035g00000AbCdEAAV",
+      "FirstName": "Chloé",
+      "LastName": "Leblanc",
+      "Email": "chloe.leblanc@example.com",
+      "Phone": "+15065550111"
+    }
+  ]
+}

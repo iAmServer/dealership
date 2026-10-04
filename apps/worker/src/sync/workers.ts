@@ -1,6 +1,5 @@
 import {
   DEFAULT_PROVIDER_RATE_LIMIT,
-  integrationCredentialContext,
   PROVIDER_RATE_LIMITS,
   QUEUES,
   SYNC_EVERY_MS,
@@ -8,6 +7,7 @@ import {
 } from '@dealership/config';
 import type { SecretBox } from '@dealership/config/node';
 import {
+  openIntegrationCredentials,
   runSync,
   type IntegrationConnection,
   type PrismaClient,
@@ -63,21 +63,12 @@ export async function startSyncWorkers(
     return limiters.get(provider)!;
   };
 
-  const credentialsOf = async (row: IntegrationConnection) => {
-    if (!row.ciphertext || !row.keyId || !options.box) return {};
-    const json = await options.box.open(
-      { ciphertext: row.ciphertext, keyId: row.keyId },
-      integrationCredentialContext(row.dealershipId, row.side, row.provider),
-    );
-    return JSON.parse(json) as Record<string, string>;
-  };
-
   const syncSide = async (side: IntegrationSide) => {
     const rows = await prisma.integrationConnection.findMany({ where: { side } });
     let synced = 0;
     for (const row of rows) {
       try {
-        const source = options.sources?.(row, await credentialsOf(row));
+        const source = options.sources?.(row, await openIntegrationCredentials(options.box, row));
         if (!source) continue;
         const limiter = limiterFor(row.provider);
         await runSync(prisma, row.dealershipId, side, {

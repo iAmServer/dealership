@@ -58,6 +58,13 @@ test.describe('AI activity and settings', () => {
     await crm.getByRole('button', { name: 'Test connection' }).click();
     await expect(crm.getByText('Connected')).toBeVisible();
 
+    // A hosted CRM asks for its token and offers a field mapping (not saved here: the demo stays on the mock).
+    await crm.getByLabel('System').selectOption('HUBSPOT');
+    await expect(crm.getByLabel('Private app access token')).toHaveAttribute('type', 'password');
+    await crm.getByText('Field mapping (advanced)').click();
+    await expect(crm.getByText(/"vehicleField": "vehicle_of_interest"/)).toBeVisible();
+    await crm.getByLabel('System').selectOption('MOCK');
+
     // ADF/XML lead delivery: set the CRM's address, then turn it off again.
     const delivery = page.getByRole('form', { name: 'Lead delivery (ADF/XML)' });
     await delivery.getByLabel('CRM lead address').fill('leads@crm.example.com');

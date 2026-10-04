@@ -7,7 +7,8 @@ import {
 } from '@dealership/config';
 import { parseEnv, secretBoxFromEnv, workerEnvSchema } from '@dealership/config/node';
 import { createPrismaClient } from '@dealership/database';
-import { LocalFileStorage } from '@dealership/integrations';
+import { createRemoteCrmClient, LocalFileStorage } from '@dealership/integrations';
+import type { CrmFieldMapping } from '@dealership/types';
 import { Queue } from 'bullmq';
 import { join } from 'node:path';
 import { createHostGuard } from './knowledge/crawler/host-guard.js';
@@ -58,8 +59,25 @@ async function main(): Promise<void> {
   );
   workers.push(await startAnalyticsWorker(prisma, redis));
   workers.push(startNotificationWorker(prisma, createNotificationProvider(env), redis));
-  // No connected system needs a sync yet: partner sources are added as their stages open.
-  workers.push(...(await startSyncWorkers(prisma, redis, { box: secretBoxFromEnv(env) })));
+  // Hosted CRMs (HubSpot, Salesforce) sync their contacts; the mock is the local database.
+  workers.push(
+    ...(await startSyncWorkers(prisma, redis, {
+      box: secretBoxFromEnv(env),
+      sources: (row, credentials) => {
+        const client =
+          row.side === 'CRM'
+            ? createRemoteCrmClient(
+                row.provider,
+                credentials,
+                (row.fieldMapping as CrmFieldMapping | null) ?? {},
+              )
+            : undefined;
+        return (
+          client && { provider: row.provider, fetchPage: (cursor) => client.listContacts(cursor) }
+        );
+      },
+    })),
+  );
   workers.push(
     ...(await startFollowUpWorkers(prisma, redis, { draft: createFollowUpDrafter(prisma, env) })),
   );

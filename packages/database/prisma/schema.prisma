@@ -1041,6 +1041,8 @@ model IntegrationConnection {
   keyId        String?
   /// Names of the credential fields that have a value (shown instead of the values).
   savedFields  String[]          @default([])
+  /// Non-secret per-dealership mapping (stages, custom fields), Stage 11.7.
+  fieldMapping Json?
   status       IntegrationStatus @default(NOT_TESTED)
   lastTestedAt DateTime?
   lastSyncAt   DateTime?

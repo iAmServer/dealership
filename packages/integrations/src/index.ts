@@ -51,3 +51,19 @@ export {
 } from './contract/provider-contract.js';
 export { SmtpEmailProvider } from './notifications/smtp-email.provider.js';
 export { buildAdfLead, escapeXml, validateAdf, type AdfLead } from './adf/adf.js';
+export { crmRequest } from './crm/http.js';
+export {
+  MirroredCrmProvider,
+  type RemoteCrmClient,
+  type RemoteLead,
+  type RemotePerson,
+} from './crm/remote-crm.js';
+export { createRemoteCrmClient } from './crm/create-client.js';
+export { replayFetch, type RecordedExchange } from './crm/replay.js';
+export { HubSpotClient } from './hubspot/hubspot.client.js';
+export {
+  SalesforceClient,
+  soqlString,
+  type SalesforceCredentials,
+} from './salesforce/salesforce.client.js';
+export { HUBSPOT_FIXTURES, SALESFORCE_FIXTURES } from './crm/fixtures.js';

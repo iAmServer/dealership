@@ -1,0 +1,21 @@
+{
+  "total": 1,
+  "results": [
+    {
+      "id": "51",
+      "properties": {
+        "createdate": "2026-09-12T14:03:11.402Z",
+        "email": "chloe.leblanc@example.com",
+        "firstname": "Chloé",
+        "hs_language": "fr-ca",
+        "hs_object_id": "51",
+        "lastmodifieddate": "2026-09-30T18:22:40.118Z",
+        "lastname": "Leblanc",
+        "phone": "+15065550111"
+      },
+      "createdAt": "2026-09-12T14:03:11.402Z",
+      "updatedAt": "2026-09-30T18:22:40.118Z",
+      "archived": false
+    }
+  ]
+}
