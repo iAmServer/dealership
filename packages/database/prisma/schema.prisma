@@ -799,6 +799,8 @@ model AISettings {
   model           String
   temperature     Float
   maxOutputTokens Int
+  /// Per-agent `{ provider, model }` overrides (Stage 8.4); agents without one use the fields above.
+  agentModels     Json?
   updatedById     String?
   updatedAt       DateTime @updatedAt
 

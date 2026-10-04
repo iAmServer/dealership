@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
   AINotConfiguredError,
   createChatModel,
+  resolveAgentModels,
   resolveModelSettings,
+  storedAgentOverrides,
 } from '../models/chat-model.js';
 import { getPrompt, PROMPTS, UnknownPromptError } from '../prompts/library.js';
 import {
@@ -182,6 +184,31 @@ describe('model settings', () => {
       'claude-opus-5-5',
     );
     expect(resolveModelSettings({ provider: 'nope' as never }).provider).toBe('openai');
+  });
+
+  it('gives each agent its own usable model and the default otherwise', () => {
+    const defaults = resolveModelSettings({ temperature: 0.5 });
+    const stored = {
+      SALES: { provider: 'anthropic', model: 'claude-haiku-4-5' },
+      // No key for Groq, a model of another provider, an unknown agent, junk.
+      SERVICE: { provider: 'groq', model: 'llama-3.3-70b-versatile' },
+      RECEPTION: { provider: 'openai', model: 'claude-opus-5-5' },
+      BILLING: { provider: 'openai', model: 'gpt-4o' },
+      FOLLOW_UP: 'gpt-4o',
+    };
+    const agents = resolveAgentModels(defaults, stored, (p) => p !== 'groq');
+    expect(agents.SALES).toEqual({ ...defaults, provider: 'anthropic', model: 'claude-haiku-4-5' });
+    expect(agents.SERVICE).toEqual(defaults);
+    expect(agents.RECEPTION).toEqual(defaults);
+    expect(agents.ORCHESTRATOR).toEqual(defaults);
+    expect(agents.FOLLOW_UP).toEqual(defaults);
+    expect(Object.keys(agents)).not.toContain('BILLING');
+    expect(resolveAgentModels(defaults, null, () => true).SALES).toEqual(defaults);
+    // Settings show valid overrides, whether or not their provider has a key today.
+    expect(storedAgentOverrides(stored)).toEqual({
+      SALES: { provider: 'anthropic', model: 'claude-haiku-4-5' },
+      SERVICE: { provider: 'groq', model: 'llama-3.3-70b-versatile' },
+    });
   });
 
   it("needs the provider's API key to build a model", () => {

@@ -121,6 +121,46 @@ describe('AI settings (integration — needs PostgreSQL)', () => {
     expect((await call('get').expect(200)).body.settings.model).toBe('claude-haiku-4-5');
   });
 
+  it('gives agents their own model, validates each override, and clears one with null', async () => {
+    expect((await call('get').expect(200)).body.agentModels).toEqual({});
+    const saved = await call('patch')
+      .send({
+        agentModels: {
+          SALES: { provider: 'anthropic', model: 'claude-opus-5-5' },
+          SERVICE: { provider: 'openai', model: 'gpt-4.1-mini' },
+        },
+      })
+      .expect(200);
+    expect(saved.body.agentModels).toEqual({
+      SALES: { provider: 'anthropic', model: 'claude-opus-5-5' },
+      SERVICE: { provider: 'openai', model: 'gpt-4.1-mini' },
+    });
+    // The default model is untouched.
+    expect(saved.body.settings.model).toBe('claude-haiku-4-5');
+
+    const unavailable = await call('patch')
+      .send({ agentModels: { RECEPTION: { provider: 'groq', model: 'llama-3.3-70b-versatile' } } })
+      .expect(400);
+    expect(unavailable.body.code).toBe('AI_PROVIDER_UNAVAILABLE');
+    const mismatch = await call('patch')
+      .send({ agentModels: { RECEPTION: { provider: 'openai', model: 'claude-opus-5-5' } } })
+      .expect(400);
+    expect(mismatch.body.details).toEqual([
+      expect.objectContaining({ path: 'agentModels.RECEPTION.model' }),
+    ]);
+    await call('patch')
+      .send({ agentModels: { BILLING: { provider: 'openai', model: 'gpt-4.1-mini' } } })
+      .expect(400);
+
+    const cleared = await call('patch')
+      .send({ agentModels: { SERVICE: null } })
+      .expect(200);
+    expect(cleared.body.agentModels).toEqual({
+      SALES: { provider: 'anthropic', model: 'claude-opus-5-5' },
+    });
+    expect((await call('get', 'admin-b').expect(200)).body.agentModels).toEqual({});
+  });
+
   it('is for dealership admins only', async () => {
     await call('get', 'manager').expect(403);
     await call('patch', 'manager').send({ temperature: 0 }).expect(403);

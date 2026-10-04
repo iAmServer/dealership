@@ -5,7 +5,7 @@ import type { DealershipAgentStateType, DealershipAgentUpdate } from '../agent/s
 import { getPrompt } from '../prompts/library.js';
 import { promptRef, renderPrompt } from '../prompts/prompt.js';
 import { preload, preloadedContext } from './context.js';
-import { history, lastUserMessage, runAgent, runtimeOf } from './runtime.js';
+import { history, lastUserMessage, modelOf, runAgent, runtimeOf } from './runtime.js';
 
 /**
  * What a reception message needs (SPEC §16, §25): dealership details, documents,
@@ -42,7 +42,7 @@ export async function receptionTriageNode(
   const prompt = getPrompt('reception.triage');
   let topic: ReceptionTopic = 'OTHER';
   try {
-    const answer = await runtime.model.invoke(
+    const answer = await modelOf(runtime, 'RECEPTION').invoke(
       [new SystemMessage(renderPrompt(prompt, {})), ...history(state).slice(-6)],
       config,
     );

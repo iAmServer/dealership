@@ -381,6 +381,9 @@
     "maxOutputTokens": "Maximum reply length (tokens)",
     "save": "Save",
     "saved": "Saved.",
+    "agentModelsTitle": "Model per assistant",
+    "agentModelsHint": "Give an assistant its own model, for example a faster one for routing and a more capable one for sales. Assistants left on the default use the model above.",
+    "useDefaultModel": "Use the default model",
     "tier": {
       "fast": "Fast",
       "balanced": "Balanced",

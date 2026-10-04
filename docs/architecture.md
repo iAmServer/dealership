@@ -189,6 +189,12 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
     (`temperature` is rejected) and with room for thinking in `max_tokens`. They use server-side refusal
     fallback (`fallbacks: "default"`), and agents must not force `tool_choice` with them
     (`supportsForcedToolChoice: false`).
+  - Model per agent (Stage 8.4): `AISettings.agentModels` can give the router (`ORCHESTRATOR`), `SALES`,
+    `SERVICE`, `RECEPTION` and `FOLLOW_UP` their own provider and model (`PATCH /ai/settings` with
+    `agentModels`; `null` clears one). Creativity and reply length still come from the default.
+    `resolveAgentModels` falls back to the default for an override whose provider has no key or whose model
+    left the catalog. The turn passes `runtime.modelFor(agent)` and each node calls `modelOf(runtime, agent)`.
+    The AIRun is attributed to the agent that answered and its model (`run.attribute`).
   - Embeddings always use OpenAI, whichever chat model a dealership picks, so vectors stay compatible.
 - **Tools** (ADR-0005): typed definitions with zod input schemas. The model sees only the input schema;
   `ToolContext` carries the dealership. `ToolExecutor` refuses tenant arguments, validates before any

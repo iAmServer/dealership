@@ -5,7 +5,7 @@ import type { DealershipAgentStateType, DealershipAgentUpdate } from '../agent/s
 import { getPrompt } from '../prompts/library.js';
 import { promptRef, renderPrompt } from '../prompts/prompt.js';
 import { preload, preloadedContext } from './context.js';
-import { history, runAgent, runtimeOf } from './runtime.js';
+import { history, modelOf, runAgent, runtimeOf } from './runtime.js';
 
 /** What the customer's latest sales message is about (SPEC §25: retrieve only for knowledge). */
 export type SalesTopic = 'INVENTORY' | 'KNOWLEDGE' | 'BOTH' | 'OTHER';
@@ -74,7 +74,7 @@ export async function salesRequirementsNode(
   const runtime = runtimeOf(config);
   const prompt = getPrompt('sales.requirements');
   try {
-    const answer = await runtime.model.invoke(
+    const answer = await modelOf(runtime, 'SALES').invoke(
       [
         new SystemMessage(renderPrompt(prompt, { known: JSON.stringify(known(state)) })),
         ...history(state).slice(-8),
