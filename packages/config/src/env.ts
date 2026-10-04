@@ -21,11 +21,18 @@ const knowledgeEnv = {
   MISTRAL_API_KEY: optional,
 };
 
+/** SMS (Stage 9.1): Twilio when both are set, otherwise the mock provider (nothing is sent). */
+const notificationEnv = {
+  TWILIO_ACCOUNT_SID: optional,
+  TWILIO_AUTH_TOKEN: optional,
+};
+
 export const workerEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   ...knowledgeEnv,
+  ...notificationEnv,
   /** Pause between page loads of one crawl. */
   CRAWLER_DELAY_MS: z.coerce.number().int().min(0).default(1000),
   /**
@@ -45,6 +52,11 @@ export const apiEnvSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   ...knowledgeEnv,
+  ...notificationEnv,
+  /** The API's public base URL, e.g. `https://api.example.com`: Twilio signs inbound webhooks with it. */
+  PUBLIC_API_URL: optional,
+  /** Without Twilio, inbound SMS (e.g. from a test harness) must carry this in `X-Inbound-Secret`. */
+  INBOUND_SMS_SECRET: optional,
   /** Signs access tokens. At least 32 characters; never shared with the frontend. */
   JWT_SECRET: z.string().min(32),
   /**

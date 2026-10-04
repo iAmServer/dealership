@@ -34,6 +34,16 @@ test.describe('management screens', () => {
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
 
+    // Consent (CASL): none until recorded, then staff record it and an opt-out.
+    const sms = page
+      .getByRole('region', { name: 'Contact consent' })
+      .getByRole('listitem', { name: 'Text messages' });
+    await expect(sms).toContainText('No consent');
+    await sms.getByRole('button', { name: 'Record consent' }).click();
+    await expect(sms).toContainText('Consented');
+    await sms.getByRole('button', { name: 'Record opt-out' }).click();
+    await expect(sms).toContainText('Opted out');
+
     // Service request
     await page.getByText('New service request').click();
     await page.getByLabel('Description').fill('Squeaky brakes when stopping');

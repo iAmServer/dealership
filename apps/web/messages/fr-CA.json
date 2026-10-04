@@ -147,7 +147,12 @@
     "noServiceRequests": "Aucune demande de service.",
     "noServiceHistory": "Aucun entretien terminé au dossier.",
     "bookAppointment": "Prendre un rendez-vous",
-    "newServiceRequest": "Nouvelle demande de service"
+    "newServiceRequest": "Nouvelle demande de service",
+    "consentTitle": "Consentement aux communications",
+    "consentHint": "Indique si nous pouvons écrire à ce client par texto ou par courriel pour les suivis (LCAP). Une réponse STOP ou ARRÊT le désabonne automatiquement.",
+    "consentExpires": "jusqu'au {date}",
+    "recordConsent": "Noter le consentement",
+    "recordOptOut": "Noter le désabonnement"
   },
   "Leads": {
     "title": "Clients potentiels",
@@ -591,6 +596,16 @@
       "RUNNING": "En cours",
       "SUCCEEDED": "Réussie",
       "FAILED": "Échouée"
+    },
+    "ConsentStatus": {
+      "EXPRESS": "Consentement donné",
+      "IMPLIED": "Tacite (demande)",
+      "REVOKED": "Désabonné",
+      "NONE": "Aucun consentement"
+    },
+    "NotificationChannel": {
+      "SMS": "Textos",
+      "EMAIL": "Courriel"
     }
   }
 }

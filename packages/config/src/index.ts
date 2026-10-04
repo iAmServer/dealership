@@ -9,3 +9,4 @@ export * from './queues.js';
 export * from './redact.js';
 export * from './service.js';
 export * from './time-zone.js';
+export * from './notifications.js';

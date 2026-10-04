@@ -6,6 +6,7 @@ export const QUEUES = {
   embeddingGeneration: 'embedding-generation',
   websiteCrawl: 'website-crawl',
   analytics: 'analytics',
+  notifications: 'notifications',
 } as const;
 
 /** Daily metrics are rolled up this often (today's and yesterday's rows are rewritten). */
@@ -37,3 +38,10 @@ export const crawlJobKey = (sourceId: string) => `crawl:${sourceId}`;
 
 /** Largest knowledge upload, checked by the API and, before sending, by the dashboard. */
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+
+/** A failed send is retried with backoff; the notification's id is the job id, so it's queued once. */
+export const NOTIFICATION_JOB_OPTIONS = {
+  ...KEEP,
+  attempts: 4,
+  backoff: { type: 'exponential', delay: milliseconds({ seconds: 30 }) },
+} as const;

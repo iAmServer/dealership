@@ -147,7 +147,12 @@
     "noServiceRequests": "No service requests.",
     "noServiceHistory": "No completed service on file.",
     "bookAppointment": "Book an appointment",
-    "newServiceRequest": "New service request"
+    "newServiceRequest": "New service request",
+    "consentTitle": "Contact consent",
+    "consentHint": "Whether we may text or email this customer about follow-ups (CASL). Replies of STOP or ARRÊT opt them out automatically.",
+    "consentExpires": "until {date}",
+    "recordConsent": "Record consent",
+    "recordOptOut": "Record opt-out"
   },
   "Leads": {
     "title": "Leads",
@@ -591,6 +596,16 @@
       "RUNNING": "Running",
       "SUCCEEDED": "Succeeded",
       "FAILED": "Failed"
+    },
+    "ConsentStatus": {
+      "EXPRESS": "Consented",
+      "IMPLIED": "Implied (inquiry)",
+      "REVOKED": "Opted out",
+      "NONE": "No consent"
+    },
+    "NotificationChannel": {
+      "SMS": "Text messages",
+      "EMAIL": "Email"
     }
   }
 }
