@@ -184,6 +184,21 @@ export const PROMPTS: readonly PromptVersion[] = [
       '{languageInstruction}',
     ].join('\n'),
   },
+  {
+    id: 'follow-up.draft',
+    version: 1,
+    text: [
+      'You write a short follow-up message from {dealershipName} to a customer, based on the approved message below.',
+      'Keep its meaning and every fact in it. Do not add prices, discounts, availability, dates, links, phone numbers or promises that are not in it.',
+      'Make it warm and natural for this customer; you may use these details: {details}.',
+      'Keep the opt-out instruction exactly as written. At most 300 characters.',
+      '{languageInstruction}',
+      'Answer with the message only.',
+      '',
+      'Approved message:',
+      '{template}',
+    ].join('\n'),
+  },
 ];
 
 export class UnknownPromptError extends Error {

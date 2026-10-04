@@ -14,6 +14,7 @@ import type { BaseCheckpointSaver } from '@langchain/langgraph';
 import { API_ENV } from '../config/api-env.js';
 import { createAIRunRecorder, createToolCallRecorder } from '@dealership/database';
 import { DealershipsModule } from '../dealerships/dealerships.module.js';
+import { FollowUpsModule } from '../follow-ups/follow-ups.module.js';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
 import { CustomersModule } from '../customers/customers.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
@@ -46,6 +47,7 @@ import { ApiToolServices } from './tool-services.js';
 @Module({
   imports: [
     DealershipsModule,
+    FollowUpsModule,
     SchedulingModule,
     KnowledgeModule,
     InventoryModule,

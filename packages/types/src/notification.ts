@@ -7,7 +7,12 @@ export type NotificationStatus = 'QUEUED' | 'SENT' | 'BLOCKED' | 'FAILED';
 
 /** Why a message was not sent. */
 export type NotificationBlockReason =
-  'NO_CONSENT' | 'OPTED_OUT' | 'CONSENT_EXPIRED' | 'RATE_LIMITED';
+  | 'NO_CONSENT'
+  | 'OPTED_OUT'
+  | 'CONSENT_EXPIRED'
+  | 'RATE_LIMITED'
+  /** The customer has no phone (SMS) or email (EMAIL). */
+  | 'NO_ADDRESS';
 
 export interface SendSMSRequest {
   /** E.164, e.g. `+15065550123`. */

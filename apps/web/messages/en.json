@@ -449,7 +449,26 @@
       "ACTIVE": "Active",
       "UNVERIFIED": "Not verified",
       "INVALID": "Rejected"
-    }
+    },
+    "followUpsTitle": "Follow-ups",
+    "followUpsHint": "Automatic messages after a lead, a test drive, a quote request or a silent chat, and appointment reminders. Rules decide when a message goes out; customers without consent, or who opted out, get nothing.",
+    "followUpEnabled": "On",
+    "followUpDelay": "Send after (minutes)",
+    "reminderBefore": "Send before the appointment (minutes)",
+    "maxAttempts": "Messages at most",
+    "channel": "Channel",
+    "useAssistant": "Let the assistant personalize the wording",
+    "templates": "Wording",
+    "customTemplates": "Use our own wording",
+    "templatesHint": "Placeholders: '{firstName}', '{dealershipName}', '{vehicle}', '{appointmentTime}'. A language left empty blocks messages to customers who prefer it.",
+    "templateSubject": "Subject (email)",
+    "templateBody": "Message",
+    "recentMessages": "Recent messages",
+    "messageDate": "Queued",
+    "messageCustomer": "Customer",
+    "messagePurpose": "Purpose",
+    "messageStatus": "Status",
+    "noMessages": "No messages yet."
   },
   "ChatDemo": {
     "badge": "Demo data",
@@ -606,6 +625,26 @@
     "NotificationChannel": {
       "SMS": "Text messages",
       "EMAIL": "Email"
+    },
+    "FollowUpTrigger": {
+      "NEW_LEAD": "New lead",
+      "TEST_DRIVE_COMPLETED": "After a test drive",
+      "QUOTE_REQUESTED": "Quote requested",
+      "NO_RESPONSE": "No response in chat",
+      "APPOINTMENT_REMINDER": "Appointment reminder"
+    },
+    "NotificationStatus": {
+      "QUEUED": "Queued",
+      "SENT": "Sent",
+      "BLOCKED": "Not sent",
+      "FAILED": "Failed"
+    },
+    "NotificationBlockReason": {
+      "NO_CONSENT": "(no consent)",
+      "OPTED_OUT": "(opted out)",
+      "CONSENT_EXPIRED": "(consent expired)",
+      "RATE_LIMITED": "(daily limit reached)",
+      "NO_ADDRESS": "(no phone or email)"
     }
   }
 }

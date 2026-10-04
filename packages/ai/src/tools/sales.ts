@@ -32,6 +32,10 @@ export const createLead = defineTool({
       ...contact,
       vehicleId: id.optional(),
       notes: z.string().trim().min(1).max(1000).optional(),
+      wantsQuote: z
+        .boolean()
+        .optional()
+        .describe('True when the customer asked for a price quote on a vehicle.'),
     })
     .refine(hasContact, 'Give an email or a phone number'),
   handler: async (input, { context, services, remember }) => {

@@ -444,3 +444,28 @@ time zone, and API errors as codes rather than English text.
     `X-Inbound-Secret` when Twilio isn't configured, and it is off when neither is set.
   - STOP, UNSUBSCRIBE, ARRÊT/ARRET and similar opt the sender out at that dealership only. START
     restores consent. Each change is audited.
+
+## Follow-ups (Stage 9.2, ADR-0006)
+
+- **Rules:** `FollowUpRule` (per dealership and trigger) is managed in Settings → Follow-ups
+  (`/follow-ups/rules`, `dealership:manage`). Every rule is off by default. Each rule sets a delay,
+  the maximum number of attempts, a channel, assistant wording, and optional custom templates for
+  EN/FR. The defaults are in `@dealership/config` and exist in both languages.
+- **Triggers:**
+  - `NEW_LEAD`: `LeadWorkflowService.create`.
+  - `TEST_DRIVE_COMPLETED`: a test drive's outcome is recorded as completed.
+  - `QUOTE_REQUESTED`: `createLead` with `wantsQuote`.
+  - `NO_RESPONSE`: the assistant spoke last and the customer went silent.
+  - `APPOINTMENT_REMINDER`: `delayMinutes` before a booked appointment.
+- **Scans and attempts:**
+  - The last two triggers come from scans every 15 minutes, on the `follow-up` and
+    `appointment-reminders` queues.
+  - Each attempt is a `FollowUp` row, unique per trigger, subject and attempt.
+  - `runFollowUp` checks the rule, the subject's relevance and the template, then queues a
+    notification (Stage 9.1 decides delivery). It schedules the next attempt while the subject stays
+    relevant.
+  - Scans also re-queue any due attempt whose delayed job was lost.
+- **Consent from chat:** a lead from the chat records implied consent (CASL, 6 months) for the
+  channels the customer gave.
+- **Wording:** `draftFollowUp` (`follow-up.draft@v1`) personalizes the rendered template with the
+  dealership's `FOLLOW_UP` model and keys. An unsafe draft falls back to the template.

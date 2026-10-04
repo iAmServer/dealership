@@ -25,6 +25,13 @@ export function formatDate(date: Date, locale: Locale, timeZone = 'America/Monct
     : format(date, 'MMMM d, yyyy', { locale: enCA, in: tz(timeZone) });
 }
 
+/** A date and time in the dealership's time zone, e.g. `October 5 at 10:00 AM` / `5 octobre à 10 h 00`. */
+export function formatDateTime(date: Date, locale: Locale, timeZone = 'America/Moncton'): string {
+  return locale === 'fr-CA'
+    ? format(date, "d MMMM 'à' H 'h' mm", { locale: frCA, in: tz(timeZone) })
+    : format(date, "MMMM d 'at' h:mm a", { locale: enCA, in: tz(timeZone) });
+}
+
 /**
  * Formats a 10-digit North American number. English uses `(506) 555-0123`,
  * Canadian French uses `506 555-0123`. Anything else is returned unchanged.

@@ -449,7 +449,26 @@
       "ACTIVE": "Active",
       "UNVERIFIED": "Non vérifiée",
       "INVALID": "Refusée"
-    }
+    },
+    "followUpsTitle": "Suivis",
+    "followUpsHint": "Messages automatiques après une demande, un essai routier, une demande de soumission ou un clavardage resté sans réponse, et rappels de rendez-vous. Les règles décident quand un message part; les clients sans consentement ou désabonnés ne reçoivent rien.",
+    "followUpEnabled": "Activé",
+    "followUpDelay": "Envoyer après (minutes)",
+    "reminderBefore": "Envoyer avant le rendez-vous (minutes)",
+    "maxAttempts": "Nombre maximal de messages",
+    "channel": "Canal",
+    "useAssistant": "Laisser l'assistant personnaliser le texte",
+    "templates": "Texte",
+    "customTemplates": "Utiliser notre propre texte",
+    "templatesHint": "Variables : '{firstName}', '{dealershipName}', '{vehicle}', '{appointmentTime}'. Une langue laissée vide bloque les messages aux clients qui la préfèrent.",
+    "templateSubject": "Objet (courriel)",
+    "templateBody": "Message",
+    "recentMessages": "Messages récents",
+    "messageDate": "Mis en file",
+    "messageCustomer": "Client",
+    "messagePurpose": "Objet",
+    "messageStatus": "Statut",
+    "noMessages": "Aucun message pour l'instant."
   },
   "ChatDemo": {
     "badge": "Données de démonstration",
@@ -606,6 +625,26 @@
     "NotificationChannel": {
       "SMS": "Textos",
       "EMAIL": "Courriel"
+    },
+    "FollowUpTrigger": {
+      "NEW_LEAD": "Nouvelle demande",
+      "TEST_DRIVE_COMPLETED": "Après un essai routier",
+      "QUOTE_REQUESTED": "Demande de soumission",
+      "NO_RESPONSE": "Sans réponse au clavardage",
+      "APPOINTMENT_REMINDER": "Rappel de rendez-vous"
+    },
+    "NotificationStatus": {
+      "QUEUED": "En file",
+      "SENT": "Envoyé",
+      "BLOCKED": "Non envoyé",
+      "FAILED": "Échec"
+    },
+    "NotificationBlockReason": {
+      "NO_CONSENT": "(aucun consentement)",
+      "OPTED_OUT": "(désabonné)",
+      "CONSENT_EXPIRED": "(consentement expiré)",
+      "RATE_LIMITED": "(limite quotidienne atteinte)",
+      "NO_ADDRESS": "(aucun téléphone ni courriel)"
     }
   }
 }

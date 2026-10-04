@@ -219,6 +219,8 @@ model Dealership {
   aiKeys                  DealershipAIKey[]
   consents                CustomerConsent[]
   notifications           Notification[]
+  followUpRules           FollowUpRule[]
+  followUps               FollowUp[]
   chatWidget              ChatWidget?
   chatSessions            ChatSession[]
   documents               Document[]
@@ -305,6 +307,7 @@ model Customer {
   conversations   Conversation[]
   consents        CustomerConsent[]
   notifications   Notification[]
+  followUps       FollowUp[]
 
   @@unique([dealershipId, id])
   @@unique([dealershipId, email])
@@ -925,9 +928,73 @@ model Notification {
 
   dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
   customer   Customer?  @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Cascade)
+  followUps  FollowUp[]
 
   @@unique([dealershipId, idempotencyKey])
   @@index([dealershipId, customerId, channel, sentAt])
+}
+
+enum FollowUpTrigger {
+  NEW_LEAD
+  TEST_DRIVE_COMPLETED
+  QUOTE_REQUESTED
+  /// The customer stopped answering the assistant in the chat.
+  NO_RESPONSE
+  APPOINTMENT_REMINDER
+}
+
+/// When and how a dealership follows up (Stage 9.2, ADR-0006). Rules decide whether to send, never the LLM.
+model FollowUpRule {
+  id                String              @id @default(cuid())
+  dealershipId      String
+  trigger           FollowUpTrigger
+  enabled           Boolean             @default(false)
+  /// After the trigger (or, for reminders, before the appointment).
+  delayMinutes      Int
+  /// Messages per trigger, `delayMinutes` apart, while the customer hasn't responded.
+  maxAttempts       Int                 @default(1)
+  channel           NotificationChannel @default(SMS)
+  /// The follow-up agent personalizes the template; otherwise the template is sent as is.
+  useAssistant      Boolean             @default(false)
+  /// Custom `{ en, fr-CA }` templates; a missing language blocks the send. Null uses the defaults.
+  templates         Json?
+  updatedById       String?
+  updatedAt         DateTime            @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+
+  @@unique([dealershipId, trigger])
+}
+
+enum FollowUpStatus {
+  SCHEDULED
+  SENT
+  /// Not sent: no longer relevant, the rule was turned off, or the template is untranslated.
+  SKIPPED
+}
+
+/// One attempt of a follow-up. Unique per trigger, subject and attempt, so a repeated trigger is one message.
+model FollowUp {
+  id             String          @id @default(cuid())
+  dealershipId   String
+  trigger        FollowUpTrigger
+  /// The lead, appointment or conversation it follows up on.
+  subjectId      String
+  customerId     String
+  attempt        Int             @default(1)
+  status         FollowUpStatus  @default(SCHEDULED)
+  skipReason     String?
+  scheduledFor   DateTime
+  notificationId String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  dealership   Dealership    @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+  customer     Customer      @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Cascade)
+  notification Notification? @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+
+  @@unique([dealershipId, trigger, subjectId, attempt])
+  @@index([status, scheduledFor])
 }
 
 /// The web-chat widget a dealership embeds on its site (Stage 4.3). The key is public; origins limit where it works.
