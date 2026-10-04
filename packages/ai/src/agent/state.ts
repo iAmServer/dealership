@@ -2,6 +2,7 @@ import { Annotation } from '@langchain/langgraph';
 import type {
   AgentChannel,
   AgentMessage,
+  HandoffSummary,
   Locale,
   RetrievedDocument,
   ToolResult,
@@ -63,6 +64,11 @@ export const DealershipAgentState = Annotation.Root({
   }),
   requiresHuman: latest<boolean>(() => false),
   handoffReason: latest<string | undefined>(() => undefined),
+  handoffSummary: latest<HandoffSummary | undefined>(() => undefined),
+  /** This turn's tool results only: what the guardrails check the reply against (SPEC §28). */
+  turnToolResults: latest<ToolResult[]>(() => []),
+  /** Set when the guardrails replaced the model's reply. */
+  guardrailViolation: latest<string | undefined>(() => undefined),
   response: latest<string | undefined>(() => undefined),
 });
 

@@ -6,9 +6,15 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { ChatSession } from '@dealership/database';
-import type { ChatMessage, Locale, StartChatResponse } from '@dealership/types';
+import type {
+  ChatMessage,
+  Locale,
+  SendChatMessageResponse,
+  StartChatResponse,
+} from '@dealership/types';
 import { createHash, randomBytes } from 'node:crypto';
 import { apiError } from '../common/api-error.js';
+import { ConversationTurnService } from '../conversations/conversation-turn.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ChatRateLimiter } from './chat-rate-limiter.js';
 import { CUSTOMER_VISIBLE_ROLES, toChatMessage } from './chat-mapping.js';
@@ -33,6 +39,7 @@ export class ChatSessionService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly limiter: ChatRateLimiter,
+    private readonly turns: ConversationTurnService,
   ) {}
 
   async start(input: StartChatInput, meta: ChatRequestMeta): Promise<StartChatResponse> {
@@ -102,8 +109,8 @@ export class ChatSessionService {
     return rows.map(toChatMessage);
   }
 
-  /** Stores the visitor's message. The agents answer it (Stage 4.3, part 2). */
-  async send(session: ChatSession, input: SendChatMessageInput): Promise<ChatMessage> {
+  /** Stores the visitor's message, then lets the assistant answer it (unless staff have the conversation). */
+  async send(session: ChatSession, input: SendChatMessageInput): Promise<SendChatMessageResponse> {
     await this.limiter.assertMessageAllowed(session.id);
     const { dealershipId, conversationId } = session;
     const conversation = await this.prisma.conversation.findFirst({
@@ -126,6 +133,7 @@ export class ChatSessionService {
         data: { lastSeenAt: now, expiresAt: new Date(now.getTime() + SESSION_TTL_MS) },
       }),
     ]);
-    return toChatMessage(message);
+    const turn = await this.turns.respond(dealershipId, conversationId, input.content);
+    return { message: toChatMessage(message), ...turn };
   }
 }

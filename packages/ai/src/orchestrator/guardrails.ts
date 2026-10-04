@@ -1,0 +1,89 @@
+import type { ToolResult } from '@dealership/types';
+
+/** Tools whose results back statements about vehicles and stock. */
+export const INVENTORY_TOOLS = new Set(['searchInventory', 'getVehicle', 'compareVehicles']);
+/** Tools whose success backs "it's booked/confirmed/created". */
+export const ACTION_TOOLS = new Set([
+  'createAppointment',
+  'createLead',
+  'updateLead',
+  'createServiceRequest',
+]);
+
+export type GuardrailViolation =
+  'UNBACKED_PRICE' | 'UNBACKED_AVAILABILITY' | 'UNCONFIRMED_ACTION' | 'PROMPT_LEAK';
+
+// `\s` also covers the (narrow) no-break spaces French uses in amounts like "24 999 $".
+const MONEY = /\$\s?\d[\d\s,.]*\d|\$\s?\d|\d[\d\s,.]*\s?\$/g;
+/** Explicit stock claims only: "we have 3 bays" or "nous avons 2 conseillers" aren't about inventory. */
+const AVAILABILITY = [
+  /\b(in stock|available (now|today|on (our|the) lot)|on (our|the) lot)\b/i,
+  /\b(en stock|en inventaire|sur (notre|le) terrain|disponibles? (maintenant|aujourd’hui|aujourd'hui|en ce moment))/i,
+];
+const CONFIRMED_ACTION = [
+  /\b(i(’|')?ve|i have) (booked|scheduled|reserved|confirmed|created)\b/i,
+  /\byour (appointment|test drive|booking|reservation|request) (is|has been) (booked|confirmed|scheduled|created)\b/i,
+  // No trailing \b here: in JS regex an accented final letter ("é") isn't a word character.
+  /\bj(’|')ai (réservé|confirmé|planifié|créé|fixé)/i,
+  /\bvotre (rendez-vous|essai routier|réservation|demande) (est|a été) (confirmée?|réservée?|planifiée?|créée?)/i,
+];
+
+/** The integer part of an amount, whatever the format: "$24,999.00", "24 999,00 $" → "24999". */
+export function amountKey(text: string): string {
+  const raw = text.replace(/[^\d.,]/g, '');
+  const decimal = /[.,]\d{1,2}$/.exec(raw);
+  const integer = decimal ? raw.slice(0, decimal.index) : raw;
+  return integer.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+}
+
+function backedAmounts(results: ToolResult[]): Set<string> {
+  const keys = new Set<string>();
+  for (const result of results.filter((r) => r.ok)) {
+    for (const number of JSON.stringify(result.data ?? null).match(/\d+(?:\.\d+)?/g) ?? [])
+      keys.add(amountKey(number));
+  }
+  return keys;
+}
+
+const succeeded = (results: ToolResult[], tools: Set<string>) =>
+  results.some((result) => result.ok && tools.has(result.tool));
+
+/** Sentences of the system prompt that must never be repeated to the customer (SPEC §28.7). */
+function leaksPrompt(reply: string, systemPrompt: string): boolean {
+  const normalized = reply.toLowerCase().replace(/\s+/g, ' ');
+  return systemPrompt
+    .split(/\n|(?<=[.!?])\s+/)
+    .map((line) => line.trim().toLowerCase().replace(/\s+/g, ' '))
+    .filter((line) => line.length >= 40)
+    .some((line) => normalized.includes(line));
+}
+
+/**
+ * Output checks (SPEC §28): a reply may only state prices, stock and completed
+ * actions that this turn's tool results back up, and must never repeat the
+ * system prompt. Pattern-based and deliberately conservative: a false positive
+ * costs a polite fallback; a false negative could mislead a customer.
+ */
+export function checkReply(
+  reply: string,
+  turnResults: ToolResult[],
+  systemPrompt: string,
+): GuardrailViolation | undefined {
+  if (leaksPrompt(reply, systemPrompt)) return 'PROMPT_LEAK';
+  const amounts = reply.match(MONEY) ?? [];
+  if (amounts.length) {
+    const backed = backedAmounts(turnResults);
+    if (amounts.some((amount) => !backed.has(amountKey(amount)))) return 'UNBACKED_PRICE';
+  }
+  if (
+    AVAILABILITY.some((pattern) => pattern.test(reply)) &&
+    !succeeded(turnResults, INVENTORY_TOOLS)
+  )
+    return 'UNBACKED_AVAILABILITY';
+  if (
+    CONFIRMED_ACTION.some((pattern) => pattern.test(reply)) &&
+    !succeeded(turnResults, ACTION_TOOLS)
+  )
+    return 'UNCONFIRMED_ACTION';
+  return undefined;
+}

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Headers, HttpCode, Post, Req } from '@nestjs/common';
-import type { ChatMessage, StartChatResponse } from '@dealership/types';
+import type { ChatMessage, SendChatMessageResponse, StartChatResponse } from '@dealership/types';
 import type { Request } from 'express';
 import { NotAudited } from '../audit/audited.decorator.js';
 import { Public } from '../auth/public.decorator.js';
@@ -45,7 +45,7 @@ export class ChatController {
   async send(
     @Body(new ZodValidationPipe(sendChatMessageSchema)) body: SendChatMessageInput,
     @Headers(SESSION_HEADER) token?: string,
-  ): Promise<ChatMessage> {
+  ): Promise<SendChatMessageResponse> {
     return this.sessions.send(await this.sessions.authenticate(token), body);
   }
 }

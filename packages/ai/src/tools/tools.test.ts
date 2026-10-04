@@ -57,6 +57,7 @@ describe('tool definitions', () => {
     expect(definitions.map((d) => d.function.name)).toEqual([
       'getDealershipInfo',
       'searchKnowledge',
+      'requestHumanHandoff',
     ]);
     const search = definitions[1]!.function.parameters as Record<string, unknown>;
     expect(search).toMatchObject({

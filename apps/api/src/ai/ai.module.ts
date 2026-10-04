@@ -1,5 +1,15 @@
 import { Logger, Module } from '@nestjs/common';
-import { COMMON_TOOLS, ToolExecutor } from '@dealership/ai';
+import {
+  buildOrchestrator,
+  COMMON_TOOLS,
+  createChatModel,
+  createCheckpointer,
+  ToolExecutor,
+} from '@dealership/ai';
+import type { ApiEnv } from '@dealership/config/node';
+import type { AIModelSettings } from '@dealership/types';
+import type { BaseCheckpointSaver } from '@langchain/langgraph';
+import { API_ENV } from '../config/api-env.js';
 import { createAIRunRecorder, createToolCallRecorder } from '@dealership/database';
 import { DealershipsModule } from '../dealerships/dealerships.module.js';
 import { KnowledgeModule } from '../knowledge/knowledge.module.js';
@@ -7,10 +17,16 @@ import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AISettingsController } from './ai-settings.controller.js';
 import { AISettingsService } from './ai-settings.service.js';
-import { AI_RUN_RECORDER, TOOL_EXECUTOR } from './ai.tokens.js';
+import {
+  AI_RUN_RECORDER,
+  CHAT_MODEL_FACTORY,
+  CHECKPOINTER,
+  ORCHESTRATOR,
+  TOOL_EXECUTOR,
+} from './ai.tokens.js';
 import { ApiToolServices } from './tool-services.js';
 
-/** AI runtime pieces shared by the agents (Phase 4+): model settings and run recording. */
+/** AI runtime shared by the agents: model settings, tools, run recording, checkpoints and the orchestrator. */
 @Module({
   imports: [DealershipsModule, SchedulingModule, KnowledgeModule],
   controllers: [AISettingsController],
@@ -34,7 +50,30 @@ import { ApiToolServices } from './tool-services.js';
         });
       },
     },
+    {
+      provide: CHECKPOINTER,
+      inject: [API_ENV],
+      useFactory: (env: ApiEnv) => createCheckpointer(env.DATABASE_URL),
+    },
+    {
+      provide: ORCHESTRATOR,
+      inject: [CHECKPOINTER],
+      useFactory: (checkpointer: BaseCheckpointSaver) => buildOrchestrator(checkpointer),
+    },
+    {
+      provide: CHAT_MODEL_FACTORY,
+      inject: [AISettingsService],
+      useFactory: (settings: AISettingsService) => (model: AIModelSettings) =>
+        createChatModel(model, settings.providerKeys()),
+    },
   ],
-  exports: [AISettingsService, AI_RUN_RECORDER, TOOL_EXECUTOR],
+  exports: [
+    AISettingsService,
+    AI_RUN_RECORDER,
+    TOOL_EXECUTOR,
+    ORCHESTRATOR,
+    CHECKPOINTER,
+    CHAT_MODEL_FACTORY,
+  ],
 })
 export class AIModule {}
