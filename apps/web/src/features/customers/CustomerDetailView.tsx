@@ -8,9 +8,14 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { QueryState } from '@/components/ui/QueryState';
 import uiStyles from '@/components/ui/ui.module.scss';
 import { useApiQuery } from '@/hooks/useApiQuery';
+import { useCan } from '@/hooks/useCan';
 import { useFormat } from '@/hooks/useFormat';
 import { Link } from '@/i18n/navigation';
 import { personName, vehicleName } from '@/lib/format';
+import { CustomerAppointments } from './CustomerAppointments';
+import { CustomerForm } from './CustomerForm';
+import { CustomerLeads } from './CustomerLeads';
+import { CustomerService } from './CustomerService';
 
 export function CustomerDetailView({ id }: { id: string }) {
   const t = useTranslations('Customers');
@@ -18,6 +23,10 @@ export function CustomerDetailView({ id }: { id: string }) {
   const tLocale = useTranslations('Enums.Locale');
   const format = useFormat();
   const query = useApiQuery<CustomerDetail>(`/customers/${encodeURIComponent(id)}`);
+  const canManage = useCan('customers:manage');
+  const canReadLeads = useCan('leads:read');
+  const canReadAppointments = useCan('appointments:read');
+  const canReadService = useCan('service:read');
 
   const vehicleColumns: Column<CustomerVehicle>[] = [
     { key: 'vehicle', header: t('vehicles'), render: (v) => vehicleName(v) },
@@ -41,6 +50,12 @@ export function CustomerDetailView({ id }: { id: string }) {
               ]}
             />
           </section>
+          {canManage && (
+            <details className={uiStyles.card}>
+              <summary>{t('edit')}</summary>
+              <CustomerForm customer={c} />
+            </details>
+          )}
           <section className={uiStyles.card}>
             <h2>{t('vehicles')}</h2>
             {c.vehicles.length ? (
@@ -49,6 +64,9 @@ export function CustomerDetailView({ id }: { id: string }) {
               <p className={uiStyles.muted}>{t('noVehicles')}</p>
             )}
           </section>
+          {canReadLeads && <CustomerLeads customerId={c.id} />}
+          {canReadAppointments && <CustomerAppointments customer={c} />}
+          {canReadService && <CustomerService customer={c} />}
         </>
       )}
     </QueryState>

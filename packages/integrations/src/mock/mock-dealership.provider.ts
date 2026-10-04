@@ -1,7 +1,8 @@
-import { normalizePhone } from '@dealership/config';
+import { canRecordAppointmentOutcome, normalizePhone } from '@dealership/config';
 import type { PrismaClient, Prisma } from '@dealership/database';
 import type {
   Appointment,
+  AppointmentOutcome,
   AppointmentSearch,
   AppointmentSlot,
   CreateAppointmentRequest,
@@ -160,6 +161,24 @@ export class MockDealershipProvider implements DealershipProvider {
       });
     });
     return toAppointment(row);
+  }
+
+  async recordAppointmentOutcome(
+    appointmentId: string,
+    outcome: AppointmentOutcome,
+  ): Promise<Appointment> {
+    const appointment = await this.db.appointment.findFirst({
+      where: { id: appointmentId, dealershipId: this.dealershipId },
+    });
+    if (!appointment) throw notFound('Appointment');
+    if (!canRecordAppointmentOutcome(appointment.status, outcome))
+      throw new DealershipProviderError(
+        'CONFLICT',
+        `A ${appointment.status} appointment can't become ${outcome}`,
+      );
+    return toAppointment(
+      await this.db.appointment.update({ where: { id: appointmentId }, data: { status: outcome } }),
+    );
   }
 
   async cancelAppointment(appointmentId: string, reason?: string): Promise<Appointment> {

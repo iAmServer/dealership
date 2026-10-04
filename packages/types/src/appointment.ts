@@ -2,6 +2,9 @@ export type AppointmentType = 'SALES_VISIT' | 'TEST_DRIVE' | 'SERVICE';
 
 export type AppointmentStatus = 'SCHEDULED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
 
+/** Status changes staff record after booking. Cancelling has its own action, with a reason. */
+export type AppointmentOutcome = Extract<AppointmentStatus, 'CONFIRMED' | 'COMPLETED' | 'NO_SHOW'>;
+
 export interface Appointment {
   id: string;
   dealershipId: string;

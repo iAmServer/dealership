@@ -11,6 +11,7 @@ import { useApiQuery } from '@/hooks/useApiQuery';
 import { useFormat } from '@/hooks/useFormat';
 import { Link } from '@/i18n/navigation';
 import { APPOINTMENT_STATUS_TONE, personName, vehicleName } from '@/lib/format';
+import { AppointmentActions } from './AppointmentActions';
 
 export function AppointmentDetailView({ id }: { id: string }) {
   const t = useTranslations('Appointments');
@@ -50,6 +51,7 @@ export function AppointmentDetailView({ id }: { id: string }) {
               ]}
             />
           </section>
+          <AppointmentActions appointment={a} />
         </>
       )}
     </QueryState>

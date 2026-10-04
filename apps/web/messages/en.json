@@ -123,7 +123,23 @@
     "vehicles": "Vehicles",
     "noVehicles": "No vehicles on file.",
     "vin": "VIN",
-    "mileage": "Mileage"
+    "mileage": "Mileage",
+    "newCustomer": "New customer",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "create": "Create customer",
+    "edit": "Edit contact details",
+    "save": "Save",
+    "saved": "Saved.",
+    "leads": "Leads",
+    "appointments": "Appointments",
+    "serviceRequests": "Service requests",
+    "serviceHistory": "Service history",
+    "noAppointments": "No appointments.",
+    "noServiceRequests": "No service requests.",
+    "noServiceHistory": "No completed service on file.",
+    "bookAppointment": "Book an appointment",
+    "newServiceRequest": "New service request"
   },
   "Leads": {
     "title": "Leads",
@@ -134,7 +150,24 @@
     "source": "Source",
     "assignedTo": "Assigned to",
     "unassigned": "Unassigned",
-    "notes": "Notes"
+    "notes": "Notes",
+    "actions": "Manage lead",
+    "changeStatus": "Move to",
+    "assignTo": "Assign to",
+    "assignToMe": "Assign to me",
+    "unassignMe": "Release",
+    "addNote": "Add a note",
+    "note": "Note",
+    "save": "Save",
+    "activity": "History",
+    "noActivity": "No history yet.",
+    "byAI": "Assistant",
+    "bySystem": "System",
+    "newLead": "New lead",
+    "create": "Create lead",
+    "mine": "Assigned to me",
+    "noLeads": "No leads yet.",
+    "finalStatus": "This lead is closed."
   },
   "Conversations": {
     "title": "Conversations",
@@ -196,7 +229,45 @@
     "vehicle": "Vehicle",
     "status": "Status",
     "assignedTo": "Assigned to",
-    "notes": "Notes"
+    "notes": "Notes",
+    "actions": "Manage appointment",
+    "confirm": "Mark confirmed",
+    "complete": "Mark completed",
+    "noShow": "Mark no-show",
+    "reschedule": "Reschedule",
+    "cancel": "Cancel appointment",
+    "cancelReason": "Reason (optional)",
+    "date": "Date",
+    "slot": "Available time",
+    "noSlots": "No open times that day.",
+    "pickSlot": "Choose a time",
+    "book": "Book",
+    "customerVehicle": "Customer vehicle",
+    "inventoryVehicle": "Vehicle to test drive",
+    "duration": "Length",
+    "final": "This appointment is closed."
+  },
+  "Service": {
+    "title": "Service",
+    "requests": "Service requests",
+    "history": "Service history",
+    "customer": "Customer",
+    "vehicle": "Vehicle",
+    "status": "Status",
+    "category": "Category",
+    "description": "Description",
+    "created": "Created",
+    "updated": "Updated",
+    "symptoms": "Collected by the assistant",
+    "changeStatus": "Move to",
+    "actions": "Manage request",
+    "save": "Save",
+    "create": "Create request",
+    "final": "This request is closed.",
+    "date": "Date",
+    "mileage": "Mileage",
+    "work": "Work performed",
+    "cost": "Total"
   },
   "Knowledge": {
     "title": "Knowledge",
@@ -403,6 +474,20 @@
       "SERVICE": "Service",
       "RECEPTION": "Reception",
       "FINANCE": "Finance"
+    },
+    "ServiceRequestStatus": {
+      "OPEN": "Open",
+      "IN_PROGRESS": "In progress",
+      "AWAITING_CUSTOMER": "Waiting for the customer",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled"
+    },
+    "LeadActivityType": {
+      "CREATED": "Created",
+      "STATUS_CHANGED": "Status changed",
+      "ASSIGNED": "Assigned",
+      "VEHICLE_CHANGED": "Vehicle changed",
+      "NOTE_ADDED": "Note"
     }
   }
 }
