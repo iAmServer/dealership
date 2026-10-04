@@ -41,6 +41,8 @@
     "UNSUPPORTED_FILE": "Ce type de fichier n'est pas pris en charge ici. Utilisez un fichier PDF, Word (.docx) ou texte.",
     "KNOWLEDGE_UNAVAILABLE": "La base de connaissances est indisponible pour le moment. Réessayez plus tard.",
     "AI_PROVIDER_UNAVAILABLE": "Ce fournisseur d'IA n'est pas encore offert sur la plateforme. Choisissez-en un autre.",
+    "AI_KEY_INVALID": "Le fournisseur a refusé cette clé d'API. Vérifiez-la et réessayez.",
+    "SECRETS_UNAVAILABLE": "Les clés d'API ne peuvent pas encore être enregistrées sur cette plateforme. Communiquez avec l'administrateur de la plateforme.",
     "CHAT_SESSION_INVALID": "Cette conversation a expiré. Commencez-en une nouvelle.",
     "CONVERSATION_CLOSED": "Cette conversation est fermée."
   },
@@ -366,7 +368,13 @@
     "daily": "Jour par jour",
     "date": "Date",
     "conversations": "Conversations",
-    "leads": "Prospects"
+    "leads": "Prospects",
+    "usageByProvider": "Utilisation par fournisseur",
+    "provider": "Fournisseur",
+    "billedTo": "Facturé à",
+    "billedDealership": "Votre concession (votre clé)",
+    "billedPlatform": "Plateforme",
+    "noUsage": "Aucune exécution de l'assistant pendant cette période."
   },
   "Settings": {
     "title": "Paramètres",
@@ -419,7 +427,24 @@
     "keyloop": "Keyloop",
     "keyloopOff": "Désactivé : sera activé une fois l’accès et la documentation de Keyloop confirmés.",
     "keyloopOn": "Activé",
-    "integrationProvider": "Système du concessionnaire"
+    "integrationProvider": "Système du concessionnaire",
+    "keysTitle": "Clés d'API",
+    "keysHint": "Entrez votre propre clé d'API pour un fournisseur afin de l'utiliser au lieu de celle de la plateforme; l'utilisation est alors facturée à votre compte chez ce fournisseur. Les clés sont chiffrées et ne peuvent plus être affichées après l'enregistrement.",
+    "keysUnavailable": "Les clés d'API ne peuvent pas encore être enregistrées sur cette plateforme.",
+    "platformKeysOff": "Sur cette plateforme, les fournisseurs sans votre propre clé ne peuvent pas être utilisés.",
+    "noKey": "Aucune clé : non disponible.",
+    "usingPlatformKey": "Utilise la clé de la plateforme.",
+    "keyEnding": "Clé se terminant par {last4}",
+    "keyVerified": "vérifiée le {date}",
+    "newKey": "Clé d'API",
+    "replaceKey": "Remplacer la clé",
+    "saveKey": "Enregistrer la clé",
+    "removeKey": "Retirer la clé",
+    "keyStatus": {
+      "ACTIVE": "Active",
+      "UNVERIFIED": "Non vérifiée",
+      "INVALID": "Refusée"
+    }
   },
   "ChatDemo": {
     "badge": "Données de démonstration",

@@ -7,6 +7,7 @@ import { QueryState } from '@/components/ui/QueryState';
 import { useApiQuery } from '@/hooks/useApiQuery';
 import { useCan } from '@/hooks/useCan';
 import { AgentModelsForm } from './AgentModelsForm';
+import { AIKeysSettings } from './AIKeysSettings';
 import { AISettingsForm } from './AISettingsForm';
 import { BackupModelForm } from './BackupModelForm';
 import { EscalationSettingsForm } from './EscalationSettingsForm';
@@ -26,6 +27,7 @@ export function SettingsView() {
             <AISettingsForm data={data} />
             <BackupModelForm data={data} />
             <AgentModelsForm data={data} />
+            <AIKeysSettings data={data} />
           </>
         )}
       </QueryState>

@@ -21,6 +21,10 @@ export type ApiErrorCode =
   | 'KNOWLEDGE_UNAVAILABLE'
   /** The chosen AI provider has no API key on this platform. */
   | 'AI_PROVIDER_UNAVAILABLE'
+  /** The provider rejected a dealership's API key when it was saved. */
+  | 'AI_KEY_INVALID'
+  /** Secrets can't be stored: the platform has no master key configured. */
+  | 'SECRETS_UNAVAILABLE'
   /** The request conflicts with existing data, e.g. a duplicate VIN or a booked slot. */
   | 'CONFLICT'
   /** The web-chat session token is missing, unknown or expired; start a new chat. */

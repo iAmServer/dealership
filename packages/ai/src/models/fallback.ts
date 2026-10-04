@@ -36,8 +36,8 @@ function statusOf(error: Record<string, unknown>): number | undefined {
 
 /**
  * Whether a failed call should go to the backup model, and why (Stage 8.5).
- * Outages, rate limits, timeouts, connection errors and a missing key do; a 4xx
- * validation error or a model's own refusal doesn't (`undefined`).
+ * Outages, rate limits, timeouts, connection errors and a missing or rejected key
+ * do; a 4xx validation error or a model's own refusal doesn't (`undefined`).
  */
 export function fallbackReason(error: unknown): ModelFallbackReason | undefined {
   if (error instanceof AINotConfiguredError) return 'MISSING_KEY';
@@ -47,6 +47,8 @@ export function fallbackReason(error: unknown): ModelFallbackReason | undefined 
   if (status === 429) return 'RATE_LIMITED';
   if (status === 408 || status === 504) return 'TIMEOUT';
   if (status !== undefined && status >= 500) return 'PROVIDER_ERROR';
+  // A revoked or wrong key (e.g. a dealership's own, Stage 8.6): the backup has its own.
+  if (status === 401 || status === 403) return 'KEY_REJECTED';
   if (status !== undefined) return undefined;
   const name = String(e.name ?? '');
   const message = String(e.message ?? '');
@@ -104,14 +106,17 @@ export interface FallbackModelOptions {
   agent: AgentName;
   /** The chosen model, or the reason it can't be built (no key). */
   primary: ChatRunnable | AINotConfiguredError;
-  backup: ChatRunnable;
+  /** Without one, failures surface as before; `onPrimaryFailure` still hears them. */
+  backup?: ChatRunnable;
   /** `provider:model` of each, for the event. */
   primaryRef: string;
-  backupRef: string;
+  backupRef?: string;
   breaker: ModelCircuitBreaker;
   /** Usually `dealershipId:provider`. */
   breakerKey: string;
   onFallback?: (fallback: ModelFallback) => Promise<void> | void;
+  /** A primary call failed for a fallback reason, e.g. a revoked key to mark (Stage 8.6). */
+  onPrimaryFailure?: (reason: ModelFallbackReason) => Promise<void> | void;
 }
 
 /**
@@ -138,7 +143,7 @@ export class FallbackChatModel extends BaseChatModel {
     return new FallbackChatModel({
       ...this.options,
       primary: primary instanceof AINotConfiguredError ? primary : bind(primary),
-      backup: bind(backup),
+      backup: backup && bind(backup),
     });
   }
 
@@ -146,26 +151,38 @@ export class FallbackChatModel extends BaseChatModel {
     messages: BaseMessage[],
     options: this['ParsedCallOptions'],
   ): Promise<ChatResult> {
-    const { primary, breaker, breakerKey } = this.options;
+    const { agent, primaryRef, backup, backupRef, onFallback } = this.options;
     const call = { signal: options.signal };
-    let reason: ModelFallbackReason;
-    if (primary instanceof AINotConfiguredError) reason = 'MISSING_KEY';
-    else if (breaker.isOpen(breakerKey)) reason = 'CIRCUIT_OPEN';
-    else {
-      try {
-        const message = await primary.invoke(messages, call);
-        breaker.recordSuccess(breakerKey);
-        return result(message);
-      } catch (error) {
-        const why = fallbackReason(error);
-        if (!why) throw error;
-        breaker.recordFailure(breakerKey);
-        reason = why;
-      }
+    const answer = await this.tryPrimary(messages, call, !!backup);
+    if (!('reason' in answer)) return result(answer.message);
+    await onFallback?.({ agent, reason: answer.reason, from: primaryRef, to: backupRef ?? '' });
+    return result(await backup!.invoke(messages, call));
+  }
+
+  /** The primary's answer, or why the backup should answer instead (only when there is one). */
+  private async tryPrimary(
+    messages: BaseMessage[],
+    call: { signal?: AbortSignal },
+    hasBackup: boolean,
+  ): Promise<{ message: AIMessage | AIMessageChunk } | { reason: ModelFallbackReason }> {
+    const { primary, breaker, breakerKey, onPrimaryFailure } = this.options;
+    if (primary instanceof AINotConfiguredError) {
+      if (!hasBackup) throw primary;
+      return { reason: 'MISSING_KEY' };
     }
-    const { agent, primaryRef, backupRef, onFallback } = this.options;
-    await onFallback?.({ agent, reason, from: primaryRef, to: backupRef });
-    return result(await this.options.backup.invoke(messages, call));
+    if (hasBackup && breaker.isOpen(breakerKey)) return { reason: 'CIRCUIT_OPEN' };
+    try {
+      const message = await primary.invoke(messages, call);
+      breaker.recordSuccess(breakerKey);
+      return { message };
+    } catch (error) {
+      const reason = fallbackReason(error);
+      if (!reason) throw error;
+      breaker.recordFailure(breakerKey);
+      await onPrimaryFailure?.(reason);
+      if (!hasBackup) throw error;
+      return { reason };
+    }
   }
 }
 
