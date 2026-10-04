@@ -23,7 +23,8 @@
     "knowledge:seed": "pnpm build:packages && pnpm --filter @dealership/worker knowledge:seed",
     "db:deploy": "pnpm --filter @dealership/database migrate:deploy",
     "db:reset": "pnpm --filter @dealership/database migrate:reset",
-    "db:studio": "pnpm --filter @dealership/database studio"
+    "db:studio": "pnpm --filter @dealership/database studio",
+    "build:widget": "pnpm --filter @dealership/web build:widget"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

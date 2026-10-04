@@ -1,15 +1,3 @@
-/*
- * Dealership AI web-chat widget (Stage 4.3).
- *
- *   <script src="https://app.example.com/widget.js"
- *           data-widget-key="wk_…"            (required)
- *           data-api-url="https://api.example.com"  (default: this script's origin + /api)
- *           data-locale="fr-CA"               (default: the browser language)
- *           async></script>
- *
- * No dependencies, rendered in a shadow root so the host site's CSS can't break it.
- * Replies stream over a WebSocket; if that fails, messages go over HTTP.
- */
 (function () {
   'use strict';
   const script = document.currentScript;
@@ -34,9 +22,9 @@
       tool: 'Checking our information…',
       handedOff: 'A member of our team will follow up here.',
       error: 'Something went wrong. Please try again.',
-      rateLimited: 'You’re sending messages too quickly. Please wait a moment.',
+      rateLimited: "You're sending messages too quickly. Please wait a moment.",
       expired: 'This chat has expired. Send a message to start a new one.',
-      unavailable: 'Chat isn’t available right now.',
+      unavailable: "Chat isn't available right now.",
       you: 'You',
       assistant: 'Assistant',
       staff: 'Team member',
@@ -55,10 +43,10 @@
       error: 'Une erreur est survenue. Veuillez réessayer.',
       rateLimited: 'Vous envoyez des messages trop rapidement. Veuillez patienter un instant.',
       expired: 'Cette conversation a expiré. Envoyez un message pour en commencer une nouvelle.',
-      unavailable: 'Le clavardage n’est pas disponible pour le moment.',
+      unavailable: "Le clavardage n'est pas disponible pour le moment.",
       you: 'Vous',
       assistant: 'Assistant',
-      staff: 'Membre de l’équipe',
+      staff: "Membre de l'équipe",
     },
   };
   const ERROR_STRING = {

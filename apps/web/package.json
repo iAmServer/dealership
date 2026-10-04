@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --port 3000",
-    "build": "next build",
+    "build:widget": "tsx scripts/build-widget.ts",
+    "build": "npm run build:widget && next build",
     "start": "next start --port 3000",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
@@ -19,7 +20,8 @@
     "next-intl": "^4.14.9",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "zustand": "^5.0.15"
+    "zustand": "^5.0.15",
+    "esbuild": "^0.19.4"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",
