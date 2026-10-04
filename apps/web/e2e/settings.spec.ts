@@ -42,6 +42,19 @@ test.describe('AI assistant settings', () => {
     await expect(page.getByText('Answers from the backup model')).toBeVisible();
   });
 
+  test('API keys show per provider, as password fields, never a stored key', async ({ page }) => {
+    await signIn(page, USERS.admin);
+    await page.goto('/en/settings');
+    const keys = page.getByRole('region', { name: 'API keys' });
+    for (const provider of ['OpenAI', 'Anthropic (Claude)', 'Groq', 'Google (Gemini)', 'Mistral']) {
+      const row = keys.getByRole('group', { name: provider, exact: true });
+      await expect(row.getByLabel('API key')).toHaveAttribute('type', 'password');
+      await expect(row.getByRole('button', { name: 'Save key' })).toBeVisible();
+    }
+    await page.getByRole('link', { name: 'AI activity', exact: true }).click();
+    await expect(page.getByRole('table', { name: 'Usage by provider' })).toBeVisible();
+  });
+
   test('the page is in French for a French-speaking admin', async ({ page }) => {
     await signIn(page, USERS.admin, 'fr');
     await page.goto('/fr/settings');

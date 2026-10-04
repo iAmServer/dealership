@@ -7,8 +7,9 @@ import {
   createCheckpointer,
   ToolExecutor,
 } from '@dealership/ai';
-import type { ApiEnv } from '@dealership/config/node';
+import { EnvKeyring, SecretBox, type ApiEnv } from '@dealership/config/node';
 import type { AIModelSettings } from '@dealership/types';
+import type { AIProviderKeys } from '@dealership/ai';
 import type { BaseCheckpointSaver } from '@langchain/langgraph';
 import { API_ENV } from '../config/api-env.js';
 import { createAIRunRecorder, createToolCallRecorder } from '@dealership/database';
@@ -21,14 +22,19 @@ import { KnowledgeModule } from '../knowledge/knowledge.module.js';
 import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { ServiceModule } from '../service/service.module.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { checkAIKey } from './ai-key-check.js';
+import { AIKeysController } from './ai-keys.controller.js';
+import { AIKeysService } from './ai-keys.service.js';
 import { AISettingsController } from './ai-settings.controller.js';
 import { AISettingsService } from './ai-settings.service.js';
 import {
+  AI_KEY_VERIFIER,
   AI_RUN_RECORDER,
   CHAT_MODEL_FACTORY,
   CHECKPOINTER,
   MODEL_BREAKER,
   ORCHESTRATOR,
+  SECRET_BOX,
   TOOL_EXECUTOR,
 } from './ai.tokens.js';
 import { AppointmentToolsService } from './appointment-tools.service.js';
@@ -48,9 +54,22 @@ import { ApiToolServices } from './tool-services.js';
     AppointmentsModule,
     ServiceModule,
   ],
-  controllers: [AISettingsController],
+  controllers: [AISettingsController, AIKeysController],
   providers: [
     AISettingsService,
+    AIKeysService,
+    {
+      provide: SECRET_BOX,
+      inject: [API_ENV],
+      useFactory: (env: ApiEnv) => {
+        if (env.SECRETS_MASTER_KEYS)
+          return new SecretBox(new EnvKeyring(env.SECRETS_MASTER_KEYS, env.SECRETS_ACTIVE_KEY_ID));
+        if (env.NODE_ENV === 'production')
+          new Logger('Secrets').warn('SECRETS_MASTER_KEYS is not set; dealership API keys are off');
+        return null;
+      },
+    },
+    { provide: AI_KEY_VERIFIER, useValue: checkAIKey },
     {
       provide: AI_RUN_RECORDER,
       inject: [PrismaService],
@@ -84,14 +103,13 @@ import { ApiToolServices } from './tool-services.js';
     },
     {
       provide: CHAT_MODEL_FACTORY,
-      inject: [AISettingsService],
-      useFactory: (settings: AISettingsService) => (model: AIModelSettings) =>
-        createChatModel(model, settings.providerKeys()),
+      useValue: (model: AIModelSettings, keys: AIProviderKeys) => createChatModel(model, keys),
     },
     { provide: MODEL_BREAKER, useFactory: () => new ModelCircuitBreaker() },
   ],
   exports: [
     AISettingsService,
+    AIKeysService,
     AI_RUN_RECORDER,
     TOOL_EXECUTOR,
     ORCHESTRATOR,

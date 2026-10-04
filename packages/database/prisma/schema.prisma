@@ -214,6 +214,7 @@ model Dealership {
   knowledgeSources        KnowledgeSource[]
   crawlRuns               CrawlRun[]
   aiSettings              AISettings?
+  aiKeys                  DealershipAIKey[]
   chatWidget              ChatWidget?
   chatSessions            ChatSession[]
   documents               Document[]
@@ -808,6 +809,39 @@ model AISettings {
   updatedAt       DateTime @updatedAt
 
   dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+}
+
+enum AIKeyStatus {
+  /// The provider accepted it when saved, and hasn't rejected it since.
+  ACTIVE
+  /// Saved while the provider couldn't be reached to check it; used like ACTIVE.
+  UNVERIFIED
+  /// The provider rejected it (revoked or wrong); not used until replaced.
+  INVALID
+}
+
+/// A dealership's own API key for one provider (Stage 8.6, ADR-0008). Used instead of the platform's.
+/// The key is envelope-encrypted (AES-256-GCM, bound to dealership and provider) and never readable back.
+model DealershipAIKey {
+  id             String      @id @default(cuid())
+  dealershipId   String
+  /// 'openai' | 'anthropic' | 'groq' | 'google' | 'mistral' (AI_PROVIDERS, @dealership/config).
+  provider       String
+  /// `SecretBox` envelope: never returned by the API, logged or audited.
+  ciphertext     String
+  /// The master key that wraps this record's data key, so keys can be rotated.
+  keyId          String
+  last4          String
+  status         AIKeyStatus
+  lastVerifiedAt DateTime?
+  updatedById    String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+
+  @@unique([dealershipId, provider])
+  @@index([keyId])
 }
 
 /// The web-chat widget a dealership embeds on its site (Stage 4.3). The key is public; origins limit where it works.
