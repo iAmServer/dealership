@@ -41,6 +41,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@date-fns/tz':
+        specifier: ^1.5.0
+        version: 1.5.0
       '@dealership/ai':
         specifier: workspace:*
         version: link:../../packages/ai
@@ -89,6 +92,9 @@ importers:
       cookie-parser:
         specifier: ^1.4.7
         version: 1.4.7
+      date-fns:
+        specifier: ^4.4.0
+        version: 4.4.0
       dotenv:
         specifier: ^17.0.0
         version: 17.4.2
@@ -147,6 +153,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@date-fns/tz':
+        specifier: ^1.5.0
+        version: 1.5.0
       '@dealership/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -156,6 +165,9 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.104.1
         version: 5.104.1(react@19.3.0)
+      date-fns:
+        specifier: ^4.4.0
+        version: 4.4.0
       esbuild:
         specifier: ^0.19.4
         version: 0.19.12
@@ -196,6 +208,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@date-fns/tz':
+        specifier: ^1.5.0
+        version: 1.5.0
       '@dealership/ai':
         specifier: workspace:*
         version: link:../../packages/ai
@@ -214,6 +229,9 @@ importers:
       bullmq:
         specifier: ^6.3.11
         version: 6.3.11(ioredis@6.0.0)(pg@8.23.1)
+      date-fns:
+        specifier: ^4.4.0
+        version: 4.4.0
       ioredis:
         specifier: ^6.0.0
         version: 6.0.0
@@ -236,6 +254,9 @@ importers:
 
   packages/ai:
     dependencies:
+      '@date-fns/tz':
+        specifier: ^1.5.0
+        version: 1.5.0
       '@dealership/config':
         specifier: workspace:*
         version: link:../config
@@ -272,6 +293,9 @@ importers:
       '@pinecone-database/pinecone':
         specifier: ^9.0.0
         version: 9.0.0
+      date-fns:
+        specifier: ^4.4.0
+        version: 4.4.0
       linkedom:
         specifier: ^0.18.13
         version: 0.18.13
@@ -300,9 +324,15 @@ importers:
 
   packages/config:
     dependencies:
+      '@date-fns/tz':
+        specifier: ^1.5.0
+        version: 1.5.0
       '@dealership/types':
         specifier: workspace:*
         version: link:../types
+      date-fns:
+        specifier: ^4.4.0
+        version: 4.4.0
       zod:
         specifier: ^4.6.5
         version: 4.6.5
@@ -316,6 +346,9 @@ importers:
 
   packages/database:
     dependencies:
+      '@date-fns/tz':
+        specifier: ^1.5.0
+        version: 1.5.0
       '@dealership/config':
         specifier: workspace:*
         version: link:../config
@@ -328,6 +361,9 @@ importers:
       '@prisma/client':
         specifier: ~7.10.0
         version: 7.10.0(prisma@7.10.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@6.0.3))(typescript@6.0.3)
+      date-fns:
+        specifier: ^4.4.0
+        version: 4.4.0
     devDependencies:
       '@faker-js/faker':
         specifier: ^10.6.0
@@ -353,6 +389,9 @@ importers:
 
   packages/integrations:
     dependencies:
+      '@date-fns/tz':
+        specifier: ^1.5.0
+        version: 1.5.0
       '@dealership/config':
         specifier: workspace:*
         version: link:../config
@@ -362,6 +401,9 @@ importers:
       '@dealership/types':
         specifier: workspace:*
         version: link:../types
+      date-fns:
+        specifier: ^4.4.0
+        version: 4.4.0
     devDependencies:
       dotenv:
         specifier: ^17.0.0
@@ -488,6 +530,9 @@ packages:
   '@colors/colors@1.5.0':
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
     engines: {node: '>=0.1.90'}
+
+  '@date-fns/tz@1.5.0':
+    resolution: {integrity: sha512-lwYN/vDPeNRULcepoE/LO2Pgx+7/RV+S9ARfbc9lr2DtGkOD7pAiruHvbR1RX3Qyf6ja47EWJDMsNK5vK08DJg==}
 
   '@electric-sql/pglite-socket@0.1.3':
     resolution: {integrity: sha512-LAciWM0M1dCL8hlsxu2venbVZcdxema0BtDfpWYVqr+Y468UADw0pFWidhKw1M8sfJ8rdLT71tjMmnirf/IZRQ==}
@@ -2827,6 +2872,9 @@ packages:
   data-view-byte-offset@1.0.1:
     resolution: {integrity: sha512-BS8PfmtDGnrgYdOonGZQdLZslWIeCGFP9tpan0hi1Co2Zr2NKADsvGYA8XxuG/4UWgJ6Cjtv+YJnB6MM69QGlQ==}
     engines: {node: '>= 0.4'}
+
+  date-fns@4.4.0:
+    resolution: {integrity: sha512-+1UMbeh68lH1SegH83CGWwpb6OHHbpSgr3+s5Eww5M4CAgswBpoWS0AjTOfEJ33HiYKz1hdj/KTFprzXHmq/6w==}
 
   debug@3.2.7:
     resolution: {integrity: sha512-CFjzYYAi4ThfiQvizrFQevTTXHtnCqWfe7x1AhgEscTz6ZbLbfoLRLPugTQyBth6f8ZERVUSyWHFD/7Wu4t1XQ==}
@@ -5295,6 +5343,8 @@ snapshots:
   '@colors/colors@1.5.0':
     optional: true
 
+  '@date-fns/tz@1.5.0': {}
+
   '@electric-sql/pglite-socket@0.1.3(@electric-sql/pglite@0.4.3)':
     dependencies:
       '@electric-sql/pglite': 0.4.3
@@ -7373,6 +7423,8 @@ snapshots:
       call-bound: 1.0.4
       es-errors: 1.3.0
       is-data-view: 1.0.2
+
+  date-fns@4.4.0: {}
 
   debug@3.2.7:
     dependencies:

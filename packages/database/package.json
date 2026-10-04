@@ -22,10 +22,12 @@
     "seed": "prisma db seed"
   },
   "dependencies": {
+    "@date-fns/tz": "^1.5.0",
     "@dealership/config": "workspace:*",
     "@dealership/types": "workspace:*",
     "@prisma/adapter-pg": "~7.10.0",
-    "@prisma/client": "~7.10.0"
+    "@prisma/client": "~7.10.0",
+    "date-fns": "^4.4.0"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",

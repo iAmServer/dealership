@@ -6,6 +6,7 @@ import type { CrawlIssue, KnowledgeIndexingJob, WebsiteCrawlJob } from '@dealers
 import { randomUUID } from 'node:crypto';
 import type { CrawlerFetcher } from './crawler/playwright-fetcher.js';
 import type { KnowledgeDeps } from './deps.js';
+import { subHours } from 'date-fns';
 
 export interface CrawlDeps extends KnowledgeDeps {
   enqueueIndexing: (job: KnowledgeIndexingJob) => Promise<void>;
@@ -36,7 +37,7 @@ interface Tally {
 
 const MAX_ISSUES = 50;
 /** A RUNNING crawl older than this was abandoned by a crashed worker. */
-const STALE_RUN_MS = 2 * 60 * 60 * 1000;
+const STALE_RUN_HOURS = 2;
 
 /**
  * Crawls a WEBSITE source (SPEC §23): stores each page's readable text as an
@@ -96,7 +97,7 @@ export async function crawlSource(
 }
 
 async function isAlreadyRunning(deps: CrawlDeps, dealershipId: string, sourceId: string) {
-  const staleBefore = new Date(Date.now() - STALE_RUN_MS);
+  const staleBefore = subHours(new Date(), STALE_RUN_HOURS);
   await deps.prisma.crawlRun.updateMany({
     where: {
       dealershipId,

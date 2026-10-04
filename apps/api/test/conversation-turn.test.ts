@@ -215,7 +215,7 @@ describe('assistant replies through the web chat (integration — needs PostgreS
         agentModels: {
           SALES: { provider: 'anthropic', model: 'claude-haiku-4-5' },
           // No platform key for Groq: this override is ignored.
-          RECEPTION: { provider: 'groq', model: 'llama-3.3-70b-versatile' },
+          RECEPTION: { provider: 'groq', model: 'openai/gpt-oss-20b' },
         },
       },
     });

@@ -1,4 +1,5 @@
-import { zonedInstant } from '@dealership/integrations';
+import { addDays, localDate, zonedTime } from '@dealership/config';
+import { getISODay, parseISO } from 'date-fns';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -22,32 +23,9 @@ const id = (name: string) => `${name}-${runId}`;
 
 /** The next given ISO weekday at least a week ahead, at a local time, as an ISO instant. */
 function upcoming(isoWeekday: number, hour: number, minute = 0): string {
-  const base = new Date(Date.now() + 8 * 24 * 3600_000);
-  for (let offset = 0; offset < 7; offset++) {
-    const day = new Date(base.getTime() + offset * 24 * 3600_000);
-    const parts = Object.fromEntries(
-      new Intl.DateTimeFormat('en-US', {
-        timeZone: TZ,
-        year: 'numeric',
-        month: 'numeric',
-        day: 'numeric',
-        weekday: 'short',
-      })
-        .formatToParts(day)
-        .map((p) => [p.type, p.value]),
-    );
-    if (
-      ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(parts.weekday!) + 1 ===
-      isoWeekday
-    ) {
-      return zonedInstant(
-        { year: +parts.year!, month: +parts.month!, day: +parts.day! },
-        hour * 60 + minute,
-        TZ,
-      ).toISOString();
-    }
-  }
-  throw new Error('unreachable');
+  const start = addDays(localDate(new Date(), TZ), 8);
+  const offset = (isoWeekday - getISODay(parseISO(start)) + 7) % 7;
+  return zonedTime(addDays(start, offset), hour * 60 + minute, TZ).toISOString();
 }
 
 let app: INestApplication;

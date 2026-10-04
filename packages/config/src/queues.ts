@@ -1,3 +1,5 @@
+import { milliseconds } from 'date-fns';
+
 /** BullMQ queue names (SPEC §30). */
 export const QUEUES = {
   knowledgeIndexing: 'knowledge-indexing',
@@ -7,7 +9,7 @@ export const QUEUES = {
 } as const;
 
 /** Daily metrics are rolled up this often (today's and yesterday's rows are rewritten). */
-export const ANALYTICS_ROLLUP_EVERY_MS = 15 * 60_000;
+export const ANALYTICS_ROLLUP_EVERY_MS = milliseconds({ minutes: 15 });
 export const ANALYTICS_ROLLUP_SCHEDULER = 'analytics-rollup';
 
 const KEEP = { removeOnComplete: 1000, removeOnFail: 5000 } as const;
@@ -27,7 +29,7 @@ export const EMBEDDING_JOB_OPTIONS = {
 export const CRAWL_JOB_OPTIONS = {
   ...KEEP,
   attempts: 2,
-  backoff: { type: 'fixed', delay: 60_000 },
+  backoff: { type: 'fixed', delay: milliseconds({ minutes: 1 }) },
 } as const;
 
 /** One repeatable crawl schedule per website source, and at most one queued crawl at a time. */

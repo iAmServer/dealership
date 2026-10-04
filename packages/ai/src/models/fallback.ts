@@ -6,6 +6,7 @@ import {
 import type { BaseLanguageModelInput } from '@langchain/core/language_models/base';
 import type { AIMessage, AIMessageChunk, BaseMessage } from '@langchain/core/messages';
 import type { ChatResult } from '@langchain/core/outputs';
+import { milliseconds } from 'date-fns';
 import type { Runnable } from '@langchain/core/runnables';
 import type { AgentName, ModelFallback, ModelFallbackReason } from '@dealership/types';
 import { AINotConfiguredError } from './chat-model.js';
@@ -78,7 +79,11 @@ export class ModelCircuitBreaker {
   private readonly now: () => number;
   private readonly state = new Map<string, { failures: number; openUntil?: number }>();
 
-  constructor({ threshold = 3, cooldownMs = 60_000, now = Date.now }: CircuitBreakerOptions = {}) {
+  constructor({
+    threshold = 3,
+    cooldownMs = milliseconds({ minutes: 1 }),
+    now = Date.now,
+  }: CircuitBreakerOptions = {}) {
     this.threshold = threshold;
     this.cooldownMs = cooldownMs;
     this.now = now;
