@@ -9,8 +9,16 @@ import {
   defaultModelFor,
   findAIModel,
   isAIProvider,
+  MODEL_AGENTS,
 } from '@dealership/config';
-import type { AIModelOption, AIModelSettings, AIProvider } from '@dealership/types';
+import type {
+  AgentModelOverride,
+  AgentModelOverrides,
+  AgentName,
+  AIModelOption,
+  AIModelSettings,
+  AIProvider,
+} from '@dealership/types';
 
 export class AINotConfiguredError extends Error {
   constructor(readonly provider: AIProvider) {
@@ -54,6 +62,47 @@ export function resolveModelSettings(stored?: Partial<AIModelSettings> | null): 
     4000,
   );
   return { provider, model, temperature, maxOutputTokens };
+}
+
+/**
+ * Each agent's settings: its own provider and model when it has a valid override
+ * whose provider is `available` (has a key), otherwise the dealership default.
+ * Creativity and reply length always follow the default. Stored JSON is untrusted.
+ */
+export function resolveAgentModels(
+  defaults: AIModelSettings,
+  stored: unknown,
+  available: (provider: AIProvider) => boolean,
+): Record<AgentName, AIModelSettings> {
+  const overrides = (stored && typeof stored === 'object' ? stored : {}) as Record<string, unknown>;
+  return Object.fromEntries(
+    MODEL_AGENTS.map((agent) => {
+      const override = overrides[agent] as Partial<AgentModelOverride> | undefined;
+      const valid =
+        override?.provider &&
+        isAIProvider(override.provider) &&
+        available(override.provider) &&
+        override.model &&
+        findAIModel(override.provider, override.model);
+      return [
+        agent,
+        valid ? { ...defaults, provider: override.provider!, model: override.model! } : defaults,
+      ];
+    }),
+  ) as Record<AgentName, AIModelSettings>;
+}
+
+/** Valid stored overrides only, for showing in settings. */
+export function storedAgentOverrides(stored: unknown): AgentModelOverrides {
+  const overrides = (stored && typeof stored === 'object' ? stored : {}) as Record<string, unknown>;
+  return Object.fromEntries(
+    MODEL_AGENTS.flatMap((agent) => {
+      const o = overrides[agent] as Partial<AgentModelOverride> | undefined;
+      return o?.provider && isAIProvider(o.provider) && o.model && findAIModel(o.provider, o.model)
+        ? [[agent, { provider: o.provider, model: o.model }]]
+        : [];
+    }),
+  );
 }
 
 function anthropicModel(option: AIModelOption, settings: AIModelSettings, apiKey: string) {

@@ -38,6 +38,7 @@ export class AppointmentsService {
       dealershipId,
       type: query.type,
       status: query.status,
+      customerId: query.customerId,
       startsAt: {
         gte: query.from ? new Date(query.from) : undefined,
         lt: query.to ? new Date(query.to) : undefined,

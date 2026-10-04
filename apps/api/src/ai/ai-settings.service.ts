@@ -1,5 +1,10 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
-import { resolveModelSettings, type AIProviderKeys } from '@dealership/ai';
+import {
+  resolveAgentModels,
+  resolveModelSettings,
+  storedAgentOverrides,
+  type AIProviderKeys,
+} from '@dealership/ai';
 import {
   AI_MODEL_CATALOG,
   AI_PROVIDERS,
@@ -8,7 +13,14 @@ import {
   isAIProvider,
 } from '@dealership/config';
 import type { ApiEnv } from '@dealership/config/node';
-import type { AIModelSettings, AIProvider, AISettingsResponse } from '@dealership/types';
+import type { Prisma } from '@dealership/database';
+import type {
+  AgentModelOverrides,
+  AgentName,
+  AIModelSettings,
+  AIProvider,
+  AISettingsResponse,
+} from '@dealership/types';
 import { apiError } from '../common/api-error.js';
 import { API_ENV } from '../config/api-env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -46,10 +58,21 @@ export class AISettingsService {
     );
   }
 
+  /** Each agent's settings: its override when usable, otherwise the dealership default. */
+  async resolveAgents(dealershipId: string): Promise<Record<AgentName, AIModelSettings>> {
+    const row = await this.prisma.aISettings.findUnique({ where: { dealershipId } });
+    return resolveAgentModels(
+      resolveModelSettings(row as Partial<AIModelSettings> | null),
+      row?.agentModels,
+      (provider) => !!this.keys[provider],
+    );
+  }
+
   async get(dealershipId: string): Promise<AISettingsResponse> {
     const row = await this.prisma.aISettings.findUnique({ where: { dealershipId } });
     return {
       settings: resolveModelSettings(row as Partial<AIModelSettings> | null),
+      agentModels: storedAgentOverrides(row?.agentModels),
       providers: AI_PROVIDERS.map(({ id, label }) => ({ id, label, configured: !!this.keys[id] })),
       models: [...AI_MODEL_CATALOG],
       isDefault: !row,
@@ -84,6 +107,9 @@ export class AISettingsService {
       model,
       temperature: input.temperature ?? current.temperature,
       maxOutputTokens: input.maxOutputTokens ?? current.maxOutputTokens,
+      ...(input.agentModels && {
+        agentModels: await this.mergeAgentModels(dealershipId, input.agentModels),
+      }),
     };
     await this.prisma.aISettings.upsert({
       where: { dealershipId },
@@ -91,5 +117,40 @@ export class AISettingsService {
       update: { ...settings, updatedById: userId },
     });
     return this.get(dealershipId);
+  }
+
+  /** Validates each override like the default model; `null` drops the agent's override. */
+  private async mergeAgentModels(
+    dealershipId: string,
+    changes: NonNullable<UpdateAISettingsInput['agentModels']>,
+  ): Promise<Prisma.InputJsonObject> {
+    const row = await this.prisma.aISettings.findUnique({ where: { dealershipId } });
+    const merged: AgentModelOverrides = storedAgentOverrides(row?.agentModels);
+    for (const [agent, override] of Object.entries(changes) as [
+      AgentName,
+      { provider: string; model: string } | null,
+    ][]) {
+      if (!override) {
+        delete merged[agent];
+        continue;
+      }
+      if (!isAIProvider(override.provider) || !this.keys[override.provider])
+        throw new BadRequestException(
+          apiError(
+            'AI_PROVIDER_UNAVAILABLE',
+            `${override.provider} is not configured on this platform`,
+          ),
+        );
+      if (!findAIModel(override.provider, override.model))
+        throw new BadRequestException(
+          apiError(
+            'VALIDATION_FAILED',
+            `${override.model} is not an available ${override.provider} model`,
+            [{ path: `agentModels.${agent}.model`, message: 'Unknown model for this provider' }],
+          ),
+        );
+      merged[agent] = { provider: override.provider, model: override.model };
+    }
+    return merged as Prisma.InputJsonObject;
   }
 }

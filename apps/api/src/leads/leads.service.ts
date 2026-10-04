@@ -30,6 +30,7 @@ export class LeadsService {
       status: query.status,
       source: query.source,
       assignedUserId: query.assignedUserId,
+      customerId: query.customerId,
     };
     const [rows, total] = await Promise.all([
       this.prisma.lead.findMany({

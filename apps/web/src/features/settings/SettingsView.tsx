@@ -5,15 +5,31 @@ import { useTranslations } from 'next-intl';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { QueryState } from '@/components/ui/QueryState';
 import { useApiQuery } from '@/hooks/useApiQuery';
+import { useCan } from '@/hooks/useCan';
+import { AgentModelsForm } from './AgentModelsForm';
 import { AISettingsForm } from './AISettingsForm';
+import { EscalationSettingsForm } from './EscalationSettingsForm';
+import { IntegrationsStatus } from './IntegrationsStatus';
+import { UsersSettings } from './UsersSettings';
 
 export function SettingsView() {
   const t = useTranslations('Settings');
   const query = useApiQuery<AISettingsResponse>('/ai/settings');
+  const canManageUsers = useCan('users:manage');
   return (
     <>
       <PageHeader title={t('title')} />
-      <QueryState query={query}>{(data) => <AISettingsForm data={data} />}</QueryState>
+      <QueryState query={query}>
+        {(data) => (
+          <>
+            <AISettingsForm data={data} />
+            <AgentModelsForm data={data} />
+          </>
+        )}
+      </QueryState>
+      {canManageUsers && <UsersSettings />}
+      <EscalationSettingsForm />
+      <IntegrationsStatus />
     </>
   );
 }

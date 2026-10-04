@@ -224,6 +224,8 @@ model Dealership {
   agentEvents             AgentEvent[]
   toolCalls               ToolCall[]
   auditLogs               AuditLog[]
+  dailyMetrics            DailyMetric[]
+  escalationRules         EscalationRule[]
 }
 
 model User {
@@ -245,6 +247,7 @@ model User {
   assignedLeads         Lead[]
   assignedAppointments  Appointment[]
   assignedConversations Conversation[]
+  escalationRules       EscalationRule[]
   leadActivities        LeadActivity[]
   auditLogs             AuditLog[]
   refreshTokens         RefreshToken[]
@@ -796,6 +799,8 @@ model AISettings {
   model           String
   temperature     Float
   maxOutputTokens Int
+  /// Per-agent `{ provider, model }` overrides (Stage 8.4); agents without one use the fields above.
+  agentModels     Json?
   updatedById     String?
   updatedAt       DateTime @updatedAt
 
@@ -831,4 +836,42 @@ model ChatSession {
 
   @@unique([dealershipId, conversationId])
   @@index([dealershipId, expiresAt])
+}
+
+// ─── Analytics & escalation (Stage 8.3) ─────────────────────────────────────
+
+/// One dealership's activity on one local day, rolled up by the `analytics` queue.
+model DailyMetric {
+  dealershipId     String
+  /// `YYYY-MM-DD` in the dealership's time zone.
+  date             String
+  conversations    Int      @default(0)
+  handoffs         Int      @default(0)
+  aiRuns           Int      @default(0)
+  failedRuns       Int      @default(0)
+  totalTokens      Int      @default(0)
+  avgLatencyMs     Int?
+  guardrailBlocks  Int      @default(0)
+  leadsCreated     Int      @default(0)
+  leadsByAssistant Int      @default(0)
+  appointments     Int      @default(0)
+  updatedAt        DateTime @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+
+  @@id([dealershipId, date])
+}
+
+/// Who receives a department's handoffs (Settings → Escalation). Unset departments stay unassigned.
+model EscalationRule {
+  dealershipId   String
+  /// SALES | SERVICE | RECEPTION | FINANCE (HandoffDepartment).
+  department     String
+  assigneeUserId String
+  updatedAt      DateTime @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+  assignee   User       @relation(fields: [dealershipId, assigneeUserId], references: [dealershipId, id], onDelete: Cascade)
+
+  @@id([dealershipId, department])
 }

@@ -1,4 +1,5 @@
 import type {
+  AppointmentOutcome,
   Appointment,
   AppointmentSearch,
   AppointmentSlot,
@@ -31,6 +32,11 @@ export interface DealershipProvider {
   /** Moves a scheduled or confirmed appointment to another open slot. */
   rescheduleAppointment(appointmentId: string, startsAt: string): Promise<Appointment>;
   cancelAppointment(appointmentId: string, reason?: string): Promise<Appointment>;
+  /** Records that the customer confirmed, came (COMPLETED) or didn't (NO_SHOW). */
+  recordAppointmentOutcome(
+    appointmentId: string,
+    outcome: AppointmentOutcome,
+  ): Promise<Appointment>;
   createLead(request: CreateLeadRequest): Promise<Lead>;
   updateLead(leadId: string, request: UpdateLeadRequest): Promise<Lead>;
 }

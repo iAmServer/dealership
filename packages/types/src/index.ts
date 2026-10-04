@@ -1,4 +1,5 @@
 export * from './agent.js';
+export * from './analytics.js';
 export * from './api-error.js';
 export * from './appointment.js';
 export * from './auth.js';
@@ -13,4 +14,5 @@ export * from './lead.js';
 export * from './listing.js';
 export * from './locale.js';
 export * from './service.js';
+export * from './settings.js';
 export * from './tools.js';

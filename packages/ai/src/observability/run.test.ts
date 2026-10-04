@@ -98,4 +98,16 @@ describe('withAIRun', () => {
       usage: undefined,
     });
   });
+
+  it('attributes the run to the agent and model that answered', async () => {
+    const { recorder, runs } = memoryRecorder();
+    await withAIRun(recorder, { ...start, agent: 'ORCHESTRATOR' }, async ({ attribute }) =>
+      attribute('SALES', 'anthropic:claude-haiku-4-5'),
+    );
+    expect(runs[0]?.outcome).toMatchObject({
+      status: 'SUCCEEDED',
+      agent: 'SALES',
+      model: 'anthropic:claude-haiku-4-5',
+    });
+  });
 });

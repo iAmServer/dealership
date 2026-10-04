@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { DealershipAgentStateType, DealershipAgentUpdate } from '../agent/state.js';
 import { getPrompt } from '../prompts/library.js';
 import { promptRef, renderPrompt } from '../prompts/prompt.js';
-import { history, runAgent, runtimeOf } from './runtime.js';
+import { history, modelOf, runAgent, runtimeOf } from './runtime.js';
 
 /** Key in `collectedInformation`; it also goes to the service advisor in the handoff summary. */
 export const INTAKE_KEY = 'serviceIntake';
@@ -118,7 +118,7 @@ export async function serviceIntakeNode(
   const customerMessages = state.messages.filter((m) => m.role === 'user').map((m) => m.content);
   let update: Partial<ServiceIntake> = {};
   try {
-    const answer = await runtime.model.invoke(
+    const answer = await modelOf(runtime, 'SERVICE').invoke(
       [
         new SystemMessage(renderPrompt(prompt, { known: JSON.stringify(known) })),
         ...history(state).slice(-8),

@@ -6,6 +6,9 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHAT_MODEL_FACTORY, CHECKPOINTER } from '../src/ai/ai.tokens.js';
 import { CHAT_LIMITS, DEFAULT_CHAT_LIMITS } from '../src/chat/chat.tokens.js';
+import { apiEnvSchema, parseEnv } from '@dealership/config/node';
+import type { AIModelSettings } from '@dealership/types';
+import { API_ENV } from '../src/config/api-env.js';
 import { createTestApp } from './app.js';
 import { cleanup, createDealership, testPrisma, testRunId } from './fixtures.js';
 
@@ -46,6 +49,9 @@ const model = new ScriptedChatModel((call) => {
   return 'Happy to help.';
 });
 
+/** Which provider:model each built chat model was for. */
+const built: string[] = [];
+
 let app: INestApplication;
 const http = () => request(app.getHttpServer());
 async function chat(locale: 'en' | 'fr-CA') {
@@ -71,7 +77,13 @@ beforeAll(async () => {
   app = await createTestApp((builder) =>
     builder
       .overrideProvider(CHAT_MODEL_FACTORY)
-      .useValue(() => model)
+      .useValue((settings: AIModelSettings) => {
+        built.push(`${settings.provider}:${settings.model}`);
+        return model;
+      })
+      // Anthropic has a platform key, so a per-agent Claude override is usable.
+      .overrideProvider(API_ENV)
+      .useValue(parseEnv(apiEnvSchema, { ...process.env, ANTHROPIC_API_KEY: 'sk-ant-test' }))
       .overrideProvider(CHECKPOINTER)
       .useValue(new MemorySaver())
       .overrideProvider(CHAT_LIMITS)
@@ -82,6 +94,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   await prisma.aIRun.deleteMany({ where: { dealershipId: A } });
+  await prisma.aISettings.deleteMany({ where: { dealershipId: A } });
   await prisma.conversation.deleteMany({ where: { dealershipId: A } });
   await cleanup(prisma, [A], []);
   await prisma.$disconnect();
@@ -108,6 +121,7 @@ describe('assistant replies through the web chat (integration — needs PostgreS
     expect(stored.aiRuns).toEqual([
       expect.objectContaining({
         status: 'SUCCEEDED',
+        agent: 'RECEPTION',
         model: 'openai:gpt-4.1-mini',
         promptVersion: 'assistant.base@v1',
         toolCalls: [
@@ -183,5 +197,32 @@ describe('assistant replies through the web chat (integration — needs PostgreS
     }
     const run = await prisma.aIRun.findFirstOrThrow({ where: { conversationId: conversation.id } });
     expect(run).toMatchObject({ status: 'FAILED', errorMessage: 'provider timeout' });
+  });
+
+  it("uses the sales agent's own model and attributes the run to it", async () => {
+    await prisma.aISettings.create({
+      data: {
+        dealershipId: A,
+        provider: 'openai',
+        model: 'gpt-4.1-mini',
+        temperature: 0.2,
+        maxOutputTokens: 800,
+        agentModels: {
+          SALES: { provider: 'anthropic', model: 'claude-haiku-4-5' },
+          // No platform key for Groq: this override is ignored.
+          RECEPTION: { provider: 'groq', model: 'llama-3.3-70b-versatile' },
+        },
+      },
+    });
+    built.length = 0;
+    const conversation = await chat('en');
+    await conversation.say('Is the Rogue still around?');
+    expect(built).toEqual(['openai:gpt-4.1-mini', 'anthropic:claude-haiku-4-5']);
+    const run = await prisma.aIRun.findFirstOrThrow({ where: { conversationId: conversation.id } });
+    expect(run).toMatchObject({
+      status: 'SUCCEEDED',
+      agent: 'SALES',
+      model: 'anthropic:claude-haiku-4-5',
+    });
   });
 });

@@ -23,6 +23,6 @@ import { RefreshTokenService } from './refresh-token.service.js';
   controllers: [AuthController],
   providers: [AuthService, LoginAttemptLimiter, PasswordService, RefreshTokenService],
   // JwtAuthGuard is registered globally in AppModule and needs JwtService.
-  exports: [JwtModule],
+  exports: [JwtModule, PasswordService],
 })
 export class AuthModule {}

@@ -7,7 +7,7 @@ import {
   type BaseMessage,
 } from '@langchain/core/messages';
 import type { RunnableConfig } from '@langchain/core/runnables';
-import type { AgentMessage, Locale, ToolResult } from '@dealership/types';
+import type { AgentMessage, AgentName, Locale, ToolResult } from '@dealership/types';
 import type { DealershipAgentStateType, DealershipAgentUpdate } from '../agent/state.js';
 import { getPrompt } from '../prompts/library.js';
 import { languageInstruction, renderPrompt } from '../prompts/prompt.js';
@@ -22,7 +22,10 @@ export type AgentIntent = Exclude<Intent, 'HANDOFF' | 'FINANCE'>;
 
 /** Per-run dependencies, passed as `configurable.runtime` (not checkpointed). */
 export interface OrchestratorRuntime {
+  /** The default model, used by any agent without its own. */
   model: BaseChatModel;
+  /** Each agent's own model (Stage 8.4). */
+  modelFor?: (agent: AgentName) => BaseChatModel;
   tools: ToolSession;
   dealershipName: string;
   /** Language of the handoff summary: the assigned staff member's, else the dealership default. */
@@ -54,6 +57,10 @@ export const AGENT_TOOLS: Record<AgentIntent, ReadonlySet<string>> = {
 
 export const runtimeOf = (config: RunnableConfig): OrchestratorRuntime =>
   (config.configurable as { runtime: OrchestratorRuntime }).runtime;
+
+/** The model an agent runs on: its own when configured, else the default. */
+export const modelOf = (runtime: OrchestratorRuntime, agent: AgentName): BaseChatModel =>
+  runtime.modelFor?.(agent) ?? runtime.model;
 
 export const lastUserMessage = (state: DealershipAgentStateType) =>
   [...state.messages].reverse().find((message) => message.role === 'user')?.content ?? '';
@@ -117,7 +124,7 @@ export async function runAgent(
 ): Promise<DealershipAgentUpdate> {
   const runtime = runtimeOf(config);
   const allowed = new Set([...AGENT_TOOLS[intent]].filter((name) => !exclude.includes(name)));
-  const model = runtime.model.bindTools!(runtime.tools.definitionsFor(allowed));
+  const model = modelOf(runtime, intent).bindTools!(runtime.tools.definitionsFor(allowed));
   const conversation: BaseMessage[] = [
     new SystemMessage(systemPrompt(state, runtime, intent, variables)),
     ...(context ? [new SystemMessage(context)] : []),

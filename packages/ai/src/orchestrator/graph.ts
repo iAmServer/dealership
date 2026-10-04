@@ -12,6 +12,7 @@ import {
   assistantMessage,
   history,
   lastUserMessage,
+  modelOf,
   runtimeOf,
   systemPrompt,
   type Intent,
@@ -100,7 +101,7 @@ async function routerNode(state: DealershipAgentStateType, config: RunnableConfi
     return { intent: state.intent };
   }
   const routerPrompt = getPrompt('orchestrator.router');
-  const answer = await runtime.model.invoke(
+  const answer = await modelOf(runtime, 'ORCHESTRATOR').invoke(
     [
       new SystemMessage(renderPrompt(routerPrompt, { dealershipName: runtime.dealershipName })),
       ...history(state).slice(-6),
@@ -166,7 +167,7 @@ async function summarize(
     languageInstruction: languageInstruction(runtime.staffLocale),
   });
   try {
-    const answer = await runtime.model.invoke(
+    const answer = await modelOf(runtime, 'ORCHESTRATOR').invoke(
       [new SystemMessage(prompt), ...history(state)],
       config,
     );

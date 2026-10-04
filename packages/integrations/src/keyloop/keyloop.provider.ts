@@ -52,6 +52,10 @@ export class KeyloopDealershipProvider implements DealershipProvider {
     return this.notImplemented('cancelAppointment');
   }
 
+  recordAppointmentOutcome(): Promise<Appointment> {
+    return this.notImplemented('recordAppointmentOutcome');
+  }
+
   createLead(): Promise<Lead> {
     return this.notImplemented('createLead');
   }

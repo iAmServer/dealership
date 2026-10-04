@@ -81,7 +81,7 @@ export async function apiGet<T>(path: string, params?: QueryParams): Promise<T> 
   return (await response.json()) as T;
 }
 
-export type MutationMethod = 'POST' | 'PATCH' | 'DELETE';
+export type MutationMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
  * A write with the current access token: JSON bodies, or FormData for uploads.

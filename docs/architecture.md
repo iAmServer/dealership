@@ -189,6 +189,12 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
     (`temperature` is rejected) and with room for thinking in `max_tokens`. They use server-side refusal
     fallback (`fallbacks: "default"`), and agents must not force `tool_choice` with them
     (`supportsForcedToolChoice: false`).
+  - Model per agent (Stage 8.4): `AISettings.agentModels` can give the router (`ORCHESTRATOR`), `SALES`,
+    `SERVICE`, `RECEPTION` and `FOLLOW_UP` their own provider and model (`PATCH /ai/settings` with
+    `agentModels`; `null` clears one). Creativity and reply length still come from the default.
+    `resolveAgentModels` falls back to the default for an override whose provider has no key or whose model
+    left the catalog. The turn passes `runtime.modelFor(agent)` and each node calls `modelOf(runtime, agent)`.
+    The AIRun is attributed to the agent that answered and its model (`run.attribute`).
   - Embeddings always use OpenAI, whichever chat model a dealership picks, so vectors stay compatible.
 - **Tools** (ADR-0005): typed definitions with zod input schemas. The model sees only the input schema;
   `ToolContext` carries the dealership. `ToolExecutor` refuses tenant arguments, validates before any
@@ -327,10 +333,59 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
   conversation summary is written in the assigned staff member's language, else the dealership default,
   and the transcript stays as written. The conversation becomes `AWAITING_HUMAN`, and the assistant stays
   quiet until it is handed back.
+- **Handoff inbox** (Stage 8.1), at Dashboard → Conversations:
+  - **Statuses:** `ACTIVE` (the assistant answers), `AWAITING_HUMAN` (needs a person), `HUMAN_ACTIVE`
+    (staff have it and the assistant stays quiet) and `CLOSED`.
+  - **Staff actions:**
+    - take over;
+    - reply (`HUMAN_AGENT` message), which also takes the conversation over;
+    - assign to active staff of the same dealership;
+    - hand back;
+    - close.
+      Each is audited.
+  - **Hand-back:** first appends what the customer and staff said meanwhile to the assistant's
+    checkpointed memory, so it continues the same conversation.
+  - **Live updates:** `ConversationEventsService` publishes `message.created` and `conversation.updated`
+    on a per-dealership Redis channel, so every API instance can forward them.
+    - `/staff/ws` authenticates with the staff access token and forwards that dealership's events. It
+      closes when the token expires, and the dashboard reconnects with a refreshed one. While it is down,
+      pages poll every 5 s.
+    - `/chat/ws` forwards staff replies to the customer's widget, for its own conversation only.
 - **No model** (no provider key) or a model failure: a fixed "our team will get back to you" reply, and the
   conversation goes to staff with reason `AI_UNAVAILABLE`. The failed run is recorded.
 - **Scenario tests** (`packages/ai/src/orchestrator/scenarios.test.ts`) use a scripted model, so every
   scenario is deterministic. Each runs in English and French, plus a mid-conversation language switch.
+
+## Analytics, AI Activity and settings (Stage 8.3)
+
+- **Daily metrics:** the `analytics` queue runs every 15 minutes, as a BullMQ job scheduler set up by the
+  worker. For every dealership it rewrites today's and yesterday's `DailyMetric` row, in the dealership's
+  own time zone, with `computeDailyMetrics` (`@dealership/database`). Each row counts:
+  - conversations and handoffs;
+  - assistant runs, failures, tokens and average latency;
+  - guardrail blocks;
+  - leads, and how many the assistant created;
+  - appointments.
+- **`GET /analytics/overview?days=N`** (`analytics:read`):
+  - live counts: active conversations, handoffs waiting, conversations with staff, new leads, upcoming
+    appointments;
+  - one row per day, from `DailyMetric`; today, and any day the queue hasn't reached, is computed live;
+  - totals for the period, with latency weighted by runs.
+
+  It feeds the dashboard home and AI Activity.
+
+- **AI Activity:** `GET /ai/runs` and `GET /ai/runs/:id` show each run with its graph events and its
+  tool calls (arguments and results are stored redacted).
+- **Settings → Users:**
+  - Admins (`users:manage`) add staff with a first password, change roles and deactivate accounts.
+  - Deactivating revokes the account's refresh tokens.
+  - Admins can't change their own role or deactivate themselves, and super admins aren't managed
+    here.
+- **Settings → Escalation:** each department (sales, service, finance, reception) can have a staff
+  member. A handoff to that department is assigned to them if they are still active and can read
+  conversations. Otherwise it waits unassigned in the inbox.
+- **Settings → Integrations:** shows the dealership's system, and the Keyloop switch read-only (off until
+  the Phase 10 gate).
 
 ## Languages
 
