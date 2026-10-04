@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
 import { apiError } from '../common/api-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { REFRESH_TOKEN_TTL_MS } from './auth.constants.js';
+import { REFRESH_REUSE_GRACE_MS, REFRESH_TOKEN_TTL_MS } from './auth.constants.js';
 
 export interface IssuedRefreshToken {
   token: string;
@@ -11,6 +11,14 @@ export interface IssuedRefreshToken {
 }
 
 class TokenAlreadyRotated extends Error {}
+
+type StoredToken = {
+  id: string;
+  userId: string;
+  familyId: string;
+  revokedAt: Date | null;
+  replacedById: string | null;
+};
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -35,7 +43,8 @@ export class RefreshTokenService {
 
   /**
    * Exchanges a valid token for a new one in the same family. Presenting a token
-   * that was already rotated means it leaked, so the whole family is revoked.
+   * that was already rotated means it leaked, so the whole family is revoked,
+   * unless it is a lost response (see REFRESH_REUSE_GRACE_MS).
    */
   async rotate(
     token: string,
@@ -45,37 +54,60 @@ export class RefreshTokenService {
       where: { tokenHash: hashToken(token) },
     });
     if (!existing) throw this.invalid();
-    if (existing.revokedAt) {
+    if (existing.expiresAt <= new Date()) throw this.invalid();
+    // A rotated token: replace its unused replacement, or treat it as stolen.
+    const target = existing.revokedAt ? await this.unusedReplacement(existing) : existing;
+    if (!target) {
       await this.revokeReusedFamily(existing, clientIp);
       throw this.invalid();
     }
-    if (existing.expiresAt <= new Date()) throw this.invalid();
 
     try {
-      const next = await this.prisma.$transaction(async (tx) => {
-        const fresh = randomBytes(32).toString('base64url');
-        const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
-        const created = await tx.refreshToken.create({
-          data: {
-            userId: existing.userId,
-            familyId: existing.familyId,
-            tokenHash: hashToken(fresh),
-            expiresAt,
-          },
-        });
-        const { count } = await tx.refreshToken.updateMany({
-          where: { id: existing.id, revokedAt: null },
-          data: { revokedAt: new Date(), replacedById: created.id },
-        });
-        if (count === 0) throw new TokenAlreadyRotated();
-        return { token: fresh, expiresAt };
-      });
+      const next = await this.replace(target);
       return { ...next, userId: existing.userId, familyId: existing.familyId };
     } catch (error) {
       if (!(error instanceof TokenAlreadyRotated)) throw error;
-      await this.revokeReusedFamily(existing, clientIp);
+      // Two refreshes raced with the same token: the other one won.
       throw this.invalid();
     }
+  }
+
+  /** Revokes `token` (only if still active) and issues its replacement in the same family. */
+  private replace(token: StoredToken): Promise<IssuedRefreshToken> {
+    return this.prisma.$transaction(async (tx) => {
+      const fresh = randomBytes(32).toString('base64url');
+      const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+      const created = await tx.refreshToken.create({
+        data: {
+          userId: token.userId,
+          familyId: token.familyId,
+          tokenHash: hashToken(fresh),
+          expiresAt,
+        },
+      });
+      const { count } = await tx.refreshToken.updateMany({
+        where: { id: token.id, revokedAt: null },
+        data: { revokedAt: new Date(), replacedById: created.id },
+      });
+      if (count === 0) throw new TokenAlreadyRotated();
+      return { token: fresh, expiresAt };
+    });
+  }
+
+  /**
+   * For a token rotated moments ago, its replacement if that was never used: the
+   * client most likely never received it. Anything else is reuse.
+   */
+  private async unusedReplacement(rotated: StoredToken): Promise<StoredToken | null> {
+    const recent =
+      rotated.revokedAt && Date.now() - rotated.revokedAt.getTime() <= REFRESH_REUSE_GRACE_MS;
+    if (!recent || !rotated.replacedById) return null;
+    const replacement = await this.prisma.refreshToken.findUnique({
+      where: { id: rotated.replacedById },
+    });
+    return replacement && !replacement.revokedAt && replacement.familyId === rotated.familyId
+      ? replacement
+      : null;
   }
 
   async revokeFamily(familyId: string): Promise<void> {

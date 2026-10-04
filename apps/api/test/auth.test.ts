@@ -126,10 +126,13 @@ describe('refresh tokens (integration — needs PostgreSQL)', () => {
     expect(refreshCookieFrom(refreshed)).not.toBe(first);
   });
 
-  it('revokes the whole family when a rotated token is reused', async () => {
+  it('revokes the whole family when a rotated token is reused after its replacement was used', async () => {
     const original = refreshCookieFrom(await login().expect(200));
     const next = refreshCookieFrom(
       await http().post('/auth/refresh').set('Cookie', original).expect(200),
+    );
+    const latest = refreshCookieFrom(
+      await http().post('/auth/refresh').set('Cookie', next).expect(200),
     );
 
     const reuse = await http().post('/auth/refresh').set('Cookie', original).expect(401);
@@ -139,8 +142,24 @@ describe('refresh tokens (integration — needs PostgreSQL)', () => {
         where: { action: 'auth.refresh.reuse_detected', actorUser: { email: emails.active } },
       }),
     ).toBeGreaterThan(0);
-    // The legitimate newer token is revoked too, forcing a fresh login.
-    await http().post('/auth/refresh').set('Cookie', next).expect(401);
+    // The legitimate newest token is revoked too, forcing a fresh login.
+    await http().post('/auth/refresh').set('Cookie', latest).expect(401);
+  });
+
+  it('recovers from a lost refresh response, but only for a few seconds', async () => {
+    const original = refreshCookieFrom(await login().expect(200));
+    // The response to this refresh never reached the browser (e.g. the page reloaded).
+    await http().post('/auth/refresh').set('Cookie', original).expect(200);
+    const retried = await http().post('/auth/refresh').set('Cookie', original).expect(200);
+    await http().post('/auth/refresh').set('Cookie', refreshCookieFrom(retried)).expect(200);
+
+    const late = refreshCookieFrom(await login().expect(200));
+    await http().post('/auth/refresh').set('Cookie', late).expect(200);
+    await prisma.refreshToken.updateMany({
+      where: { revokedAt: { not: null }, user: { email: emails.active } },
+      data: { revokedAt: new Date(Date.now() - 60_000) },
+    });
+    await http().post('/auth/refresh').set('Cookie', late).expect(401);
   });
 
   it('fails without a cookie', async () => {
