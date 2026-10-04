@@ -10,6 +10,9 @@ test.describe('AI assistant settings', () => {
     const provider = page.getByLabel('Provider');
     for (const name of ['OpenAI', 'Anthropic (Claude)', 'Groq', 'Google (Gemini)', 'Mistral'])
       await expect(provider.locator('option', { hasText: name })).toHaveCount(1);
+    await expect(
+      provider.locator('optgroup[label="Recommended providers"] option', { hasText: 'Groq' }),
+    ).toHaveCount(1);
     await expect(page.getByLabel('Model').locator('option')).toContainText([
       'GPT-4.1 mini · Balanced',
     ]);
@@ -18,7 +21,7 @@ test.describe('AI assistant settings', () => {
   test('each assistant can have its own model and starts on the default', async ({ page }) => {
     await signIn(page, USERS.admin);
     await page.goto('/en/settings');
-    const section = page.getByRole('region', { name: 'Model per assistant' });
+    const section = page.getByRole('region', { name: 'Models for each assistant' });
     for (const agent of ['Sales assistant', 'Service assistant', 'Reception assistant']) {
       const select = section.getByRole('combobox', { name: agent, exact: true });
       // The empty value is "Use the default model".
@@ -27,6 +30,27 @@ test.describe('AI assistant settings', () => {
         0,
       );
     }
+  });
+
+  test('an admin switches to one model for every assistant, and back', async ({ page }) => {
+    await signIn(page, USERS.admin);
+    await page.goto('/en/settings');
+    const section = page.getByRole('region', { name: 'Models for each assistant' });
+    const sales = section.getByRole('combobox', { name: 'Sales assistant', exact: true });
+    await expect(sales).toBeVisible();
+
+    await section.getByLabel('One model for every assistant').check();
+    await expect(sales).toBeHidden();
+    await section.getByRole('button', { name: 'Save' }).click();
+    await expect(section.getByRole('status')).toHaveText('Saved.');
+    await page.reload();
+    await expect(section.getByLabel('One model for every assistant')).toBeChecked();
+    await expect(sales).toBeHidden();
+
+    await section.getByLabel('A different model per assistant').check();
+    await section.getByRole('button', { name: 'Save' }).click();
+    await expect(section.getByRole('status')).toHaveText('Saved.');
+    await expect(sales).toBeVisible();
   });
 
   test('a backup model can be chosen, never from the default provider', async ({ page }) => {

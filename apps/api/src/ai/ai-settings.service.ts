@@ -1,5 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { resolveAgentModels, resolveModelSettings, storedAgentOverrides } from '@dealership/ai';
+import {
+  activeAgentOverrides,
+  resolveAgentModels,
+  resolveModelSettings,
+  storedAgentOverrides,
+} from '@dealership/ai';
 import {
   AI_MODEL_CATALOG,
   AI_PROVIDERS,
@@ -43,8 +48,8 @@ export class AISettingsService {
   }
 
   /**
-   * What a run uses: each agent's settings (its override when usable, otherwise the
-   * default), and the backup model when one is set and its provider has a key
+   * What a run uses: each agent's settings (its override when usable and the
+   * dealership doesn't use one model for everything, otherwise the default), and the backup model when one is set and its provider has a key
    * (the dealership's own, or the platform's when allowed).
    */
   async resolveModels(dealershipId: string): Promise<ResolvedAIModels> {
@@ -54,7 +59,7 @@ export class AISettingsService {
     const usable = (provider: AIProvider) => !!sources[provider];
     const backup = backupOf(row);
     return {
-      agents: resolveAgentModels(defaults, row?.agentModels, usable),
+      agents: resolveAgentModels(defaults, activeAgentOverrides(row), usable),
       backup: backup && usable(backup.provider) ? { ...defaults, ...backup } : null,
     };
   }
@@ -66,9 +71,11 @@ export class AISettingsService {
       settings: resolveModelSettings(row as Partial<AIModelSettings> | null),
       agentModels: storedAgentOverrides(row?.agentModels),
       backup: backupOf(row),
-      providers: AI_PROVIDERS.map(({ id, label }) => ({
+      singleModel: row?.singleModel ?? false,
+      providers: AI_PROVIDERS.map(({ id, label, main }) => ({
         id,
         label,
+        main,
         configured: !!sources[id],
         keySource: sources[id],
       })),
@@ -79,8 +86,7 @@ export class AISettingsService {
 
   /**
    * Changing the provider without a model picks that provider's default model.
-   * Only providers with a key for this dealership, and only catalog models of the provider,
-   * are accepted.
+   * A new default must be a catalog model of a provider with a key for this dealership.
    */
   async update(
     dealershipId: string,
@@ -90,13 +96,16 @@ export class AISettingsService {
     const current = await this.resolve(dealershipId);
     const sources = await this.keys.sources(dealershipId);
     const provider = (input.provider ?? current.provider) as AIProvider;
-    if (!isAIProvider(provider) || !sources[provider])
+    // The default model is checked only when it changes: other settings (the mode,
+    // per-agent models, the backup) can be saved while its provider has no key.
+    const changingDefault = input.provider !== undefined || input.model !== undefined;
+    if (changingDefault && (!isAIProvider(provider) || !sources[provider]))
       throw new BadRequestException(
         apiError('AI_PROVIDER_UNAVAILABLE', `${provider} is not configured on this platform`),
       );
     const providerChanged = provider !== current.provider;
     const model = input.model ?? (providerChanged ? defaultModelFor(provider).id : current.model);
-    if (!findAIModel(provider, model))
+    if (changingDefault && !findAIModel(provider, model))
       throw new BadRequestException(
         apiError('VALIDATION_FAILED', `${model} is not an available ${provider} model`, [
           { path: 'model', message: 'Unknown model for this provider' },
@@ -111,6 +120,7 @@ export class AISettingsService {
         agentModels: await this.mergeAgentModels(dealershipId, input.agentModels, sources),
       }),
       ...(input.backup !== undefined && this.backupFields(input.backup, provider, sources)),
+      ...(input.singleModel !== undefined && { singleModel: input.singleModel }),
     };
     await this.prisma.aISettings.upsert({
       where: { dealershipId },
