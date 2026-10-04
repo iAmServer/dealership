@@ -63,7 +63,7 @@ the assistant replies with a fixed message and hands the conversation to staff.
 | `pnpm test`                         | Unit and integration tests. Needs PostgreSQL and Redis running; applies migrations first                        |
 | `pnpm test:e2e`                     | Playwright end-to-end tests (English and French). Needs a seeded database; reuses `pnpm dev` servers if running |
 | `pnpm db:migrate`                   | Apply migrations; after a schema change, also creates a new migration                                           |
-| `pnpm db:seed`                      | Load fictional demo data. Safe to re-run: it only inserts missing records                                       |
+| `pnpm db:seed`                      | Build shared packages, then load fictional demo data. Safe to re-run: it only inserts missing records           |
 | `pnpm knowledge:seed`               | Give the demo knowledge documents their content and index them. Safe to re-run                                  |
 | `pnpm db:deploy`                    | Apply existing migrations only (CI / production)                                                                |
 | `pnpm db:reset`                     | Drop and recreate the local database                                                                            |
