@@ -38,6 +38,12 @@ const TIMEOUT_MS = 30_000;
 const THINKING_MAX_TOKENS = 16_000;
 
 /**
+ * Room for a reasoning model's (GPT-OSS) reasoning on top of the reply: without it,
+ * the reasoning can use the whole limit and leave an empty or cut-off answer.
+ */
+const REASONING_HEADROOM_TOKENS = 4_000;
+
+/**
  * A dealership's stored settings merged over the defaults. An unknown provider or
  * a model that isn't in that provider's catalog falls back, and numbers are
  * clamped, so stored values can never break a run.
@@ -149,7 +155,17 @@ export function createChatModel(settings: AIModelSettings, keys: AIProviderKeys)
     case 'anthropic':
       return anthropicModel(option, settings, apiKey);
     case 'groq':
-      return new ChatGroq({ ...common, maxTokens: settings.maxOutputTokens, timeout: TIMEOUT_MS });
+      return new ChatGroq({
+        ...common,
+        timeout: TIMEOUT_MS,
+        ...(option.reasoning
+          ? {
+              // Low effort: a chat turn needs quick tool calls, not long deliberation.
+              reasoningEffort: 'low' as const,
+              maxTokens: settings.maxOutputTokens + REASONING_HEADROOM_TOKENS,
+            }
+          : { maxTokens: settings.maxOutputTokens }),
+      });
     case 'google':
       return new ChatGoogleGenerativeAI({
         ...common,

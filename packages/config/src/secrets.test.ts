@@ -27,10 +27,11 @@ describe('SecretBox', () => {
   it('detects tampering', async () => {
     const box = new SecretBox(new EnvKeyring(`k1:${masterKey()}`));
     const sealed = await box.seal('sk-a', 'ctx');
-    const last = sealed.ciphertext.at(-1) === 'A' ? 'B' : 'A';
-    await expect(
-      box.open({ ...sealed, ciphertext: sealed.ciphertext.slice(0, -1) + last }, 'ctx'),
-    ).rejects.toThrow();
+    // Not the last character: its low bits are base64 padding, ignored when decoding.
+    const at = sealed.ciphertext.length - 5;
+    const swapped = sealed.ciphertext[at] === 'A' ? 'B' : 'A';
+    const ciphertext = sealed.ciphertext.slice(0, at) + swapped + sealed.ciphertext.slice(at + 1);
+    await expect(box.open({ ...sealed, ciphertext }, 'ctx')).rejects.toThrow();
   });
 
   it('rotates: old secrets still open, and rewrapping moves them to the new key', async () => {

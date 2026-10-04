@@ -18,7 +18,7 @@ const model = (
   label: string,
   tier: AIModelOption['tier'],
   capabilities: Partial<
-    Pick<AIModelOption, 'supportsTemperature' | 'supportsForcedToolChoice'>
+    Pick<AIModelOption, 'supportsTemperature' | 'supportsForcedToolChoice' | 'reasoning'>
   > = {},
 ): AIModelOption => ({
   id,
@@ -27,10 +27,14 @@ const model = (
   tier,
   supportsTemperature: capabilities.supportsTemperature ?? true,
   supportsForcedToolChoice: capabilities.supportsForcedToolChoice ?? true,
+  reasoning: capabilities.reasoning ?? false,
 });
 
 /** Claude models with always-on adaptive thinking: no sampling parameters, no forced tool choice. */
 const ADAPTIVE_CLAUDE = { supportsTemperature: false, supportsForcedToolChoice: false };
+
+/** Models whose reasoning tokens count against the output limit (GPT-OSS). */
+const REASONING = { reasoning: true };
 
 /**
  * Models a dealership may pick: a fixed list, so settings can't name an arbitrary
@@ -47,8 +51,8 @@ export const AI_MODEL_CATALOG: readonly AIModelOption[] = [
   model('anthropic', 'claude-sonnet-5-5', 'Claude Sonnet 5.5', 'balanced', ADAPTIVE_CLAUDE),
   model('anthropic', 'claude-haiku-4-5', 'Claude Haiku 4.5', 'fast'),
   // Groq's production models with tool use (Llama 3.3 70B was retired in 2026).
-  model('groq', 'openai/gpt-oss-120b', 'GPT-OSS 120B', 'best'),
-  model('groq', 'openai/gpt-oss-20b', 'GPT-OSS 20B', 'fast'),
+  model('groq', 'openai/gpt-oss-120b', 'GPT-OSS 120B', 'best', REASONING),
+  model('groq', 'openai/gpt-oss-20b', 'GPT-OSS 20B', 'fast', REASONING),
   model('google', 'gemini-2.5-flash', 'Gemini 2.5 Flash', 'balanced'),
   model('google', 'gemini-2.5-pro', 'Gemini 2.5 Pro', 'best'),
   model('mistral', 'mistral-large-latest', 'Mistral Large', 'best'),

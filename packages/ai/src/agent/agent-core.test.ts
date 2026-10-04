@@ -236,6 +236,18 @@ describe('model settings', () => {
     }
   });
 
+  it('gives reasoning models on Groq low effort and room to reason beyond the reply', () => {
+    const chat = createChatModel(
+      resolveModelSettings({ provider: 'groq', model: 'openai/gpt-oss-20b', maxOutputTokens: 800 }),
+      { groq: 'k' },
+    );
+    const params = (
+      chat as unknown as { invocationParams(): Record<string, unknown> }
+    ).invocationParams();
+    expect(params).toMatchObject({ model: 'openai/gpt-oss-20b', reasoning_effort: 'low' });
+    expect(params.max_completion_tokens ?? params.max_tokens).toBe(4_800);
+  });
+
   it('calls adaptive-thinking Claude models without sampling parameters, with room to think, and with refusal fallback', () => {
     const chat = createChatModel(
       resolveModelSettings({ provider: 'anthropic', model: 'claude-sonnet-5-5', temperature: 0.2 }),
