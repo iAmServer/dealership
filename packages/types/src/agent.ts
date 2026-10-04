@@ -64,9 +64,38 @@ export interface AIModelOption {
 export interface AIProviderStatus {
   id: AIProvider;
   label: string;
-  /** The platform has an API key for it; only configured providers can be selected. */
+  /** A key is available for this dealership (its own, or the platform's when allowed). */
   configured: boolean;
+  /** Whose key is used: the dealership's own (billed to it) or the platform's. */
+  keySource?: AIKeySource;
 }
+
+export type AIKeySource = 'DEALERSHIP' | 'PLATFORM';
+export type AIKeyStatus = 'ACTIVE' | 'UNVERIFIED' | 'INVALID';
+
+/** A dealership's own key as the API shows it (Stage 8.6): never the key itself. */
+export interface AIKeySummary {
+  provider: AIProvider;
+  last4: string;
+  status: AIKeyStatus;
+  lastVerifiedAt?: string;
+  updatedAt: string;
+}
+
+export interface AIKeysResponse {
+  keys: AIKeySummary[];
+  /** False when the platform has no master key, so keys can't be stored. */
+  canStoreKeys: boolean;
+  /** Whether providers without a dealership key fall back to the platform's. */
+  platformKeysAllowed: boolean;
+}
+
+export interface SaveAIKeyRequest {
+  apiKey: string;
+}
+
+/** Result of the cheap test call made when a key is saved. */
+export type AIKeyCheck = 'VALID' | 'INVALID' | 'UNREACHABLE';
 
 /** Per-dealership model settings. */
 export interface AIModelSettings {
@@ -148,7 +177,14 @@ export interface ResolvedAIModels {
 
 /** Why a call went to the backup model instead of the chosen one. */
 export type ModelFallbackReason =
-  'RATE_LIMITED' | 'PROVIDER_ERROR' | 'TIMEOUT' | 'CONNECTION' | 'MISSING_KEY' | 'CIRCUIT_OPEN';
+  | 'RATE_LIMITED'
+  | 'PROVIDER_ERROR'
+  | 'TIMEOUT'
+  | 'CONNECTION'
+  | 'MISSING_KEY'
+  /** The provider refused the key (401/403), e.g. a revoked dealership key. */
+  | 'KEY_REJECTED'
+  | 'CIRCUIT_OPEN';
 
 /** Payload of a `model.fallback` AgentEvent. Models are `provider:model`. */
 export interface ModelFallback {

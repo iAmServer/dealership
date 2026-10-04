@@ -203,6 +203,13 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
     Each switch is a `model.fallback` AgentEvent (`{ agent, reason, from, to }`), counted in
     `DailyMetric.modelFallbacks` and shown on AI Activity. A run that answered on the backup is attributed
     to the backup model.
+  - Dealership keys (Stage 8.6, ADR-0008): `DealershipAIKey` holds a dealership's own provider key,
+    sealed with `SecretBox` (AES-256-GCM envelope, bound to dealership and provider, `keyId` for
+    rotation). `/ai/keys` (`dealership:manage`, audited without the secret) lists, saves (after a cheap
+    check call) and removes keys; responses show only the last 4 characters and the status. A turn uses
+    `AIKeysService.keysFor`: the dealership's key over the platform's, and the platform's only when
+    `ALLOW_PLATFORM_AI_KEYS` is true. A 401/403 marks the key `INVALID` and falls back (`KEY_REJECTED`).
+    AI Activity reports runs and tokens per provider (`usageByProvider`) for billing.
   - Embeddings always use OpenAI, whichever chat model a dealership picks, so vectors stay compatible.
 - **Tools** (ADR-0005): typed definitions with zod input schemas. The model sees only the input schema;
   `ToolContext` carries the dealership. `ToolExecutor` refuses tenant arguments, validates before any

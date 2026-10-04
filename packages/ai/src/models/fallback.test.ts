@@ -56,11 +56,12 @@ describe('fallbackReason', () => {
     );
     expect(fallbackReason(new Error('fetch failed'))).toBe('CONNECTION');
     expect(fallbackReason(new AINotConfiguredError('openai'))).toBe('MISSING_KEY');
+    expect(fallbackReason(httpError(401, 'invalid x-api-key'))).toBe('KEY_REJECTED');
+    expect(fallbackReason(httpError(403))).toBe('KEY_REJECTED');
   });
 
   it('never switches on validation errors or anything else', () => {
     expect(fallbackReason(httpError(400, 'Invalid schema for function'))).toBeUndefined();
-    expect(fallbackReason(httpError(401))).toBeUndefined();
     expect(fallbackReason(httpError(404))).toBeUndefined();
     expect(fallbackReason(new Error('Unexpected token in JSON'))).toBeUndefined();
     expect(fallbackReason('boom')).toBeUndefined();
@@ -102,6 +103,29 @@ describe('FallbackChatModel', () => {
     });
     expect((await model.invoke('Hi')).content).toBe('From the backup.');
     expect(fallbacks[0]?.reason).toBe('MISSING_KEY');
+  });
+
+  it('reports a rejected key even without a backup, then fails as before', async () => {
+    const failures: string[] = [];
+    const model = new FallbackChatModel({
+      agent: 'SALES',
+      primary: primaryModel(() => httpError(401, 'Incorrect API key')),
+      primaryRef: 'openai:gpt-4.1-mini',
+      breaker: new ModelCircuitBreaker(),
+      breakerKey: 'dealer-a:openai',
+      onPrimaryFailure: (reason) => void failures.push(reason),
+    });
+    await expect(model.invoke('Hi')).rejects.toThrow('Incorrect API key');
+    expect(failures).toEqual(['KEY_REJECTED']);
+    // No backup: a missing key is the same error as before.
+    const unconfigured = new FallbackChatModel({
+      agent: 'SALES',
+      primary: new AINotConfiguredError('openai'),
+      primaryRef: 'openai:gpt-4.1-mini',
+      breaker: new ModelCircuitBreaker(),
+      breakerKey: 'dealer-a:openai',
+    });
+    await expect(unconfigured.invoke('Hi')).rejects.toBeInstanceOf(AINotConfiguredError);
   });
 
   it('binds tools to both models', async () => {

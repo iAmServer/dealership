@@ -41,6 +41,8 @@
     "UNSUPPORTED_FILE": "That type of file isn't supported here. Use PDF, Word (.docx) or text files.",
     "KNOWLEDGE_UNAVAILABLE": "The knowledge base is unavailable right now. Try again later.",
     "AI_PROVIDER_UNAVAILABLE": "That AI provider isn't available on this platform yet. Choose another one.",
+    "AI_KEY_INVALID": "The provider rejected this API key. Check it and try again.",
+    "SECRETS_UNAVAILABLE": "API keys can't be stored on this platform yet. Contact your platform administrator.",
     "CHAT_SESSION_INVALID": "This chat has expired. Start a new conversation.",
     "CONVERSATION_CLOSED": "This conversation is closed."
   },
@@ -366,7 +368,13 @@
     "daily": "Day by day",
     "date": "Date",
     "conversations": "Conversations",
-    "leads": "Leads"
+    "leads": "Leads",
+    "usageByProvider": "Usage by provider",
+    "provider": "Provider",
+    "billedTo": "Billed to",
+    "billedDealership": "Your dealership (own key)",
+    "billedPlatform": "Platform",
+    "noUsage": "No assistant runs in this period."
   },
   "Settings": {
     "title": "Settings",
@@ -419,7 +427,24 @@
     "keyloop": "Keyloop",
     "keyloopOff": "Off: turned on once Keyloop access and documentation are confirmed.",
     "keyloopOn": "On",
-    "integrationProvider": "Dealership system"
+    "integrationProvider": "Dealership system",
+    "keysTitle": "API keys",
+    "keysHint": "Enter your own API key for a provider to use it instead of the platform's; usage is then billed to your account with that provider. Keys are encrypted and can't be viewed again after saving.",
+    "keysUnavailable": "API keys can't be stored on this platform yet.",
+    "platformKeysOff": "On this platform, providers without your own key can't be used.",
+    "noKey": "No key: not available.",
+    "usingPlatformKey": "Using the platform's key.",
+    "keyEnding": "Key ending in {last4}",
+    "keyVerified": "checked {date}",
+    "newKey": "API key",
+    "replaceKey": "Replace key",
+    "saveKey": "Save key",
+    "removeKey": "Remove key",
+    "keyStatus": {
+      "ACTIVE": "Active",
+      "UNVERIFIED": "Not verified",
+      "INVALID": "Rejected"
+    }
   },
   "ChatDemo": {
     "badge": "Demo data",

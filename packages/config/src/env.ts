@@ -47,6 +47,18 @@ export const apiEnvSchema = z.object({
   ...knowledgeEnv,
   /** Signs access tokens. At least 32 characters; never shared with the frontend. */
   JWT_SECRET: z.string().min(32),
+  /**
+   * Master keys for secrets at rest (ADR-0008): `id:<32 bytes base64>`, comma-separated.
+   * Without them dealerships can't save their own AI keys. Old keys stay until rotated out.
+   */
+  SECRETS_MASTER_KEYS: optional,
+  /** The master key new secrets are sealed with; defaults to the first one. */
+  SECRETS_ACTIVE_KEY_ID: optional,
+  /** Whether a dealership without its own key for a provider may use the platform's (Stage 8.6). */
+  ALLOW_PLATFORM_AI_KEYS: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
   /** Phase 10. While false, no dealership can use the Keyloop provider. */
   KEYLOOP_ENABLED: z
     .enum(['true', 'false'])

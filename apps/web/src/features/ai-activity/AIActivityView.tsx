@@ -20,6 +20,7 @@ import { useFormat } from '@/hooks/useFormat';
 import { useListParams } from '@/hooks/useListParams';
 import { DailyTable } from './DailyTable';
 import { MetricTiles } from './MetricTiles';
+import { UsageTable } from './UsageTable';
 
 const FILTERS = ['status', 'agent', 'days'] as const;
 const STATUSES: AIRunStatus[] = ['SUCCEEDED', 'FAILED', 'RUNNING'];
@@ -86,6 +87,9 @@ export function AIActivityView() {
             <MetricTiles period={data.period} />
             <section className={uiStyles.card}>
               <DailyTable daily={data.daily} />
+            </section>
+            <section className={uiStyles.card}>
+              <UsageTable usage={data.usageByProvider} />
             </section>
           </>
         )}

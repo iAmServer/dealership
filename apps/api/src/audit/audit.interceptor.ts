@@ -39,12 +39,13 @@ export class AuditInterceptor implements NestInterceptor {
       actorUserId: request.principal!.userId,
       dealershipId: request.tenant?.dealershipId ?? request.principal!.dealershipId,
       entityType: metadata.entityType,
+      // `:id`, else the created record's id, else another route param (e.g. `:provider`).
       entityId:
         typeof paramId === 'string'
           ? paramId
           : typeof responseId === 'string'
             ? responseId
-            : undefined,
+            : Object.values(request.params ?? {}).find((value) => typeof value === 'string'),
       changes: redactSecrets(request.body ?? {}) as Prisma.InputJsonValue,
       ipAddress: request.ip,
     });

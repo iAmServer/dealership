@@ -20,6 +20,8 @@ export default defineConfig({
       command: 'pnpm --filter @dealership/api start',
       cwd: '../..',
       url: 'http://localhost:3001/health',
+      // A fixed, e2e-only master key so the API keys section can store keys (ADR-0008).
+      env: { SECRETS_MASTER_KEYS: 'e2e:ZTJlLW9ubHktbWFzdGVyLWtleS1ub3Qtc2VjcmV0ISE=' },
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },
