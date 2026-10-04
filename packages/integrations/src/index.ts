@@ -3,6 +3,12 @@ export {
   type DealershipProvider,
   type DealershipProviderErrorCode,
 } from './dealership-provider.js';
+export type { VehicleDiagnosticsProvider } from './diagnostics/vehicle-diagnostics-provider.js';
+export {
+  DIAGNOSTIC_PROFILES,
+  MockVehicleDiagnosticsProvider,
+  type DiagnosticsFixture,
+} from './diagnostics/mock-vehicle-diagnostics.provider.js';
 export * from './keyloop/index.js';
 export {
   findOpenSlots,

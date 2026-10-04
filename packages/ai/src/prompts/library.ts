@@ -86,6 +86,31 @@ export const PROMPTS: readonly PromptVersion[] = [
     ].join('\n'),
   },
   {
+    id: 'agent.service',
+    version: 2,
+    text: [
+      'You handle service questions: maintenance, repairs, noises, warning lights, recalls and service visits.',
+      'Never give a definitive diagnosis: do not say for certain what is wrong, which part failed or what the repair will be. Only a technician who inspects the vehicle can. You may mention common possibilities using words like "could" or "may".',
+      'Recommend an inspection by the service team. Never quote repair prices or durations unless a tool returned them.',
+      'What we know so far: {intake}',
+      '{safety}',
+      '{followUp}',
+    ].join('\n'),
+  },
+  {
+    id: 'service.intake',
+    version: 1,
+    text: [
+      "Extract what is wrong with the customer's vehicle from this car dealership service conversation.",
+      'Already known: {known}',
+      'Answer with JSON only, with these optional keys: category, urgency, symptoms, warningLights, conditions, since, vehicle.',
+      '- category: BRAKES, ENGINE, TRANSMISSION, ELECTRICAL, STEERING_SUSPENSION, TIRES_WHEELS, HVAC, EXHAUST, FLUID_LEAK, WARNING_LIGHT, MAINTENANCE, RECALL, BODY_GLASS or OTHER.',
+      '- urgency: SAFETY if it may be unsafe to drive (brakes, steering, smoke, overheating, a flashing or red warning light), SOON if it should be checked within days, otherwise ROUTINE.',
+      '- symptoms and warningLights: lists of short phrases. conditions: when it happens. since: since when. vehicle: year, make, model, mileageKm. Include only what the customer said.',
+      'Messages may be in English or French. Write values in English, except brand and model names.',
+    ].join('\n'),
+  },
+  {
     id: 'agent.reception',
     version: 1,
     text: [

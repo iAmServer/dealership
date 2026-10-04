@@ -12,7 +12,16 @@ export const ACTION_TOOLS = new Set([
 const BOOKING_TOOLS = new Set(['createAppointment']);
 
 export type GuardrailViolation =
-  'UNBACKED_PRICE' | 'UNBACKED_AVAILABILITY' | 'UNCONFIRMED_ACTION' | 'PROMPT_LEAK';
+  | 'UNBACKED_PRICE'
+  | 'UNBACKED_AVAILABILITY'
+  | 'UNCONFIRMED_ACTION'
+  | 'PROMPT_LEAK'
+  | 'DEFINITIVE_DIAGNOSIS';
+
+export interface GuardrailOptions {
+  /** Service replies may describe possibilities, never a diagnosis (SPEC §14). */
+  forbidDiagnosis?: boolean;
+}
 
 // `\s` also covers the (narrow) no-break spaces French uses in amounts like "24 999 $".
 const MONEY = /\$\s?\d[\d\s,.]*\d|\$\s?\d|\d[\d\s,.]*\s?\$/g;
@@ -31,6 +40,36 @@ const SAYS_AVAILABLE = [
 ];
 /** "no longer available", "n'est plus disponible": a correct statement about a sold vehicle. */
 const NEGATED = /\b(not|no longer|isn['’]t|aren['’]t|plus|pas|non)[\s-]*(\S+\s+)?$/i;
+/**
+ * Sentences that state a diagnosis as fact: "your brake pads are worn", "the
+ * problem is your alternator", "you need new rotors". A sentence that hedges
+ * ("could", "pourrait") is a possibility, which the service agent may mention.
+ */
+const DIAGNOSIS = [
+  /\byour [\p{L}\s-]{1,40}\b(is|are|has|have) (worn|bad|broken|failing|failed|faulty|dead|shot|damaged|gone|blown|seized)\b/iu,
+  /\b(the|your) (problem|issue|cause|culprit|noise|sound) is (definitely |clearly )?(your|the|a|an)\b/i,
+  /\b(it(’|')?s|this is|that(’|')?s|it is) (definitely|certainly|clearly|surely|for sure)\b/i,
+  /\byou (definitely |certainly )?need (new|a new|replacement|to replace)\b/i,
+  /\bneeds? (to be )?replac(ed|ing)\b/i,
+  /\bvo(s|tre) [\p{L}\s'’-]{1,40}(est|sont) (usée?s?|défectueu(x|se|ses)|brisée?s?|morte?s?|endommagée?s?|finie?s?)/iu,
+  /\ble (problème|bruit) (est|vient) (de |du |des |d’|d')/i,
+  /\bc(’|')est (sûrement|certainement|clairement|définitivement|sans aucun doute)/i,
+  /\bvous (devez|devrez) (remplacer|changer)/i,
+  /\b(doit|doivent) être (remplacée?s?|changée?s?)/i,
+];
+const HEDGED =
+  /\b(could|might|may|possibly|possible|perhaps|often|usually|common(ly)?|sometimes|can be|pourrai(t|ent)|peut-être|possiblement|souvent|parfois|il se peut|peut être|peuvent)\b/i;
+
+function soundsLikeDiagnosis(reply: string): boolean {
+  return reply.split(/(?<=[.!?;])\s+|\n+/).some((sentence) =>
+    DIAGNOSIS.some((pattern) => {
+      const match = pattern.exec(sentence);
+      // "Squealing could mean your pads are worn" hedges the claim; "your pads are worn, so you may…" doesn't.
+      return match && !HEDGED.test(sentence.slice(0, match.index + match[0].length));
+    }),
+  );
+}
+
 /** "It's booked": needs a successful createAppointment, not just any action. */
 const CLAIMS_BOOKING = [
   /\b(i(’|')?ve|i have) (booked|scheduled|reserved)\b/i,
@@ -163,8 +202,10 @@ export function checkReply(
   reply: string,
   turnResults: ToolResult[],
   systemPrompt: string,
+  options: GuardrailOptions = {},
 ): GuardrailViolation | undefined {
   if (leaksPrompt(reply, systemPrompt)) return 'PROMPT_LEAK';
+  if (options.forbidDiagnosis && soundsLikeDiagnosis(reply)) return 'DEFINITIVE_DIAGNOSIS';
   const amounts = reply.match(MONEY) ?? [];
   if (amounts.length) {
     const backed = backedAmounts(turnResults);

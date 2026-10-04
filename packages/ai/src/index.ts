@@ -138,7 +138,13 @@ export {
   type Orchestrator,
   type OrchestratorRuntime,
 } from './orchestrator/graph.js';
-export { amountKey, checkReply, type GuardrailViolation } from './orchestrator/guardrails.js';
+export {
+  amountKey,
+  checkReply,
+  type GuardrailOptions,
+  type GuardrailViolation,
+} from './orchestrator/guardrails.js';
+export { mergeIntake, missingDetails, parseServiceExtraction } from './orchestrator/service.js';
 export { fixedMessage, type FixedMessage } from './orchestrator/messages.js';
 export {
   ScriptedChatModel,

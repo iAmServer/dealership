@@ -5,6 +5,7 @@ export * from './auth.js';
 export * from './conversation.js';
 export * from './customer.js';
 export * from './dealership.js';
+export * from './diagnostics.js';
 export * from './inventory.js';
 export * from './jobs.js';
 export * from './knowledge.js';

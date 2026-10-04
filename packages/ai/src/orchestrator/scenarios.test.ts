@@ -18,6 +18,8 @@ interface AgentScript {
   intent?: string;
   /** What the sales requirements extraction answers (JSON). */
   requirements?: object;
+  /** What the service intake extraction answers (JSON). */
+  intake?: object;
   /** Agent replies in order: a tool call or the final text. */
   agent: (AIMessage | string)[];
   summary?: string;
@@ -51,6 +53,7 @@ function conversation(options: {
   const model = new ScriptedChatModel((call: ScriptedCall) => {
     if (call.system.startsWith('Classify')) return script.intent ?? 'RECEPTION';
     if (call.system.startsWith('Summarize')) return script.summary ?? 'Summary.';
+    if (call.system.startsWith('Extract what is wrong')) return JSON.stringify(script.intake ?? {});
     if (call.system.startsWith('Extract')) return JSON.stringify(script.requirements ?? {});
     const next = script.agent.shift();
     if (next === undefined) throw new Error('Scenario ran out of agent replies');
@@ -92,7 +95,7 @@ function conversation(options: {
     async say(text: string, next: AgentScript) {
       Object.assign(
         script,
-        { intent: undefined, summary: undefined, requirements: undefined },
+        { intent: undefined, summary: undefined, requirements: undefined, intake: undefined },
         next,
         {
           agent: [...next.agent],
@@ -528,6 +531,101 @@ describe.each(Object.entries(SALES_FLOWS) as [Locale, (typeof SALES_FLOWS)['en']
   },
 );
 
+const SERVICE_FLOWS = {
+  en: {
+    brakes: 'My brakes make a squealing noise when I stop',
+    diagnosis: 'Your brake pads are worn out and need to be replaced.',
+    hedged:
+      'A squeal when braking could mean the pads are wearing, but only an inspection can tell. Please avoid driving it until our technicians check it. What vehicle do you drive?',
+    vehicle: "It's a 2019 Nissan Rogue, started last week",
+    instruction: 'Respond in English',
+  },
+  'fr-CA': {
+    brakes: 'Mes freins font un bruit de grincement quand j’arrête',
+    diagnosis: 'Vos plaquettes de frein sont usées et doivent être remplacées.',
+    hedged:
+      'Un grincement au freinage pourrait indiquer que les plaquettes s’usent, mais seule une inspection peut le confirmer. Évitez de conduire le véhicule d’ici là. Quel véhicule conduisez-vous?',
+    vehicle: 'C’est un Nissan Rogue 2019, depuis la semaine dernière',
+    instruction: 'Respond in French as spoken in Canada',
+  },
+} satisfies Record<Locale, Record<string, string>>;
+
+describe.each(Object.entries(SERVICE_FLOWS) as [Locale, (typeof SERVICE_FLOWS)['en']][])(
+  'service flows (%s)',
+  (locale, t) => {
+    // The model under-rates the urgency on purpose: the safety rules must still apply.
+    const brakeIntake = {
+      category: 'BRAKES',
+      urgency: 'ROUTINE',
+      symptoms: ['squealing noise'],
+      conditions: 'when stopping',
+    };
+
+    it('brake noise: an inspection recommendation, and never a definitive diagnosis', async () => {
+      const chat = conversation({ fallbackLocale: locale });
+      const state = await chat.say(t.brakes, {
+        intent: 'SERVICE',
+        intake: brakeIntake,
+        agent: [t.diagnosis],
+      });
+      expect(state).toMatchObject({
+        guardrailViolation: 'DEFINITIVE_DIAGNOSIS',
+        response: fixedMessage('inspectionFallback', locale),
+      });
+      expect(state.collectedInformation.serviceIntake).toMatchObject({
+        category: 'BRAKES',
+        urgency: 'SAFETY',
+      });
+      const [call] = agentCalls(chat.model);
+      expect(call!.system).toContain(t.instruction);
+      expect(call!.system).toContain('advise them not to drive it until it is inspected');
+      expect(call!.system).toContain('Ask one short clarifying question about since when');
+      expect(call!.tools).not.toContain('searchInventory');
+    });
+
+    it('allows a hedged answer that recommends an inspection, then keeps collecting details', async () => {
+      const chat = conversation({ fallbackLocale: locale });
+      const first = await chat.say(t.brakes, {
+        intent: 'SERVICE',
+        intake: brakeIntake,
+        agent: [t.hedged],
+      });
+      expect(first.guardrailViolation).toBeUndefined();
+      expect(first.response).toBe(t.hedged);
+
+      const second = await chat.say(t.vehicle, {
+        intent: 'SERVICE',
+        intake: { since: 'last week', vehicle: { year: 2019, make: 'Nissan', model: 'Rogue' } },
+        agent: [t.hedged],
+      });
+      expect(second.collectedInformation.serviceIntake).toEqual({
+        category: 'BRAKES',
+        urgency: 'SAFETY',
+        symptoms: ['squealing noise'],
+        warningLights: [],
+        conditions: 'when stopping',
+        since: 'last week',
+        vehicle: { year: 2019, make: 'Nissan', model: 'Rogue' },
+      });
+      // Everything is known: no more clarifying questions.
+      expect(agentCalls(chat.model)[1]!.system).not.toContain('clarifying question');
+    });
+
+    it('hands the intake to a service advisor', async () => {
+      const chat = conversation({ fallbackLocale: locale });
+      const state = await chat.say(t.brakes, {
+        intent: 'SERVICE',
+        intake: brakeIntake,
+        agent: [toolCall('requestHumanHandoff', { reason: 'UNCERTAIN', department: 'SERVICE' })],
+      });
+      expect(state.handoffSummary).toMatchObject({
+        recommendedDepartment: 'SERVICE',
+        informationCollected: { serviceIntake: { category: 'BRAKES', urgency: 'SAFETY' } },
+      });
+    });
+  },
+);
+
 describe('sales requirements across turns', () => {
   it('keeps what the customer said earlier and only asks about what is still missing', async () => {
     const chat = conversation({ fallbackLocale: 'en' });
@@ -566,7 +664,9 @@ describe('sales requirements across turns', () => {
     const [call] = agentCalls(chat.model);
     expect(call!.tools).not.toContain('searchInventory');
     expect(state.turnToolResults[0]).toMatchObject({ ok: false, errorCode: 'UNKNOWN_TOOL' });
-    expect(chat.model.calls.some((c) => c.system.startsWith('Extract'))).toBe(false);
+    expect(chat.model.calls.some((c) => c.system.startsWith('Extract what the customer'))).toBe(
+      false,
+    );
   });
 });
 
