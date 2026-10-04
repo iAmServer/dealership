@@ -59,7 +59,52 @@ export interface ConversationDetail extends ConversationListItem {
   handoffReason?: string;
   handoffSummary?: unknown;
   messages: ConversationMessage[];
+  /** The customer panel: contact details and vehicles on file. */
+  customerDetails?: ConversationCustomer;
+  /** The inventory vehicle the customer was looking at, from the handoff summary. */
+  vehicleOfInterest?: { id: string; year: number; make: string; model: string; trim?: string };
 }
+
+export interface ConversationCustomer {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email?: string;
+  phone?: string;
+  preferredLocale: Locale;
+  vehicles: { id: string; year: number; make: string; model: string; trim?: string }[];
+}
+
+export interface StaffReplyRequest {
+  content: string;
+}
+
+export interface AssignConversationRequest {
+  /** `null` unassigns. */
+  assignedUserId: string | null;
+}
+
+/**
+ * Live events for one dealership, published by the API (Redis pub/sub) to the
+ * staff dashboard and to the customer's chat widget (Stage 8.1).
+ */
+export type ConversationEvent =
+  | {
+      type: 'message.created';
+      dealershipId: string;
+      conversationId: string;
+      message: ConversationMessage;
+    }
+  | { type: 'conversation.updated'; dealershipId: string; conversation: ConversationListItem };
+
+/** WebSocket messages on `/staff/ws`, as `{ event, data }` JSON. */
+export type StaffClientEvent = { event: 'auth'; data: { token: string } };
+
+export type StaffServerEvent =
+  | { event: 'ready'; data: { dealershipId: string } }
+  | { event: 'conversation.updated'; data: ConversationListItem }
+  | { event: 'message.created'; data: { conversationId: string; message: ConversationMessage } }
+  | { event: 'error'; data: { code: string } };
 
 /** Settings → Web chat (`dealership:manage`). */
 export interface ChatWidgetSettings {
@@ -101,4 +146,6 @@ export type ChatServerEvent =
   | { event: 'status'; data: ChatProgress }
   | { event: 'reply.delta'; data: { id: string; text: string } }
   | { event: 'reply'; data: { message?: ChatMessage; handedOff: boolean } }
+  /** A staff member wrote to the customer. */
+  | { event: 'message'; data: ChatMessage }
   | { event: 'error'; data: { code: string } };

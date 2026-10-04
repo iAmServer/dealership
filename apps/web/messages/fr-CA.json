@@ -41,7 +41,8 @@
     "UNSUPPORTED_FILE": "Ce type de fichier n'est pas pris en charge ici. Utilisez un fichier PDF, Word (.docx) ou texte.",
     "KNOWLEDGE_UNAVAILABLE": "La base de connaissances est indisponible pour le moment. Réessayez plus tard.",
     "AI_PROVIDER_UNAVAILABLE": "Ce fournisseur d'IA n'est pas encore offert sur la plateforme. Choisissez-en un autre.",
-    "CHAT_SESSION_INVALID": "Cette conversation a expiré. Commencez-en une nouvelle."
+    "CHAT_SESSION_INVALID": "Cette conversation a expiré. Commencez-en une nouvelle.",
+    "CONVERSATION_CLOSED": "Cette conversation est fermée."
   },
   "Login": {
     "title": "Connexion",

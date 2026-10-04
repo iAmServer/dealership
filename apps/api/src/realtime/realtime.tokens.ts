@@ -1,0 +1,2 @@
+export const EVENTS_PUBLISHER = Symbol('EVENTS_PUBLISHER');
+export const EVENTS_SUBSCRIBER = Symbol('EVENTS_SUBSCRIBER');

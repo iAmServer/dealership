@@ -30,6 +30,7 @@ import {
 } from '../ai/ai.tokens.js';
 import { toChatMessage } from '../chat/chat-mapping.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ConversationsService } from './conversations.service.js';
 
 export interface TurnResult {
   reply?: ChatMessage;
@@ -62,6 +63,7 @@ export class ConversationTurnService {
     @Inject(TOOL_EXECUTOR) private readonly executor: ToolExecutor,
     @Inject(AI_RUN_RECORDER) private readonly recorder: AIRunRecorder,
     @Inject(CHAT_MODEL_FACTORY) private readonly models: ChatModelFactory,
+    private readonly conversations: ConversationsService,
   ) {}
 
   async respond(
@@ -212,6 +214,7 @@ export class ConversationTurnService {
       });
       return message;
     });
+    await this.conversations.announce(dealershipId, conversationId, [reply]);
     return { reply: toChatMessage(reply), handedOff: state.requiresHuman };
   }
 
@@ -253,6 +256,7 @@ export class ConversationTurnService {
       });
       return message;
     });
+    await this.conversations.announce(dealershipId, conversationId, [reply]);
     return { reply: toChatMessage(reply), handedOff: true };
   }
 }

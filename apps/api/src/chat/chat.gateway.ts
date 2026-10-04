@@ -3,6 +3,7 @@ import {
   ConnectedSocket,
   MessageBody,
   OnGatewayConnection,
+  OnGatewayDisconnect,
   SubscribeMessage,
   WebSocketGateway,
 } from '@nestjs/websockets';
@@ -12,6 +13,7 @@ import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
 import { Public } from '../auth/public.decorator.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ConversationEventsService } from '../realtime/conversation-events.service.js';
 import { sendChatMessageSchema } from './chat.schemas.js';
 import { ChatSessionService } from './chat-session.service.js';
 
@@ -19,6 +21,8 @@ interface Connection {
   origin?: string;
   session?: ChatSession;
   busy: boolean;
+  /** Stops forwarding staff replies to this socket. */
+  unsubscribe?: () => void;
 }
 
 /** Words per streamed chunk, and the pause between chunks. */
@@ -28,23 +32,29 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Live web chat for the widget (`/chat/ws`). The visitor authenticates with its
- * session token, then each message gets progress events and the reply. The
+ * session token, then each message gets progress events and the reply, and
+ * staff replies arrive as `message` events. The
  * reply text is released in chunks only after the guardrails approved it, so a
  * draft that gets replaced is never shown (SPEC §28).
  */
 @WebSocketGateway({ path: '/chat/ws' })
 @Public()
-export class ChatGateway implements OnGatewayConnection {
+export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private readonly logger = new Logger(ChatGateway.name);
   private readonly connections = new WeakMap<WebSocket, Connection>();
 
   constructor(
     private readonly sessions: ChatSessionService,
     private readonly prisma: PrismaService,
+    private readonly events: ConversationEventsService,
   ) {}
 
   handleConnection(client: WebSocket, request: IncomingMessage): void {
     this.connections.set(client, { origin: request.headers.origin, busy: false });
+  }
+
+  handleDisconnect(client: WebSocket): void {
+    this.connections.get(client)?.unsubscribe?.();
   }
 
   @SubscribeMessage('auth')
@@ -54,6 +64,19 @@ export class ChatGateway implements OnGatewayConnection {
       const session = await this.sessions.authenticate(data?.token);
       await this.assertOrigin(session.dealershipId, connection.origin);
       connection.session = session;
+      connection.unsubscribe?.();
+      connection.unsubscribe = await this.events.subscribe(session.dealershipId, (event) => {
+        // Only staff replies in this visitor's own conversation (SPEC §26).
+        if (
+          event.type === 'message.created' &&
+          event.conversationId === session.conversationId &&
+          event.message.role === 'HUMAN_AGENT'
+        )
+          this.send(client, {
+            event: 'message',
+            data: { ...event.message, role: 'HUMAN_AGENT' },
+          });
+      });
       const conversation = await this.prisma.conversation.findUniqueOrThrow({
         where: { id: session.conversationId },
         select: { locale: true },

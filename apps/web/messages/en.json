@@ -41,7 +41,8 @@
     "UNSUPPORTED_FILE": "That type of file isn't supported here. Use PDF, Word (.docx) or text files.",
     "KNOWLEDGE_UNAVAILABLE": "The knowledge base is unavailable right now. Try again later.",
     "AI_PROVIDER_UNAVAILABLE": "That AI provider isn't available on this platform yet. Choose another one.",
-    "CHAT_SESSION_INVALID": "This chat has expired. Start a new conversation."
+    "CHAT_SESSION_INVALID": "This chat has expired. Start a new conversation.",
+    "CONVERSATION_CLOSED": "This conversation is closed."
   },
   "Login": {
     "title": "Sign in",
