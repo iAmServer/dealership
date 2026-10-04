@@ -10,8 +10,13 @@ import {
   integrationCredentialContext,
 } from '@dealership/config';
 import type { ApiEnv, SecretBox } from '@dealership/config/node';
-import type { DataSource, IntegrationConnection } from '@dealership/database';
+import {
+  openIntegrationCredentials,
+  type DataSource,
+  type IntegrationConnection,
+} from '@dealership/database';
 import type {
+  CrmFieldMapping,
   IntegrationConnectionView,
   IntegrationProviderInfo,
   IntegrationSide,
@@ -32,6 +37,7 @@ const toView = (row: IntegrationConnection): IntegrationConnectionView => ({
   lastTestedAt: row.lastTestedAt?.toISOString(),
   lastSyncAt: row.lastSyncAt?.toISOString(),
   lastError: row.lastError ?? undefined,
+  ...(row.fieldMapping && { fieldMapping: row.fieldMapping as CrmFieldMapping }),
 });
 
 /**
@@ -93,6 +99,7 @@ export class IntegrationsService {
     const data = {
       provider: input.provider as DataSource,
       ...sealed,
+      ...(input.fieldMapping && { fieldMapping: input.fieldMapping }),
       status: 'NOT_TESTED' as const,
       lastError: null,
       ...(changedProvider && { syncCursor: null, lastSyncAt: null, lastTestedAt: null }),
@@ -146,7 +153,7 @@ export class IntegrationsService {
     const row = await this.prisma.integrationConnection.findUnique({
       where: { dealershipId_side: { dealershipId, side } },
     });
-    return this.open(dealershipId, side, row);
+    return openIntegrationCredentials(this.box, row);
   }
 
   /** New values over the saved ones (same provider only); every field must end up set. */
@@ -170,7 +177,9 @@ export class IntegrationsService {
         apiError('SECRETS_UNAVAILABLE', 'No master key is configured for secrets'),
       );
     const saved =
-      current?.provider === input.provider ? await this.open(dealershipId, side, current) : {};
+      current?.provider === input.provider
+        ? await openIntegrationCredentials(this.box, current)
+        : {};
     const values = { ...saved, ...input.credentials };
     const missing = fields.filter((field) => !values[field.name]).map((field) => field.name);
     if (missing.length)
@@ -186,18 +195,5 @@ export class IntegrationsService {
       integrationCredentialContext(dealershipId, side, input.provider),
     );
     return { ...sealed, savedFields: Object.keys(values) };
-  }
-
-  private async open(
-    dealershipId: string,
-    side: IntegrationSide,
-    row: IntegrationConnection | null,
-  ): Promise<Record<string, string>> {
-    if (!row?.ciphertext || !row.keyId || !this.box) return {};
-    const json = await this.box.open(
-      { ciphertext: row.ciphertext, keyId: row.keyId },
-      integrationCredentialContext(dealershipId, side, row.provider),
-    );
-    return JSON.parse(json) as Record<string, string>;
   }
 }

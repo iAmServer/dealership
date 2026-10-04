@@ -519,3 +519,29 @@ time zone, and API errors as codes rather than English text.
   - Retries apply. The idempotency key hashes the content, so the same lead information is sent once.
   - The XML is the body and also `lead.xml`.
   - The worker sends email through SMTP (`SMTP_URL`, `SmtpEmailProvider`) or the mock.
+
+## HubSpot and Salesforce (Stage 11.7)
+
+- **Clients:** `HubSpotClient` (private-app token, CRM v3) and `SalesforceClient` (connected app, OAuth 2.0
+  client credentials, REST v61.0) implement `RemoteCrmClient`: contact lookup, deal or lead
+  create/update, notes, and contact pages for the sync.
+  - Both go through `crmRequest`, which keeps the rate limit and retries once on 429/5xx or a network
+    error.
+  - Errors map to provider errors: 401/403 and outages are `UNAVAILABLE` (the assistant hands off), a
+    rejected write is `CONFLICT`, 404 is `NOT_FOUND`.
+  - SOQL values are escaped with `soqlString`.
+- **Mirroring:** `MirroredCrmProvider` puts a hosted CRM behind the CRM interface while leads,
+  activities and follow-ups stay in the local database.
+  - Lookups ask the CRM first and import what it knows (`upsertSyncedCustomer`, so the system of record
+    wins).
+  - A new lead is created in the CRM first (contact found or created, then a HubSpot deal or a
+    Salesforce lead), then locally, and mapped (`dataSource` + `externalId`). A CRM outage creates
+    nothing locally.
+  - Status changes and notes are pushed to the mapped record.
+- **Field mapping:** per dealership, in `IntegrationConnection.fieldMapping`, set from Settings →
+  Integrations. It covers CRM stages or statuses per lead status, a vehicle custom field and the
+  HubSpot pipeline. With Salesforce Automotive Cloud the vehicle field receives the VIN. Names are
+  restricted to safe characters.
+- **Sync:** the worker syncs both CRMs' contacts hourly through `runSync`.
+- **Tests:** contract tests and client tests run against recorded responses (`HUBSPOT_FIXTURES`,
+  `SALESFORCE_FIXTURES`, `replayFetch`); this environment can't reach the live APIs.

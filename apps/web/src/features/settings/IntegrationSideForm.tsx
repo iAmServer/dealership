@@ -40,6 +40,9 @@ export function IntegrationSideForm({
   const selected = options.find((p) => p.id === providerId);
   const sameProvider = providerId === connection.provider;
 
+  const hostedCrm = side === 'CRM' && (providerId === 'HUBSPOT' || providerId === 'SALESFORCE');
+  const [mappingError, setMappingError] = useState(false);
+
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -49,10 +52,19 @@ export function IntegrationSideForm({
         String(form.get(field.name) ?? ''),
       ]),
     );
+    const mappingText = String(form.get('fieldMapping') ?? '').trim();
+    let fieldMapping: unknown;
+    try {
+      fieldMapping = hostedCrm && mappingText ? JSON.parse(mappingText) : undefined;
+    } catch {
+      setMappingError(true);
+      return;
+    }
+    setMappingError(false);
     save.mutate({
       method: 'PUT',
       path: `/integrations/${side}`,
-      body: { provider: providerId, credentials },
+      body: { provider: providerId, credentials, fieldMapping },
     });
   }
 
@@ -105,6 +117,30 @@ export function IntegrationSideForm({
           </label>
         ))}
       </div>
+      {hostedCrm && (
+        <details>
+          <summary>{t('fieldMapping')}</summary>
+          <p className={`${uiStyles.muted} ${uiStyles.small}`}>{t('fieldMappingHint')}</p>
+          <label className={uiStyles.field}>
+            <span>{t('fieldMappingJson')}</span>
+            <textarea
+              name="fieldMapping"
+              rows={5}
+              spellCheck={false}
+              defaultValue={
+                sameProvider && connection.fieldMapping
+                  ? JSON.stringify(connection.fieldMapping, null, 2)
+                  : ''
+              }
+            />
+          </label>
+          {mappingError && (
+            <p role="alert" className={uiStyles.muted}>
+              {t('fieldMappingInvalid')}
+            </p>
+          )}
+        </details>
+      )}
       <button type="submit" className={uiStyles.primaryButton} disabled={save.isPending}>
         {t('save')}
       </button>{' '}

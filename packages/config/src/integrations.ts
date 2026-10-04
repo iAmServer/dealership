@@ -28,6 +28,24 @@ export const INTEGRATION_PROVIDERS: readonly IntegrationProviderInfo[] = [
     ],
   },
   {
+    id: 'HUBSPOT',
+    label: 'HubSpot',
+    sides: ['CRM'],
+    availability: 'AVAILABLE',
+    credentialFields: [{ name: 'accessToken', secret: true }],
+  },
+  {
+    id: 'SALESFORCE',
+    label: 'Salesforce',
+    sides: ['CRM'],
+    availability: 'AVAILABLE',
+    credentialFields: [
+      { name: 'instanceUrl', secret: false },
+      { name: 'clientId', secret: false },
+      { name: 'clientSecret', secret: true },
+    ],
+  },
+  {
     id: 'VINSOLUTIONS',
     label: 'VinSolutions',
     sides: ['CRM'],

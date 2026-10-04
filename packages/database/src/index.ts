@@ -31,3 +31,4 @@ export {
   type SyncResult,
   type SyncSource,
 } from './sync.js';
+export { openIntegrationCredentials } from './integration-credentials.js';

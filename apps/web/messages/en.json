@@ -481,11 +481,17 @@
     },
     "credential": {
       "clientId": "Client ID",
-      "clientSecret": "Client secret"
+      "clientSecret": "Client secret",
+      "accessToken": "Private app access token",
+      "instanceUrl": "Instance URL"
     },
     "leadDeliveryTitle": "Lead delivery (ADF/XML)",
     "leadDeliveryHint": "Works with almost any CRM: every lead the assistant creates or updates is also emailed in ADF/XML to your CRM's lead address. Leave empty to turn it off.",
-    "adfEmail": "CRM lead address"
+    "adfEmail": "CRM lead address",
+    "fieldMapping": "Field mapping (advanced)",
+    "fieldMappingHint": "Your CRM's names for our lead statuses and custom fields, e.g. '{'\"leadStatus\": '{'\"NEW\": \"lead_in\"'}', \"vehicleField\": \"vehicle_of_interest\"'}'. For Salesforce Automotive Cloud add \"automotiveCloud\": true.",
+    "fieldMappingJson": "Mapping (JSON)",
+    "fieldMappingInvalid": "The mapping isn't valid JSON."
   },
   "ChatDemo": {
     "badge": "Demo data",

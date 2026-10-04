@@ -46,6 +46,7 @@ export interface IntegrationConnectionView {
   lastSyncAt?: string;
   /** The last test or sync failure, shown instead of failing silently. */
   lastError?: string;
+  fieldMapping?: CrmFieldMapping;
 }
 
 export interface IntegrationsResponse {
@@ -61,6 +62,25 @@ export interface UpdateIntegrationRequest {
   provider: IntegrationProviderId;
   /** Omitted fields keep their saved value. */
   credentials?: Record<string, string>;
+  /** Not secret; replaces the saved mapping when given. */
+  fieldMapping?: CrmFieldMapping;
+}
+
+/**
+ * How a dealership's CRM names things (Stage 11.7), configured per dealership:
+ * the CRM stage or status for each of our lead statuses, and custom fields.
+ */
+export interface CrmFieldMapping {
+  /** E.g. HubSpot deal stages or Salesforce lead statuses, by our lead status. */
+  leadStatus?: Partial<
+    Record<'NEW' | 'CONTACTED' | 'QUALIFIED' | 'APPOINTMENT_SET' | 'WON' | 'LOST', string>
+  >;
+  /** A custom field that receives the vehicle of interest, e.g. `vehicle_of_interest__c`. */
+  vehicleField?: string;
+  /** Salesforce Automotive Cloud: the lead's vehicle goes to `vehicleField` as the VIN. */
+  automotiveCloud?: boolean;
+  /** HubSpot deal pipeline (default `default`). */
+  pipeline?: string;
 }
 
 /** A customer as a CRM sends it during a sync. */

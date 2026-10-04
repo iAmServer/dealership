@@ -15,7 +15,7 @@ type Db = Pick<PrismaClient, 'customer' | 'vehicle' | 'integrationConnection'>;
  * overwrite local values.
  */
 export async function upsertSyncedCustomer(
-  db: Db,
+  db: Pick<PrismaClient, 'customer'>,
   dealershipId: string,
   source: DataSource,
   record: ExternalCustomer,
@@ -59,7 +59,7 @@ export async function upsertSyncedCustomer(
 
 /** As `upsertSyncedCustomer`, for inventory: matched by external id, then by VIN. */
 export async function upsertSyncedVehicle(
-  db: Db,
+  db: Pick<PrismaClient, 'vehicle'>,
   dealershipId: string,
   source: DataSource,
   record: ExternalVehicle,

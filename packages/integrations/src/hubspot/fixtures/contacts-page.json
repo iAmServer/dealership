@@ -1,0 +1,29 @@
+{
+  "results": [
+    {
+      "id": "51",
+      "properties": {
+        "email": "chloe.leblanc@example.com",
+        "firstname": "Chloé",
+        "hs_language": "fr-ca",
+        "lastname": "Leblanc",
+        "phone": "+15065550111"
+      },
+      "archived": false
+    },
+    {
+      "id": "52",
+      "properties": {
+        "email": "sam.ross@example.com",
+        "firstname": "Sam",
+        "hs_language": null,
+        "lastname": "Ross",
+        "phone": null
+      },
+      "archived": false
+    }
+  ],
+  "paging": {
+    "next": { "after": "53", "link": "https://api.hubapi.com/crm/v3/objects/contacts?after=53" }
+  }
+}
