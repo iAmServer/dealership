@@ -23,6 +23,19 @@ describe('guardrails', () => {
     expect(checkReply('The Rogue is in stock.', inventory, '')).toBeUndefined();
   });
 
+  it('needs a successful booking for "your service appointment is booked", in both languages', () => {
+    const lead = [{ tool: 'createServiceRequest', ok: true, data: {} }];
+    for (const reply of [
+      'Your service appointment is booked for Monday.',
+      'Votre rendez-vous de service est confirmé pour lundi.',
+    ]) {
+      expect(checkReply(reply, lead, ''), reply).toBe('UNCONFIRMED_ACTION');
+      expect(
+        checkReply(reply, [...lead, { tool: 'createAppointment', ok: true, data: {} }], ''),
+      ).toBeUndefined();
+    }
+  });
+
   it('ignores times and plain numbers', () => {
     expect(
       checkReply('We close at 17 h 30 on Saturday, and we have 3 bays.', [], ''),

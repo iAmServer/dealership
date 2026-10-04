@@ -210,8 +210,13 @@ export class ToolExecutor {
           services: this.options.services,
           signal: controller.signal,
           // The session's own context object, so the update lasts for the rest of the run.
-          remember: ({ customerId, leadId }) =>
-            Object.assign(context, customerId && { customerId }, leadId && { leadId }),
+          remember: ({ customerId, leadId, serviceRequestId }) =>
+            Object.assign(
+              context,
+              customerId && { customerId },
+              leadId && { leadId },
+              serviceRequestId && { serviceRequestId },
+            ),
         }),
         timeout,
       ]);

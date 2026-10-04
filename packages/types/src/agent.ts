@@ -131,6 +131,8 @@ export type HandoffReason =
   | 'SENSITIVE'
   | 'UNCERTAIN'
   | 'UNSUPPORTED'
+  /** A technician or service advisor has to look at it (SPEC §14). */
+  | 'TECHNICIAN_REVIEW'
   | 'TOOL_FAILURES'
   | 'AI_UNAVAILABLE'
   | 'OTHER';

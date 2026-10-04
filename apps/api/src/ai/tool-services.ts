@@ -9,7 +9,9 @@ import type {
 import { DealershipsService } from '../dealerships/dealerships.service.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
+import { AppointmentToolsService } from './appointment-tools.service.js';
 import { SalesToolsService } from './sales-tools.service.js';
+import { ServiceToolsService } from './service-tools.service.js';
 import { SchedulingService } from '../scheduling/scheduling.service.js';
 
 /**
@@ -57,8 +59,13 @@ export class ApiToolServices implements ToolServices {
   };
 
   readonly appointments: ToolServices['appointments'] = {
-    availability: (context, search) => this.sales.availability(context, search),
-    book: (context, request) => this.sales.book(context, request),
+    availability: (context, search) => this.appointmentTools.availability(context, search),
+    book: (context, request) => this.appointmentTools.book(context, request),
+  };
+
+  readonly service: ToolServices['service'] = {
+    history: (context) => this.serviceTools.serviceHistory(context),
+    createRequest: (context, input) => this.serviceTools.createRequest(context, input),
   };
 
   constructor(
@@ -67,6 +74,8 @@ export class ApiToolServices implements ToolServices {
     private readonly knowledgeService: KnowledgeService,
     private readonly inventoryService: InventoryService,
     private readonly sales: SalesToolsService,
+    private readonly appointmentTools: AppointmentToolsService,
+    private readonly serviceTools: ServiceToolsService,
   ) {}
 
   private async profile(dealershipId: string): Promise<DealershipProfile> {

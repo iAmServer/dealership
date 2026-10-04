@@ -275,9 +275,19 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
     English or French, force SAFETY whatever the model said.
   - `serviceAgent` recommends an inspection. When the urgency is SAFETY it advises not to drive the
     vehicle, and it asks one clarifying question about up to two missing details.
+- **Service actions** (Stage 6.2), in `ServiceToolsService` and `AppointmentToolsService`:
+  - `createServiceRequest` stores the intake (category, urgency, symptoms, vehicle) with the conversation.
+    It finds or creates the customer as `createLead` does, and updates the conversation's open request
+    instead of duplicating it. It links the request to the vehicle on file when exactly one matches.
+  - Service visits use the same two-step booking: `findAppointmentAvailability` with type SERVICE, then
+    `createAppointment` with `customerConfirmed: true`. The visit is linked to the service request.
+  - `getServiceHistory` needs `ToolContext.customerVerified`, which only a channel that proves identity
+    sets. Web chat never does, so the agent offers a service advisor instead.
+  - When a technician's judgment is needed (a diagnosis, a repair estimate, a safety worry), the agent
+    hands off with reason `TECHNICIAN_REVIEW` to SERVICE, and the intake goes into the summary.
 - **Diagnostics** (SPEC §15): `VehicleDiagnosticsProvider` (`getDiagnosticCodes`, `getVehicleData`) in
   `@dealership/integrations`, with a deterministic `MockVehicleDiagnosticsProvider`. No AI tool reads it
-  yet: diagnostics are customer data, and the chat customer is unverified.
+  yet: like service history, it will need a verified customer.
 - **Agent**: reception uses one shared node with its role prompt until Phase 7.
 - **Both kinds of agent node**:
   - Loop through up to 4 tool rounds via `ToolSession`.

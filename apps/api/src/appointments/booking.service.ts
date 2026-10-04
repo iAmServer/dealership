@@ -89,8 +89,8 @@ export class BookingService {
 
 /**
  * Sales staff may book test drives (`test_drives:create`); everything else needs
- * `appointments:manage`. The AI assistant (`null`) books test drives and sales
- * visits only; service bookings arrive with the service agent.
+ * `appointments:manage`. The AI assistant (`null`) books for the customer it is
+ * talking to, after they confirmed the time.
  */
 export function assertMayBook(
   principal: AuthPrincipal | null,
@@ -99,7 +99,7 @@ export function assertMayBook(
   const allowed = principal
     ? hasPermission(principal.role, 'appointments:manage') ||
       (type === 'TEST_DRIVE' && hasPermission(principal.role, 'test_drives:create'))
-    : type === 'TEST_DRIVE' || type === 'SALES_VISIT';
+    : true;
   if (allowed) return;
   throw new ForbiddenException(
     apiError('AUTH_FORBIDDEN', 'You do not have permission to book this appointment'),
