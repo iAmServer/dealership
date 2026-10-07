@@ -9,7 +9,6 @@ export {
   MockVehicleDiagnosticsProvider,
   type DiagnosticsFixture,
 } from './diagnostics/mock-vehicle-diagnostics.provider.js';
-export * from './keyloop/index.js';
 export {
   findOpenSlots,
   type BookedInterval,
@@ -61,9 +60,4 @@ export {
 export { createRemoteCrmClient } from './crm/create-client.js';
 export { replayFetch, type RecordedExchange } from './crm/replay.js';
 export { HubSpotClient } from './hubspot/hubspot.client.js';
-export {
-  SalesforceClient,
-  soqlString,
-  type SalesforceCredentials,
-} from './salesforce/salesforce.client.js';
-export { HUBSPOT_FIXTURES, SALESFORCE_FIXTURES } from './crm/fixtures.js';
+export { HUBSPOT_FIXTURES } from './crm/fixtures.js';

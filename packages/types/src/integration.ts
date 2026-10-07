@@ -3,18 +3,7 @@
 export type IntegrationSide = 'CRM' | 'DMS';
 
 /** A system a dealership can connect; also the `source` of records synced from it. */
-export type IntegrationProviderId =
-  | 'MOCK'
-  | 'KEYLOOP'
-  | 'VINSOLUTIONS'
-  | 'ELEAD'
-  | 'DEALERSOCKET'
-  | 'CDK'
-  | 'REYNOLDS'
-  | 'PBS'
-  | 'DEALERTRACK'
-  | 'HUBSPOT'
-  | 'SALESFORCE';
+export type IntegrationProviderId = 'MOCK' | 'HUBSPOT';
 
 /** AVAILABLE can be picked; GATED waits for partner access (ROADMAP Phase 10/11 gates). */
 export type IntegrationAvailability = 'AVAILABLE' | 'GATED';

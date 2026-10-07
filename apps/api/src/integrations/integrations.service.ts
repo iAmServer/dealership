@@ -9,7 +9,7 @@ import {
   INTEGRATION_PROVIDERS,
   integrationCredentialContext,
 } from '@dealership/config';
-import type { ApiEnv, SecretBox } from '@dealership/config/node';
+import type { SecretBox } from '@dealership/config/node';
 import {
   openIntegrationCredentials,
   type DataSource,
@@ -23,7 +23,6 @@ import type {
   IntegrationsResponse,
 } from '@dealership/types';
 import { apiError } from '../common/api-error.js';
-import { API_ENV } from '../config/api-env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DealershipProviderFactory } from './dealership-provider.factory.js';
 import type { UpdateIntegrationInput } from './integrations.schemas.js';
@@ -49,17 +48,11 @@ export class IntegrationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly providers: DealershipProviderFactory,
-    @Inject(API_ENV) private readonly env: ApiEnv,
     @Inject(INTEGRATION_SECRETS) private readonly box: SecretBox | null,
   ) {}
 
-  /** Keyloop becomes available only when the platform switches it on. */
   catalog(): IntegrationProviderInfo[] {
-    return INTEGRATION_PROVIDERS.map((provider) =>
-      provider.id === 'KEYLOOP' && this.env.KEYLOOP_ENABLED
-        ? { ...provider, availability: 'AVAILABLE' }
-        : provider,
-    );
+    return [...INTEGRATION_PROVIDERS];
   }
 
   async list(dealershipId: string): Promise<IntegrationsResponse> {

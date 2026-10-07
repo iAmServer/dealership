@@ -1,6 +1,0 @@
-[
-  {
-    "message": "No such column 'Vehicle_of_Interest__c' on sobject of type Lead",
-    "errorCode": "INVALID_FIELD"
-  }
-]

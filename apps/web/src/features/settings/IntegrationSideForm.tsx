@@ -40,7 +40,7 @@ export function IntegrationSideForm({
   const selected = options.find((p) => p.id === providerId);
   const sameProvider = providerId === connection.provider;
 
-  const hostedCrm = side === 'CRM' && (providerId === 'HUBSPOT' || providerId === 'SALESFORCE');
+  const hostedCrm = side === 'CRM' && providerId === 'HUBSPOT';
   const [mappingError, setMappingError] = useState(false);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

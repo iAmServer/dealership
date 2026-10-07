@@ -32,19 +32,14 @@ enum UserRole {
   FINANCE_USER
 }
 
-/// Where a record comes from, and the integration providers a dealership can connect (Stage 11.1).
+/// Where a record comes from, and the systems a dealership can connect (Stage 11.1): the
+/// built-in demo data (MOCK), HubSpot (CRM), Merlin (inventory) and Serti (DMS).
+/// WIP: needs a migration (pending a decision on rows from removed systems).
 enum DataSource {
   MOCK
-  KEYLOOP
-  VINSOLUTIONS
-  ELEAD
-  DEALERSOCKET
-  CDK
-  REYNOLDS
-  PBS
-  DEALERTRACK
   HUBSPOT
-  SALESFORCE
+  MERLIN
+  SERTI
 }
 
 enum VehicleCondition {

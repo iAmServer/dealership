@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ApiEnv, SecretBox } from '@dealership/config/node';
+import type { SecretBox } from '@dealership/config/node';
 import {
   openIntegrationCredentials,
   type DataSource,
@@ -9,8 +9,6 @@ import {
   composeDealershipProvider,
   createRemoteCrmClient,
   DealershipProviderError,
-  KeyloopClient,
-  KeyloopDealershipProvider,
   MirroredCrmProvider,
   MockDealershipProvider,
   type CrmProvider,
@@ -18,7 +16,6 @@ import {
   type DmsProvider,
 } from '@dealership/integrations';
 import type { CrmFieldMapping, IntegrationSide } from '@dealership/types';
-import { API_ENV } from '../config/api-env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SchedulingService } from '../scheduling/scheduling.service.js';
 import { INTEGRATION_SECRETS } from './integrations.tokens.js';
@@ -38,7 +35,6 @@ export class DealershipProviderFactory {
   constructor(
     private readonly prisma: PrismaService,
     private readonly scheduling: SchedulingService,
-    @Inject(API_ENV) private readonly env: ApiEnv,
     @Inject(INTEGRATION_SECRETS) private readonly box: SecretBox | null,
   ) {}
 
@@ -70,9 +66,9 @@ export class DealershipProviderFactory {
     return { CRM: sideChoice('CRM'), DMS: sideChoice('DMS') };
   }
 
-  /** A hosted CRM (HubSpot, Salesforce) mirrored into the local records (Stage 11.7). */
+  /** A hosted CRM (HubSpot) mirrored into the local records (Stage 11.7). */
   private async crm({ provider, row }: SideChoice, dealershipId: string): Promise<CrmProvider> {
-    if (provider !== 'HUBSPOT' && provider !== 'SALESFORCE')
+    if (provider !== 'HUBSPOT')
       return this.dms({ provider, row }, dealershipId);
     const client = createRemoteCrmClient(
       provider,
@@ -84,12 +80,10 @@ export class DealershipProviderFactory {
     return new MirroredCrmProvider(await this.mock(dealershipId), client, this.prisma);
   }
 
-  /** The mock and Keyloop serve both sides. */
+  /** The mock serves both sides. */
   private async dms({ provider }: SideChoice, dealershipId: string): Promise<DealershipProvider> {
     if (provider === 'MOCK') return this.mock(dealershipId);
     // Never fall back to mock data for a dealership that expects its real systems.
-    if (provider === 'KEYLOOP' && this.env.KEYLOOP_ENABLED)
-      return new KeyloopDealershipProvider(new KeyloopClient({}), dealershipId);
     throw new DealershipProviderError('UNAVAILABLE', `${provider} is not available`);
   }
 
