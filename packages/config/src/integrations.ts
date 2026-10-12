@@ -4,12 +4,12 @@ import type {
   IntegrationSide,
 } from '@dealership/types';
 
-/** Systems a dealership can connect (Stage 11.1). The mock needs no credentials. */
+/** Systems a dealership can connect (Stage 11.1): HubSpot, Merlin and Serti. The mock needs no credentials. */
 export const INTEGRATION_PROVIDERS: readonly IntegrationProviderInfo[] = [
   {
     id: 'MOCK',
     label: 'Demo data (built in)',
-    sides: ['CRM', 'DMS'],
+    sides: ['CRM', 'INVENTORY', 'DMS'],
     availability: 'AVAILABLE',
     credentialFields: [],
   },
@@ -20,9 +20,31 @@ export const INTEGRATION_PROVIDERS: readonly IntegrationProviderInfo[] = [
     availability: 'AVAILABLE',
     credentialFields: [{ name: 'accessToken', secret: true }],
   },
+  // Simulated with test data until Merlin's and Serti's API docs and access exist;
+  // their credential fields come with the real clients.
+  {
+    id: 'MERLIN',
+    label: 'Merlin',
+    sides: ['INVENTORY'],
+    availability: 'AVAILABLE',
+    credentialFields: [],
+    simulated: true,
+  },
+  {
+    id: 'SERTI',
+    label: 'Serti',
+    sides: ['DMS'],
+    availability: 'AVAILABLE',
+    credentialFields: [],
+    simulated: true,
+  },
 ];
 
-export const INTEGRATION_SIDES = ['CRM', 'DMS'] as const satisfies readonly IntegrationSide[];
+export const INTEGRATION_SIDES = [
+  'CRM',
+  'INVENTORY',
+  'DMS',
+] as const satisfies readonly IntegrationSide[];
 
 export const findIntegrationProvider = (id: string) =>
   INTEGRATION_PROVIDERS.find((provider) => provider.id === id);

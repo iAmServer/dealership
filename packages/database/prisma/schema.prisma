@@ -34,10 +34,20 @@ enum UserRole {
 
 /// Where a record comes from, and the systems a dealership can connect (Stage 11.1): the
 /// built-in demo data (MOCK), HubSpot (CRM), Merlin (inventory) and Serti (DMS).
-/// WIP: needs a migration (pending a decision on rows from removed systems).
+/// The values marked legacy belong to systems no longer integrated: kept so existing rows
+/// stay valid, never offered for new connections.
 enum DataSource {
   MOCK
+  KEYLOOP /// legacy
+  VINSOLUTIONS /// legacy
+  ELEAD /// legacy
+  DEALERSOCKET /// legacy
+  CDK /// legacy
+  REYNOLDS /// legacy
+  PBS /// legacy
+  DEALERTRACK /// legacy
   HUBSPOT
+  SALESFORCE /// legacy
   MERLIN
   SERTI
 }
@@ -259,7 +269,7 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  dealership            Dealership?    @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  dealership            Dealership?      @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
   assignedLeads         Lead[]
   assignedAppointments  Appointment[]
   assignedConversations Conversation[]
@@ -975,21 +985,21 @@ enum FollowUpTrigger {
 
 /// When and how a dealership follows up (Stage 9.2, ADR-0006). Rules decide whether to send, never the LLM.
 model FollowUpRule {
-  id                String              @id @default(cuid())
-  dealershipId      String
-  trigger           FollowUpTrigger
-  enabled           Boolean             @default(false)
+  id           String              @id @default(cuid())
+  dealershipId String
+  trigger      FollowUpTrigger
+  enabled      Boolean             @default(false)
   /// After the trigger (or, for reminders, before the appointment).
-  delayMinutes      Int
+  delayMinutes Int
   /// Messages per trigger, `delayMinutes` apart, while the customer hasn't responded.
-  maxAttempts       Int                 @default(1)
-  channel           NotificationChannel @default(SMS)
+  maxAttempts  Int                 @default(1)
+  channel      NotificationChannel @default(SMS)
   /// The follow-up agent personalizes the template; otherwise the template is sent as is.
-  useAssistant      Boolean             @default(false)
+  useAssistant Boolean             @default(false)
   /// Custom `{ en, fr-CA }` templates; a missing language blocks the send. Null uses the defaults.
-  templates         Json?
-  updatedById       String?
-  updatedAt         DateTime            @updatedAt
+  templates    Json?
+  updatedById  String?
+  updatedAt    DateTime            @updatedAt
 
   dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
 
@@ -1027,9 +1037,12 @@ model FollowUp {
   @@index([status, scheduledFor])
 }
 
+/// CRM: customers and leads (HubSpot). INVENTORY: vehicles for sale, read live (Merlin).
+/// DMS: appointments and service history (Serti).
 enum IntegrationSide {
   CRM
   DMS
+  INVENTORY
 }
 
 enum IntegrationStatus {

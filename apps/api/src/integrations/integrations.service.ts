@@ -67,7 +67,7 @@ export class IntegrationsService {
         : { side, provider: dealership.provider, status: 'NOT_TESTED', savedFields: [] };
     };
     return {
-      connections: { CRM: view('CRM'), DMS: view('DMS') },
+      connections: { CRM: view('CRM'), INVENTORY: view('INVENTORY'), DMS: view('DMS') },
       providers: this.catalog(),
       canStoreCredentials: !!this.box,
       leadDelivery: { adfEmail: dealership.adfLeadEmail ?? undefined },

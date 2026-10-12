@@ -34,14 +34,16 @@ export interface SyncWorkerOptions {
   prefix?: string;
 }
 
-const QUEUE_FOR: Record<IntegrationSide, string> = {
+/** Sides that can sync: the DMS (appointments, service) is always read through its provider. */
+const QUEUE_FOR = {
   CRM: QUEUES.crmSync,
-  DMS: QUEUES.inventorySync,
-};
+  INVENTORY: QUEUES.inventorySync,
+} as const satisfies Partial<Record<IntegrationSide, string>>;
 
 /**
  * `crm-sync` and `inventory-sync` (Stage 11.1): hourly, every connected CRM and
- * DMS that has a sync source is pulled within its rate limit. One dealership's
+ * inventory system that has a sync source is pulled within its rate limit (HubSpot
+ * contacts; Merlin is read live, so it has none). One dealership's
  * failure is stored on its connection (shown in Settings) and never stops the others.
  */
 export async function startSyncWorkers(
@@ -84,7 +86,7 @@ export async function startSyncWorkers(
   };
 
   const workers: Worker[] = [];
-  for (const side of ['CRM', 'DMS'] as const) {
+  for (const side of ['CRM', 'INVENTORY'] as const) {
     const queue = new Queue(QUEUE_FOR[side], { connection, ...prefix });
     await queue.upsertJobScheduler(
       SYNC_SCHEDULER,

@@ -39,11 +39,29 @@ export {
   composeDealershipProvider,
   type CrmProvider,
   type DmsProvider,
+  type InventoryProvider,
 } from './dealership-provider.js';
+export {
+  MERLIN_TEST_INVENTORY,
+  SimulatedMerlinClient,
+  type MerlinClient,
+  type MerlinQuery,
+  type MerlinVehicle,
+} from './merlin/merlin.client.js';
+export { MerlinInventoryProvider } from './merlin/merlin.provider.js';
+export {
+  SimulatedSertiClient,
+  type SertiBookingRequest,
+  type SertiClient,
+  type SertiServiceVisit,
+} from './serti/serti.client.js';
+export { SertiDmsProvider } from './serti/serti.provider.js';
 export { RateLimiter } from './rate-limiter.js';
 export {
   CRM_CONTRACT,
   DMS_CONTRACT,
+  INVENTORY_CONTRACT,
+  type InventoryFixture,
   type ContractCase,
   type CrmFixture,
   type DmsFixture,

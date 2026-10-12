@@ -5,12 +5,13 @@ import {
   DealershipProviderError,
   type CrmProvider,
   type DmsProvider,
+  type InventoryProvider,
 } from '../dealership-provider.js';
 
 /**
  * Behaviour every CRM and DMS provider must have (Stage 11.1), written without a
  * test framework so each provider's tests run it against its own fixtures (the
- * mock against the database; partner providers against recorded responses).
+ * mock against the database; Merlin and Serti against their test data).
  */
 export interface ContractCase<P, F> {
   name: string;
@@ -26,11 +27,14 @@ export interface CrmFixture {
   customerId: string;
 }
 
-export interface DmsFixture {
+export interface InventoryFixture {
   /** An inventory vehicle of this dealership. */
   vehicleId: string;
   /** Another dealership's vehicle: must never be returned. */
   otherDealershipVehicleId: string;
+}
+
+export interface DmsFixture {
   /** A customer-owned vehicle with at least two service records. */
   serviceVehicleId: string;
   customerId: string;
@@ -76,17 +80,45 @@ export const CRM_CONTRACT: ContractCase<CrmProvider, CrmFixture>[] = [
   },
 ];
 
-export const DMS_CONTRACT: ContractCase<DmsProvider, DmsFixture>[] = [
+export const INVENTORY_CONTRACT: ContractCase<InventoryProvider, InventoryFixture>[] = [
   {
     name: 'returns its own inventory only',
-    async run(dms, fixture) {
-      const vehicles = await dms.searchInventory({});
+    async run(inventory, fixture) {
+      const vehicles = await inventory.searchInventory({});
       assert.ok(vehicles.length > 0, 'expected inventory');
-      assert.ok(vehicles.every((v) => v.dealershipId === dms.dealershipId));
-      assert.equal((await dms.getVehicle(fixture.vehicleId))?.id, fixture.vehicleId);
-      assert.equal(await dms.getVehicle(fixture.otherDealershipVehicleId), null);
+      assert.ok(vehicles.every((v) => v.dealershipId === inventory.dealershipId));
+      assert.equal((await inventory.getVehicle(fixture.vehicleId))?.id, fixture.vehicleId);
+      assert.equal(await inventory.getVehicle(fixture.otherDealershipVehicleId), null);
     },
   },
+  {
+    name: 'filters by model, condition, status and price',
+    async run(inventory) {
+      const sample = (await inventory.searchInventory({ limit: 100 })).find(
+        (v) => v.price !== undefined,
+      );
+      assert.ok(sample, 'expected a priced vehicle');
+      const found = await inventory.searchInventory({
+        model: sample.model.toUpperCase(),
+        condition: [sample.condition],
+        status: [sample.status],
+        priceMax: sample.price,
+      });
+      assert.ok(found.some((v) => v.id === sample.id));
+      assert.ok(
+        found.every(
+          (v) =>
+            v.model === sample.model &&
+            v.condition === sample.condition &&
+            v.status === sample.status &&
+            (v.price ?? 0) <= sample.price!,
+        ),
+      );
+    },
+  },
+];
+
+export const DMS_CONTRACT: ContractCase<DmsProvider, DmsFixture>[] = [
   {
     name: 'returns service history newest first',
     async run(dms, fixture) {
