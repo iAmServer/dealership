@@ -262,7 +262,7 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
    language ─► router ─┬─► salesRequirements ─► (salesKnowledge) ─► salesAgent ─┬─► guardrails ─► reply
                        ├─► serviceIntake ─► serviceAgent ──────────────────────┤
                        ├─► receptionTriage ─► (receptionLookup) ─► receptionAgent ┤
-                       │        └─► sales / service graph, or handoff (finance, a person)
+                       │        └─► sales / service graph (finance → sales), or handoff (a person)
                        └─► handoff ◄──────── requestHumanHandoff / 2+ tool failures ┘
 ```
 
@@ -273,18 +273,22 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
     without asking the model.
   - A short follow-up in a sales or service conversation stays with that agent without asking the model.
     Follow-ups include a yes or no, a time or day, an email or a phone number, in English or French. This
-    keeps "10 works, marie@example.com" with the agent that offered the time.
+    keeps "10 works, marie@example.com" with the agent that offered the time. A budget or payday answer
+    ("$150 biweekly", "30k", "aux deux semaines") also stays.
   - Otherwise the model classifies the message as SALES, SERVICE, RECEPTION, FINANCE or HANDOFF, using
     bilingual examples (`orchestrator.router@v2`).
-  - FINANCE (credit applications, approvals, rates) is handed to the finance team.
+  - FINANCE (payments, rates, approvals) goes to the sales agent, which structures payments itself and
+    hands off only for a credit application, contract or legal question.
 - **Sales** (Stage 5.1):
   - `salesRequirements` extracts what the customer wants (model, body style, budget, condition…) into
     `collectedInformation.vehicleInterest`, merged across turns, and classifies the message as an
     inventory, knowledge or mixed question.
   - `salesKnowledge` retrieves dealership documents only for knowledge questions (SPEC §25). An inventory
     question doesn't even get the `searchKnowledge` tool.
-  - `salesAgent` answers with `searchInventory`, `getVehicle` and `compareVehicles`, then asks one
-    follow-up question about whatever is still unknown.
+  - `salesAgent` (`agent.sales@v4`) runs the whole sale: discovery, a 1–2 vehicle recommendation,
+    payment structuring, negotiation within the dealer's rules, and the close (a booked test drive,
+    appraisal or finance appointment). It hands off only for the reasons in `requestHumanHandoff`,
+    with its own summary for staff; never because of turn count or contact capture.
   - The inventory tools only return vehicles for sale unless asked otherwise, and mark each one with
     `availableNow`.
 - **Sales actions** (Stage 5.2), in `SalesToolsService`, always for the conversation's dealership:
@@ -301,8 +305,22 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
   - The customer and lead that tools identify or create are kept in the run's `ToolContext`
     (`remember`), never supplied by the model. The customer is then saved on the conversation for later
     turns.
-  - Financing approvals and rates go to staff: `requestHumanHandoff` with reason or department FINANCE.
-    A customer ready to buy goes to SALES.
+  - `updateLead` also saves the sales profile (budget or payment target, payday frequency, down, trade,
+    self-reported credit, timeline, objections) as a lead note and in `collectedInformation.salesProfile`.
+    With a name and contact and no lead yet, it creates the lead. It never ends the conversation.
+- **Deal rules and payments** (`DealRules` table over `DEFAULT_DEAL_RULES`, `@dealership/config`):
+  - Taxes, fees, allowed frequencies per product, terms, lease residuals, minimum down, minimum APR and
+    maximum term per credit tier, term caps for older vehicles, discount limits and the manager threshold.
+  - `getDealRules` shows them to the agent (not the discount limits or trade formula).
+  - `calculatePayment` / `comparePaymentOptions` do all the math server-side and enforce the rules: a
+    disallowed frequency, term, rate, down payment or price comes back `rejected` with what is allowed.
+    Payments amortize per period at the frequency's own rate. Every quote is an estimate, OAC.
+  - `applyDiscount` applies up to the agent's limit (the stricter of amount and percentage, never above
+    the manager threshold), stored in the conversation so later quotes can't undercut it; above it,
+    `needs_approval`, and the agent hands off with reason MANAGER_APPROVAL.
+  - `estimateTrade` gives a range from comparable used inventory, labelled an estimate pending
+    inspection; without comparables it offers an appraisal instead.
+  - Taxes on finance are on price + fees − trade, and financed; on a lease, on each payment.
 - **Service** (Stage 6.1):
   - `serviceIntake` collects the symptoms, warning lights, when it happens, since when and the vehicle into
     `collectedInformation.serviceIntake`, merged across turns. It also classifies the category (BRAKES,
@@ -329,17 +347,20 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
     - hours, location or contact details;
     - documents;
     - the sales or service graph, which takes over in the same turn;
-    - finance or a person, which go to handoff.
+    - finance, which goes to the sales agent;
+    - a person, which goes to handoff.
   - If the model can't triage, bilingual patterns still catch hours and location questions.
   - `receptionLookup` loads the dealership's details and searches its documents for hours and location
     questions, and searches only the documents for policy questions.
   - `receptionAgent` answers from that reference material. It may still call the common tools.
 - **Both kinds of agent node**:
-  - Loop through up to 4 tool rounds via `ToolSession`.
+  - Loop through up to 6 tool rounds via `ToolSession`.
   - See and may call only their own tools (`AGENT_TOOLS`); any other tool is refused as `UNKNOWN_TOOL`.
   - Go to handoff on a successful `requestHumanHandoff`, or on repeated tool failures.
 - **Guardrails** (SPEC §28) replace the reply with a fixed bilingual fallback when it:
-  - states a price that this turn's tool results don't contain;
+  - states a price that no tool result in the conversation contains (the customer's own numbers, such as
+    their budget, may be repeated);
+  - states a rate (a % about APR, rate or interest) that no tool returned;
   - claims stock without an inventory tool result that returned an available vehicle;
   - calls a vehicle the tools returned as sold, reserved or unavailable "available";
   - says something was booked without a successful `createAppointment`, or saved or confirmed without a
@@ -349,7 +370,8 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
     that hedges before the claim ("could mean", "pourrait indiquer") is allowed. The fallback recommends
     an inspection instead.
 
-  The violation is stored on the message and as an `AgentEvent`.
+  The violation is stored on the message and as an `AgentEvent`. A reply that states a quoted payment
+  without "OAC" gets the quote's disclosure appended (APR, term, frequency, down, estimate, OAC).
 
 - **Handoff** (SPEC §27): a fixed acknowledgement in the customer's language, plus a structured
   `HandoffSummary` (reason, department, intent, information collected, tools and results). The

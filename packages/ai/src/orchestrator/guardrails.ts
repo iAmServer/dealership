@@ -13,6 +13,7 @@ const BOOKING_TOOLS = new Set(['createAppointment']);
 
 export type GuardrailViolation =
   | 'UNBACKED_PRICE'
+  | 'UNBACKED_RATE'
   | 'UNBACKED_AVAILABILITY'
   | 'UNCONFIRMED_ACTION'
   | 'PROMPT_LEAK'
@@ -21,6 +22,10 @@ export type GuardrailViolation =
 export interface GuardrailOptions {
   /** Service replies may describe possibilities, never a diagnosis (SPEC §14). */
   forbidDiagnosis?: boolean;
+  /** Earlier turns' tool results: a price or quote fetched before may be repeated (not stock). */
+  earlierResults?: ToolResult[];
+  /** The customer's own messages: their budget or target ("$150 biweekly") may be repeated back. */
+  customerMessages?: string[];
 }
 
 // `\s` also covers the (narrow) no-break spaces French uses in amounts like "24 999 $".
@@ -69,6 +74,18 @@ function soundsLikeDiagnosis(reply: string): boolean {
     }),
   );
 }
+
+/** A percentage in a sentence about a rate: "6.99% APR", "un taux de 7,5 %". */
+const RATE = /\d+(?:[.,]\d+)?\s?%/g;
+const RATE_WORDS = /\b(apr|rate|interest|financ\w*|taux|intérêts?|tac)\b/i;
+
+/** "6,990 %", "6.99%" → "6.99". */
+export function rateKey(text: string): string {
+  const number = text.replace(/[^\d.,]/g, '').replace(',', '.');
+  return String(Number.parseFloat(number));
+}
+
+const numbersIn = (text: string) => text.match(/\d+(?:[.,]\d+)?/g) ?? [];
 
 /** "It's booked": needs a successful createAppointment, not just any action. */
 const CLAIMS_BOOKING = [
@@ -182,6 +199,63 @@ function availabilityBacked(results: ToolResult[]): boolean {
   );
 }
 
+interface QuotedPayment {
+  payment: number;
+  apr: number;
+  termMonths: number;
+  frequency: string;
+  numberOfPayments: number;
+  down: number;
+}
+
+/** Every successful payment quote this turn (calculatePayment, comparePaymentOptions). */
+function quotesIn(results: ToolResult[]): QuotedPayment[] {
+  const quotes: QuotedPayment[] = [];
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(visit);
+    if (!value || typeof value !== 'object') return;
+    const record = value as Record<string, unknown>;
+    if (typeof record.payment === 'number' && record.onApprovedCredit === true)
+      quotes.push(record as unknown as QuotedPayment);
+    else Object.values(record).forEach(visit);
+  };
+  results
+    .filter((r) => r.ok && (r.tool === 'calculatePayment' || r.tool === 'comparePaymentOptions'))
+    .forEach((r) => visit(r.data));
+  return quotes;
+}
+
+const MENTIONS_OAC =
+  /\b(OAC|on approved credit|sous réserve (de l['’]approbation|d['’]approbation) du crédit|SRAC)\b/i;
+const FREQUENCY_FR: Record<string, string> = {
+  weekly: 'hebdomadaires',
+  biweekly: 'aux deux semaines',
+  monthly: 'mensuels',
+};
+
+/**
+ * The required disclosure for each payment the reply states but doesn't qualify
+ * as on approved credit: APR, term, frequency, down payment, estimate, OAC.
+ * Added to the reply rather than blocking it, so no quote goes out undisclosed.
+ */
+export function missingDisclosure(
+  reply: string,
+  turnResults: ToolResult[],
+  locale: 'en' | 'fr-CA',
+): string | undefined {
+  if (MENTIONS_OAC.test(reply)) return undefined;
+  const stated = new Set((reply.match(MONEY) ?? []).map(amountKey));
+  const quoted = quotesIn(turnResults).filter((q) => stated.has(amountKey(String(q.payment))));
+  if (!quoted.length) return undefined;
+  return quoted
+    .map((q) =>
+      locale === 'fr-CA'
+        ? `Estimation sous réserve de l’approbation du crédit (OAC) : ${q.numberOfPayments} paiements ${FREQUENCY_FR[q.frequency] ?? q.frequency} sur ${q.termMonths} mois, TAC ${q.apr} %, comptant ${q.down} $, taxes et frais inclus.`
+        : `Estimate, on approved credit (OAC): ${q.numberOfPayments} ${q.frequency} payments over ${q.termMonths} months at ${q.apr}% APR, $${q.down} down, taxes and fees included.`,
+    )
+    .join('\n');
+}
+
 /** Sentences of the system prompt that must never be repeated to the customer (SPEC §28.7). */
 function leaksPrompt(reply: string, systemPrompt: string): boolean {
   const normalized = reply.toLowerCase().replace(/\s+/g, ' ');
@@ -193,8 +267,9 @@ function leaksPrompt(reply: string, systemPrompt: string): boolean {
 }
 
 /**
- * Output checks (SPEC §28): a reply may only state prices, stock and completed
- * actions that this turn's tool results back up, and must never repeat the
+ * Output checks (SPEC §28): a reply may only state prices and rates that tool
+ * results (or the customer's own numbers) back up, stock and completed actions
+ * that this turn's tool results back up, and must never repeat the
  * system prompt. Pattern-based and deliberately conservative: a false positive
  * costs a polite fallback; a false negative could mislead a customer.
  */
@@ -206,10 +281,28 @@ export function checkReply(
 ): GuardrailViolation | undefined {
   if (leaksPrompt(reply, systemPrompt)) return 'PROMPT_LEAK';
   if (options.forbidDiagnosis && soundsLikeDiagnosis(reply)) return 'DEFINITIVE_DIAGNOSIS';
+  const priceSources = [...(options.earlierResults ?? []), ...turnResults];
+  const customerNumbers = (options.customerMessages ?? []).flatMap(numbersIn);
   const amounts = reply.match(MONEY) ?? [];
   if (amounts.length) {
-    const backed = backedAmounts(turnResults);
+    const backed = backedAmounts(priceSources);
+    for (const number of customerNumbers) backed.add(amountKey(number));
     if (amounts.some((amount) => !backed.has(amountKey(amount)))) return 'UNBACKED_PRICE';
+  }
+  const rates = reply
+    .split(/(?<=[.!?;])\s+|\n+/)
+    .filter((sentence) => RATE_WORDS.test(sentence))
+    .flatMap((sentence) => sentence.match(RATE) ?? []);
+  if (rates.length) {
+    const backed = new Set(
+      [
+        ...priceSources
+          .filter((r) => r.ok)
+          .flatMap((r) => numbersIn(JSON.stringify(r.data ?? null))),
+        ...customerNumbers,
+      ].map(rateKey),
+    );
+    if (rates.some((rate) => !backed.has(rateKey(rate)))) return 'UNBACKED_RATE';
   }
   if (AVAILABILITY.some((pattern) => pattern.test(reply)) && !availabilityBacked(turnResults))
     return 'UNBACKED_AVAILABILITY';

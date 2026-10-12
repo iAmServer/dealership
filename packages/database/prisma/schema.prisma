@@ -228,6 +228,7 @@ model Dealership {
   knowledgeSources        KnowledgeSource[]
   crawlRuns               CrawlRun[]
   aiSettings              AISettings?
+  dealRules               DealRules?
   aiKeys                  DealershipAIKey[]
   consents                CustomerConsent[]
   notifications           Notification[]
@@ -814,6 +815,17 @@ model CrawlRun {
   knowledgeSource KnowledgeSource @relation(fields: [dealershipId, knowledgeSourceId], references: [dealershipId, id], onDelete: Cascade)
 
   @@index([dealershipId, knowledgeSourceId, startedAt])
+}
+
+/// Limits the sales assistant structures deals within: taxes, fees, terms, rates by credit
+/// tier, discounts. Any subset of DEFAULT_DEAL_RULES (@dealership/config); missing row = defaults.
+model DealRules {
+  dealershipId String   @id
+  rules        Json
+  updatedById  String?
+  updatedAt    DateTime @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
 }
 
 /// A dealership's model choice (Stage 4.1). Missing row = platform defaults.

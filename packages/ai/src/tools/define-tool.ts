@@ -27,7 +27,9 @@ export interface ToolInvocation {
    * Keeps the customer or lead a tool identified or created for the rest of the
    * run (later tools read them from `context`). Only tools set these, never the model.
    */
-  remember(update: Pick<ToolContext, 'customerId' | 'leadId' | 'serviceRequestId'>): void;
+  remember(
+    update: Pick<ToolContext, 'customerId' | 'leadId' | 'serviceRequestId' | 'appliedDiscounts'>,
+  ): void;
 }
 
 export interface Tool<Input extends z.ZodObject = z.ZodObject, Output = unknown> {

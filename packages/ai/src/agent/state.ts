@@ -70,6 +70,8 @@ export const DealershipAgentState = Annotation.Root({
   handoffReason: latest<string | undefined>(() => undefined),
   /** The department the agent asked to hand off to, when it named one. */
   handoffDepartment: latest<string | undefined>(() => undefined),
+  /** The agent's own summary for staff, given with requestHumanHandoff. */
+  handoffNote: latest<string | undefined>(() => undefined),
   handoffSummary: latest<HandoffSummary | undefined>(() => undefined),
   /** This turn's tool results only: what the guardrails check the reply against (SPEC §28). */
   turnToolResults: latest<ToolResult[]>(() => []),

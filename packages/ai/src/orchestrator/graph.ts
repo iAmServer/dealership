@@ -6,7 +6,7 @@ import { resolveConversationLocale } from '../agent/language.js';
 import { DealershipAgentState, type DealershipAgentStateType } from '../agent/state.js';
 import { getPrompt } from '../prompts/library.js';
 import { languageInstruction, promptRef, renderPrompt } from '../prompts/prompt.js';
-import { checkReply } from './guardrails.js';
+import { checkReply, missingDisclosure } from './guardrails.js';
 import { fixedMessage } from './messages.js';
 import {
   assistantMessage,
@@ -59,6 +59,7 @@ function languageNode(state: DealershipAgentStateType, config: RunnableConfig) {
     requiresHuman: false,
     handoffReason: undefined,
     handoffDepartment: undefined,
+    handoffNote: undefined,
     handoffSummary: undefined,
   };
 }
@@ -79,6 +80,9 @@ const CONTINUES = [
   /\d{3}[\s.-]?\d{3}[\s.-]?\d{4}/,
   /\b\d{1,2}(:\d{2})?\s?(am|pm|h\d{0,2})\b/i,
   /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain)\b/i,
+  // A budget or payday answer: "$150 biweekly", "around 30k", "aux deux semaines".
+  /\$\s?\d|\d\s?\$|\b\d+\s?k\b/i,
+  /\b(weekly|bi-?weekly|monthly|every (two|2) weeks|hebdo(madaire)?|aux deux semaines|mensuel(lement)?)\b/i,
 ];
 const STICKY_INTENTS = new Set(['SALES', 'SERVICE']);
 const CONTINUATION_MAX_LENGTH = 120;
@@ -110,13 +114,9 @@ async function routerNode(state: DealershipAgentStateType, config: RunnableConfi
   );
   const intent = parseIntent(String(answer.content));
   await runtime.onEvent?.('router.intent', { intent, prompt: promptRef(routerPrompt) });
-  if (intent === 'FINANCE')
-    return {
-      intent,
-      requiresHuman: true,
-      handoffReason: 'FINANCE',
-      handoffDepartment: 'FINANCE',
-    };
+  // Payments, rates and approval questions are the sales agent's to structure; it hands
+  // off itself for a credit application, contract or legal question.
+  if (intent === 'FINANCE') return { intent: 'SALES' };
   return intent === 'HANDOFF'
     ? { intent, requiresHuman: true, handoffReason: 'OTHER' }
     : { intent };
@@ -137,15 +137,24 @@ async function guardrailNode(state: DealershipAgentStateType, config: RunnableCo
       intake: '',
       safety: '',
     }),
-    { forbidDiagnosis: intent === 'SERVICE' },
+    {
+      forbidDiagnosis: intent === 'SERVICE',
+      earlierResults: state.toolResults,
+      customerMessages: state.messages.filter((m) => m.role === 'user').map((m) => m.content),
+    },
   );
   if (violation) await runtime.onEvent?.('guardrail.blocked', { violation, reply });
+  const disclosure = violation
+    ? undefined
+    : missingDisclosure(reply, state.turnToolResults, state.locale);
   const response = violation
     ? fixedMessage(
         violation === 'DEFINITIVE_DIAGNOSIS' ? 'inspectionFallback' : 'guardrailFallback',
         state.locale,
       )
-    : reply;
+    : disclosure
+      ? `${reply}\n\n${disclosure}`
+      : reply;
   return { response, guardrailViolation: violation, messages: [assistantMessage(response)] };
 }
 
@@ -201,7 +210,7 @@ async function handoffNode(state: DealershipAgentStateType, config: RunnableConf
     customerId: state.customerId,
     leadId: state.leadId,
     vehicleId: state.vehicleId,
-    conversationSummary: await summarize(state, runtime, config),
+    conversationSummary: state.handoffNote ?? (await summarize(state, runtime, config)),
     informationCollected: state.collectedInformation,
     toolsExecuted: [...new Set(state.toolResults.map((r) => r.tool))],
     toolResults: state.toolResults.slice(-10),

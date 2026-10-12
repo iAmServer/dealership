@@ -63,12 +63,8 @@ function routeFromReception(topic: ReceptionTopic): DealershipAgentUpdate {
     case 'SERVICE':
       return { intent: topic, receptionTopic: topic };
     case 'FINANCE':
-      return {
-        receptionTopic: topic,
-        requiresHuman: true,
-        handoffReason: 'FINANCE',
-        handoffDepartment: 'FINANCE',
-      };
+      // Payments and rates are structured by the sales agent, which hands off itself when needed.
+      return { intent: 'SALES', receptionTopic: topic };
     case 'PERSON':
       return { receptionTopic: topic, requiresHuman: true, handoffReason: 'CUSTOMER_REQUEST' };
     default:

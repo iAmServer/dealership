@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_TOOLS } from '../tools/catalog.js';
 import { ToolUnavailableError } from '../tools/define-tool.js';
 import { ToolExecutor } from '../tools/executor.js';
-import { fakeInventory } from '../tools/fake-inventory.js';
+import { fakeDeals, fakeInventory } from '../tools/fake-inventory.js';
 import { fakeSales } from '../tools/fake-sales.js';
 import type { ToolServices } from '../tools/services.js';
 import { buildOrchestrator } from './graph.js';
@@ -50,6 +50,8 @@ function conversation(options: {
   fallbackLocale: Locale;
   staffLocale?: Locale;
   failingKnowledge?: boolean;
+  /** A new tool context every turn, as the API builds it (nothing carried over in memory). */
+  freshContext?: boolean;
 }) {
   const script: AgentScript = { agent: [] };
   const model = new ScriptedChatModel((call: ScriptedCall) => {
@@ -79,6 +81,7 @@ function conversation(options: {
       },
     },
     inventory: fakeInventory(),
+    deals: fakeDeals(),
     ...sales,
   };
   const executor = new ToolExecutor(ALL_TOOLS, { services });
@@ -126,7 +129,7 @@ function conversation(options: {
           thread_id: `dealer-a:${conversationId}`,
           runtime: {
             model,
-            tools: executor.session(context),
+            tools: executor.session(options.freshContext ? { ...context } : context),
             dealershipName: 'Rallye Nissan',
             staffLocale: options.staffLocale ?? 'en',
             fallbackLocale: options.fallbackLocale,
@@ -256,15 +259,14 @@ describe.each(Object.entries(LANGUAGES) as [Locale, (typeof LANGUAGES)['en']][])
       expect(agentCalls(chat.model)[0]!.tools).toContain('searchInventory');
     });
 
-    it('a financing approval question goes straight to the finance team', async () => {
+    it('a financing question stays with the sales agent, which structures payments itself', async () => {
       const chat = conversation({ fallbackLocale: locale });
-      const state = await chat.say(t.financing, { intent: 'FINANCE', agent: [] });
-      expect(state).toMatchObject({
-        requiresHuman: true,
-        response: fixedMessage('handoff', locale),
-        handoffSummary: { reason: 'FINANCE', recommendedDepartment: 'FINANCE' },
-      });
-      expect(agentCalls(chat.model)).toHaveLength(0);
+      const state = await chat.say(t.financing, { intent: 'FINANCE', agent: ['Reply.'] });
+      expect(state).toMatchObject({ intent: 'SALES', requiresHuman: false, response: 'Reply.' });
+      const [call] = agentCalls(chat.model);
+      expect(call!.tools).toEqual(
+        expect.arrayContaining(['getDealRules', 'calculatePayment', 'comparePaymentOptions']),
+      );
     });
 
     it('a short follow-up stays with the agent that asked, without re-routing', async () => {
@@ -334,7 +336,7 @@ describe.each(Object.entries(LANGUAGES) as [Locale, (typeof LANGUAGES)['en']][])
       );
       expect(call!.tools).not.toContain('searchKnowledge');
       expect(call!.system).toContain(JSON.stringify(requirements));
-      expect(call!.system).toContain('end with one short question about their budget');
+      expect(call!.system).toContain('You own the conversation');
       // Only the SOLD-excluding search reached the inventory.
       const vehicles = (state.turnToolResults[0]!.data as { vehicles: { id: string }[] }).vehicles;
       expect(vehicles.map((v) => v.id)).toEqual(['veh-rogue-sv', 'veh-rogue-s']);
@@ -556,7 +558,7 @@ describe.each(Object.entries(SALES_FLOWS) as [Locale, (typeof SALES_FLOWS)['en']
       expect(honest.guardrailViolation).toBeUndefined();
     });
 
-    it('financing approval goes to the finance team with a summary', async () => {
+    it("a credit application goes to the finance team with the agent's own summary", async () => {
       const chat = conversation({ fallbackLocale: locale, staffLocale: 'en' });
       await chat.say(t.confirm, {
         ...sales,
@@ -572,8 +574,13 @@ describe.each(Object.entries(SALES_FLOWS) as [Locale, (typeof SALES_FLOWS)['en']
       const state = await chat.say(t.finance, {
         intent: 'SALES',
         requirements: { topic: 'KNOWLEDGE', requirements: { paymentPreference: 'FINANCE' } },
-        summary: 'Customer wants financing approval; credit may be weak.',
-        agent: [toolCall('requestHumanHandoff', { reason: 'FINANCE', department: 'FINANCE' })],
+        agent: [
+          toolCall('requestHumanHandoff', {
+            reason: 'FINANCE',
+            department: 'FINANCE',
+            summary: 'Customer wants financing approval; credit may be weak.',
+          }),
+        ],
       });
       expect(state).toMatchObject({
         requiresHuman: true,
@@ -589,15 +596,35 @@ describe.each(Object.entries(SALES_FLOWS) as [Locale, (typeof SALES_FLOWS)['en']
       });
     });
 
-    it('a customer ready to buy goes to the sales team', async () => {
+    it('a discount above the limit needs a manager: needs_approval, then a handoff with a summary', async () => {
       const chat = conversation({ fallbackLocale: locale });
+      const summary =
+        '2026 Rogue SV; asked for $2,000 off; paid biweekly; next step: manager approval.';
       const state = await chat.say(t.ask, {
         ...sales,
         agent: [
-          toolCall('requestHumanHandoff', { reason: 'CUSTOMER_REQUEST', department: 'SALES' }),
+          toolCall('applyDiscount', {
+            stockId: 'veh-rogue-sv',
+            amount: 2000,
+            reason: 'Close the deal',
+          }),
+          toolCall('requestHumanHandoff', {
+            reason: 'MANAGER_APPROVAL',
+            department: 'SALES',
+            summary,
+          }),
         ],
       });
-      expect(state.handoffSummary).toMatchObject({ recommendedDepartment: 'SALES' });
+      expect(state.turnToolResults[0]).toMatchObject({
+        tool: 'applyDiscount',
+        ok: true,
+        data: { status: 'needs_approval' },
+      });
+      expect(state.handoffSummary).toMatchObject({
+        reason: 'MANAGER_APPROVAL',
+        recommendedDepartment: 'SALES',
+        conversationSummary: summary,
+      });
     });
   },
 );
@@ -764,9 +791,12 @@ describe.each(Object.entries(SERVICE_FLOWS) as [Locale, (typeof SERVICE_FLOWS)['
       const state = await chat.say(t.estimate, {
         intent: 'SERVICE',
         intake: brakeIntake,
-        summary: 'Customer wants a brake repair estimate; squeal when braking.',
         agent: [
-          toolCall('requestHumanHandoff', { reason: 'TECHNICIAN_REVIEW', department: 'SERVICE' }),
+          toolCall('requestHumanHandoff', {
+            reason: 'TECHNICIAN_REVIEW',
+            department: 'SERVICE',
+            summary: 'Customer wants a brake repair estimate; squeal when braking.',
+          }),
         ],
       });
       expect(state).toMatchObject({
@@ -785,7 +815,13 @@ describe.each(Object.entries(SERVICE_FLOWS) as [Locale, (typeof SERVICE_FLOWS)['
       const state = await chat.say(t.brakes, {
         intent: 'SERVICE',
         intake: brakeIntake,
-        agent: [toolCall('requestHumanHandoff', { reason: 'UNCERTAIN', department: 'SERVICE' })],
+        agent: [
+          toolCall('requestHumanHandoff', {
+            reason: 'UNABLE_TO_ANSWER',
+            department: 'SERVICE',
+            summary: 'Brake squeal on a 2019 Rogue; customer wants help.',
+          }),
+        ],
       });
       expect(state.handoffSummary).toMatchObject({
         recommendedDepartment: 'SERVICE',
@@ -865,5 +901,198 @@ describe('mid-conversation language switch', () => {
     await chat.say(LANGUAGES['fr-CA'].hours, { intent: 'RECEPTION', agent: ['Jusqu’à 17 h.'] });
     const state = await chat.say('ok 👍', { intent: 'RECEPTION', agent: ['Parfait!'] });
     expect(state.locale).toBe('fr-CA');
+  });
+});
+
+/** The upgraded sales agent (deal rules, payments, negotiation, close): Step 6 scenarios. */
+describe('sales agent runs the deal', () => {
+  const quote = (args: Record<string, unknown>) =>
+    toolCall('calculatePayment', {
+      stockId: 'veh-rogue-sv',
+      product: 'finance',
+      termMonths: 72,
+      ...args,
+    });
+  const quoteData = (
+    state: { turnToolResults: { tool: string; data?: unknown }[] },
+    tool = 'calculatePayment',
+  ) => state.turnToolResults.find((r) => r.tool === tool)!.data as Record<string, unknown>;
+
+  it('1. contact details at message 2 are saved and the agent keeps selling: no handoff', async () => {
+    const chat = conversation({ fallbackLocale: 'en' });
+    await chat.say('Looking for an SUV', { intent: 'SALES', agent: ["What's got you shopping?"] });
+    const ask = 'Thanks Marie. What payment are you aiming for, and how often do you get paid?';
+    const saved = await chat.say('Marie Leblanc, marie@example.com', {
+      agent: [
+        toolCall('updateLead', {
+          firstName: 'Marie',
+          lastName: 'Leblanc',
+          email: 'marie@example.com',
+          vehicleInterest: 'SUV',
+        }),
+        ask,
+      ],
+    });
+    expect(saved).toMatchObject({ requiresHuman: false, response: ask, leadId: 'lead-1' });
+    expect(saved.handoffSummary).toBeUndefined();
+    expect(chat.store.leads).toHaveLength(1);
+    // The customer's own budget may be repeated back; it isn't a price claim.
+    const target = await chat.say('$150 biweekly', {
+      agent: [
+        toolCall('updateLead', {
+          paymentTarget: { amount: 150, frequency: 'biweekly' },
+          payFrequency: 'biweekly',
+        }),
+        'Got it, $150 biweekly. Any trade-in?',
+      ],
+    });
+    expect(target.requiresHuman).toBe(false);
+    expect(target.guardrailViolation).toBeUndefined();
+    // A budget answer stays with sales, and what was learned earlier is kept.
+    expect(target.intent).toBe('SALES');
+    expect(target.collectedInformation.salesProfile).toEqual({
+      vehicleInterest: 'SUV',
+      paymentTarget: { amount: 150, frequency: 'biweekly' },
+      payFrequency: 'biweekly',
+    });
+  });
+
+  it('2. a customer paid biweekly gets a biweekly quote; the default frequency is biweekly', async () => {
+    const chat = conversation({ fallbackLocale: 'en' });
+    const state = await chat.say('I get paid every two weeks, what would the SV be?', {
+      intent: 'SALES',
+      agent: [toolCall('getDealRules', {}), quote({}), 'Reply.'],
+    });
+    expect(quoteData(state)).toMatchObject({ frequency: 'biweekly', numberOfPayments: 156 });
+  });
+
+  it('3. weekly is refused for a lease when the rules disallow it, with what is allowed', async () => {
+    const chat = conversation({ fallbackLocale: 'en' });
+    const reply = "Weekly isn't offered on leases here; biweekly is the closest. Want that?";
+    const state = await chat.say('Can I lease it weekly?', {
+      intent: 'SALES',
+      agent: [quote({ product: 'lease', termMonths: 36, frequency: 'weekly' }), reply],
+    });
+    expect(quoteData(state)).toEqual({
+      rejected: true,
+      code: 'FREQUENCY_NOT_ALLOWED',
+      allowed: ['biweekly', 'monthly'],
+    });
+    expect(state.response).toBe(reply);
+  });
+
+  it('4. above target: options side by side (term, down), no discount offered', async () => {
+    const chat = conversation({ fallbackLocale: 'en' });
+    const state = await chat.say("That's too high", {
+      intent: 'SALES',
+      agent: [
+        toolCall('comparePaymentOptions', {
+          base: {
+            stockId: 'veh-rogue-sv',
+            product: 'finance',
+            termMonths: 72,
+            frequency: 'biweekly',
+          },
+          variations: [{ termMonths: 84 }, { down: 4000 }],
+        }),
+        'Two ways down: a longer term or more down. Want the numbers?',
+      ],
+    });
+    const data = quoteData(state, 'comparePaymentOptions') as {
+      base: { payment: number };
+      variations: { payment: number; termMonths: number }[];
+    };
+    expect(data.variations.map((v) => v.payment < data.base.payment)).toEqual([true, true]);
+    expect(state.turnToolResults.map((r) => r.tool)).not.toContain('applyDiscount');
+    expect(agentCalls(chat.model)[0]!.system).toContain(
+      '5. Price discount via applyDiscount, only within the allowed limit, and only after the above.',
+    );
+  });
+
+  it('5. a discount within the limit binds later quotes, even in a new turn; a lower price is refused', async () => {
+    const chat = conversation({ fallbackLocale: 'en', freshContext: true });
+    await chat.say('Can you do a bit better on the SV?', {
+      intent: 'SALES',
+      agent: [
+        toolCall('applyDiscount', { stockId: 'veh-rogue-sv', amount: 500, reason: 'Close today' }),
+        'Done.',
+      ],
+    });
+    const state = await chat.say('ok, payments?', {
+      intent: 'SALES',
+      agent: [quote({}), quote({ price: 30_000 }), 'Reply.'],
+    });
+    expect((state.turnToolResults[0]!.data as { price: number }).price).toBe(37_498);
+    expect(state.turnToolResults[1]!.data).toEqual({
+      rejected: true,
+      code: 'PRICE_BELOW_ALLOWED',
+      minimum: 37_498,
+    });
+  });
+
+  it('6. rebuilding credit cannot get 96 months: refused, with the terms it can have', async () => {
+    const chat = conversation({ fallbackLocale: 'en' });
+    const state = await chat.say('Rebuilding credit, can I do 96 months?', {
+      intent: 'SALES',
+      agent: [quote({ termMonths: 96, creditTier: 'rebuild' }), 'Reply.'],
+    });
+    expect(quoteData(state)).toEqual({
+      rejected: true,
+      code: 'TERM_NOT_ALLOWED',
+      allowed: [36, 48, 60, 72],
+    });
+  });
+
+  it('7. every quoted payment goes out with APR, term, frequency and OAC', async () => {
+    const chat = conversation({ fallbackLocale: 'en' });
+    const first = await chat.say('What would it be biweekly?', {
+      intent: 'SALES',
+      agent: [quote({ frequency: 'biweekly' }), 'placeholder'],
+    });
+    const { payment } = quoteData(first) as { payment: number };
+    const chat2 = conversation({ fallbackLocale: 'en' });
+    const state = await chat2.say('What would it be biweekly?', {
+      intent: 'SALES',
+      agent: [quote({ frequency: 'biweekly' }), `That's $${payment.toFixed(2)} every two weeks.`],
+    });
+    expect(state.guardrailViolation).toBeUndefined();
+    expect(state.response).toMatch(/OAC/);
+    // No credit tier given: the conservative 'fair' tier's minimum rate applies.
+    expect(state.response).toMatch(/9\.99% APR/);
+    expect(state.response).toMatch(/72 months/);
+    expect(state.response).toMatch(/biweekly/);
+  });
+
+  it('8. an angry customer goes straight to a person, with the fixed (joke-free) message', async () => {
+    const chat = conversation({ fallbackLocale: 'en' });
+    const state = await chat.say('This is ridiculous, you wasted my whole afternoon!', {
+      intent: 'HANDOFF',
+      agent: [],
+    });
+    expect(state).toMatchObject({ requiresHuman: true, response: fixedMessage('handoff', 'en') });
+    expect(agentCalls(chat.model)).toHaveLength(0);
+  });
+
+  it('9. never states a price or rate no tool returned; a price from an earlier turn may be repeated', async () => {
+    const chat = conversation({ fallbackLocale: 'en' });
+    const rate = await chat.say('What rate can I get?', {
+      intent: 'SALES',
+      agent: ['We can do 2.9% APR on that one.'],
+    });
+    expect(rate.guardrailViolation).toBe('UNBACKED_RATE');
+    const price = await chat.say('And the price?', {
+      intent: 'SALES',
+      agent: ['It is $31,000 today.'],
+    });
+    expect(price.guardrailViolation).toBe('UNBACKED_PRICE');
+    await chat.say('Show me the SV', {
+      intent: 'SALES',
+      agent: [toolCall('getVehicle', { vehicleId: 'veh-rogue-sv' }), 'It lists at $37,998.'],
+    });
+    const again = await chat.say('Remind me of the price?', {
+      intent: 'SALES',
+      agent: ['Still $37,998.'],
+    });
+    expect(again.guardrailViolation).toBeUndefined();
   });
 });

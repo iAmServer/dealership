@@ -616,6 +616,9 @@
       "UNCERTAIN": "The assistant wasn't sure",
       "UNSUPPORTED": "Not something the assistant can do",
       "TECHNICIAN_REVIEW": "Needs a technician's judgment",
+      "EXISTING_PURCHASE": "Service, warranty or billing for a past purchase",
+      "MANAGER_APPROVAL": "Needs a manager’s approval",
+      "UNABLE_TO_ANSWER": "The assistant couldn't answer",
       "TOOL_FAILURES": "The assistant's tools kept failing",
       "AI_UNAVAILABLE": "The assistant was unavailable",
       "OTHER": "Other"

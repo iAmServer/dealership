@@ -12,6 +12,7 @@ import type { DealershipAgentStateType, DealershipAgentUpdate } from '../agent/s
 import { getPrompt } from '../prompts/library.js';
 import { languageInstruction, renderPrompt } from '../prompts/prompt.js';
 import { COMMON_TOOLS } from '../tools/catalog.js';
+import { DEAL_TOOLS_LIST } from '../tools/deals.js';
 import type { ToolSession } from '../tools/executor.js';
 import { INVENTORY_TOOLS_LIST } from '../tools/inventory.js';
 import { SALES_ACTION_TOOLS_LIST } from '../tools/sales.js';
@@ -28,6 +29,8 @@ export interface OrchestratorRuntime {
   modelFor?: (agent: AgentName) => BaseChatModel;
   tools: ToolSession;
   dealershipName: string;
+  /** Who the sales agent is and where (deal rules and dealership settings). */
+  advisor?: { name: string; city: string; province: string };
   /** Language of the handoff summary: the assigned staff member's, else the dealership default. */
   staffLocale: Locale;
   /** Page or dealership language, used when the first message gives no clue. */
@@ -35,7 +38,8 @@ export interface OrchestratorRuntime {
   onEvent?: (type: string, payload?: unknown) => Promise<void> | void;
 }
 
-const MAX_TOOL_ROUNDS = 4;
+/** Enough for rules → search → quote → compare in one turn. */
+const MAX_TOOL_ROUNDS = 6;
 const HISTORY_LIMIT = 20;
 const AGENT_PROMPTS: Record<AgentIntent, string> = {
   SALES: 'agent.sales',
@@ -50,6 +54,7 @@ export const AGENT_TOOLS: Record<AgentIntent, ReadonlySet<string>> = {
     ...names(COMMON_TOOLS),
     ...names(INVENTORY_TOOLS_LIST),
     ...names(SALES_ACTION_TOOLS_LIST),
+    ...names(DEAL_TOOLS_LIST),
   ]),
   SERVICE: new Set([...names(COMMON_TOOLS), ...names(SERVICE_TOOLS_LIST)]),
   RECEPTION: new Set(names(COMMON_TOOLS)),
@@ -92,7 +97,13 @@ export function systemPrompt(
     languageInstruction: languageInstruction(state.locale),
   });
   if (intent === 'HANDOFF' || intent === 'FINANCE') return base;
-  return `${base}\n${renderPrompt(getPrompt(AGENT_PROMPTS[intent]), variables)}`;
+  const dealership = {
+    advisorName: runtime.advisor?.name ?? 'the sales advisor',
+    dealershipName: runtime.dealershipName,
+    city: runtime.advisor?.city || 'our area',
+    province: runtime.advisor?.province ?? '',
+  };
+  return `${base}\n${renderPrompt(getPrompt(AGENT_PROMPTS[intent]), { ...dealership, ...variables })}`;
 }
 
 export interface AgentTurn {
@@ -113,6 +124,20 @@ function learnedFrom(tool: string, args: unknown): DealershipAgentUpdate {
   if (tool === 'getVehicle' && typeof input.vehicleId === 'string')
     return { vehicleId: input.vehicleId };
   if (tool === 'recordTradeIn') return { collectedInformation: { tradeIn: input } };
+  if (tool === 'updateLead') {
+    const {
+      firstName: _f,
+      lastName: _l,
+      email: _e,
+      phone: _p,
+      note: _n,
+      status: _s,
+      ...profile
+    } = input;
+    return Object.keys(profile).length ? { collectedInformation: { salesProfile: profile } } : {};
+  }
+  if (tool === 'calculatePayment' || tool === 'comparePaymentOptions')
+    return { collectedInformation: { lastQuoteRequest: input } };
   return {};
 }
 
@@ -123,6 +148,11 @@ export async function runAgent(
   { intent, variables, context, earlierResults = [], exclude = [] }: AgentTurn,
 ): Promise<DealershipAgentUpdate> {
   const runtime = runtimeOf(config);
+  // Discounts approved in earlier turns still bind this turn's quotes (server-side, not the prompt).
+  const approved = state.collectedInformation.appliedDiscounts as
+    Record<string, number> | undefined;
+  if (approved && !runtime.tools.context.appliedDiscounts)
+    runtime.tools.context.appliedDiscounts = approved;
   const allowed = new Set([...AGENT_TOOLS[intent]].filter((name) => !exclude.includes(name)));
   const model = modelOf(runtime, intent).bindTools!(runtime.tools.definitionsFor(allowed));
   const conversation: BaseMessage[] = [
@@ -132,12 +162,25 @@ export async function runAgent(
   ];
   const results: ToolResult[] = [...earlierResults];
   const learned: DealershipAgentUpdate = {};
+  // What tools taught us this turn; the sales profile accumulates across calls and turns.
+  const collected: Record<string, unknown> = {};
+  const collect = ({ salesProfile, ...rest }: Record<string, unknown> = {}) => {
+    Object.assign(collected, rest);
+    if (salesProfile)
+      collected.salesProfile = {
+        ...((collected.salesProfile ?? state.collectedInformation.salesProfile) as
+          object | undefined),
+        ...(salesProfile as object),
+      };
+  };
   const done = (update: DealershipAgentUpdate = {}): DealershipAgentUpdate => {
     // Set by tools (findCustomer, createLead), never by the model.
-    const { customerId, leadId } = runtime.tools.context;
+    const { customerId, leadId, appliedDiscounts } = runtime.tools.context;
+    if (appliedDiscounts) collected.appliedDiscounts = appliedDiscounts;
     return {
       ...update,
       ...learned,
+      ...(Object.keys(collected).length && { collectedInformation: collected }),
       ...(customerId && { customerId }),
       ...(leadId && { leadId }),
       turnToolResults: results,
@@ -170,8 +213,13 @@ export async function runAgent(
           handoffDepartment: handoff
             ? (call.args as { department?: string }).department
             : undefined,
+          handoffNote: handoff ? (call.args as { summary?: string }).summary : undefined,
         });
-      if (result.ok) Object.assign(learned, learnedFrom(call.name, call.args));
+      if (result.ok) {
+        const { collectedInformation, ...update } = learnedFrom(call.name, call.args);
+        Object.assign(learned, update);
+        collect(collectedInformation as Record<string, unknown> | undefined);
+      }
     }
   }
   return done();

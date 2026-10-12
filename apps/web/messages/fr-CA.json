@@ -616,6 +616,9 @@
       "UNCERTAIN": "L’assistant n’était pas certain",
       "UNSUPPORTED": "Hors de la portée de l’assistant",
       "TECHNICIAN_REVIEW": "Requiert l’avis d’un technicien",
+      "EXISTING_PURCHASE": "Service, garantie ou facturation d’un achat passé",
+      "MANAGER_APPROVAL": "Requiert l’approbation d’un directeur",
+      "UNABLE_TO_ANSWER": "L’assistant n’a pas pu répondre",
       "TOOL_FAILURES": "Les outils de l’assistant ont échoué à répétition",
       "AI_UNAVAILABLE": "L’assistant n’était pas disponible",
       "OTHER": "Autre"
