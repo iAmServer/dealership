@@ -72,11 +72,17 @@ export const DealershipAgentState = Annotation.Root({
   handoffDepartment: latest<string | undefined>(() => undefined),
   /** The agent's own summary for staff, given with requestHumanHandoff. */
   handoffNote: latest<string | undefined>(() => undefined),
+  /** What the agent tells the customer when it hands off: who will reach out, and when. */
+  handoffMessage: latest<string | undefined>(() => undefined),
+  /** The customer asked for a person: the agent gets contact details, then hands off (until it does). */
+  personRequested: latest<boolean>(() => false),
   handoffSummary: latest<HandoffSummary | undefined>(() => undefined),
   /** This turn's tool results only: what the guardrails check the reply against (SPEC §28). */
   turnToolResults: latest<ToolResult[]>(() => []),
   /** Set when the guardrails replaced the model's reply. */
   guardrailViolation: latest<string | undefined>(() => undefined),
+  /** What tripped it (the amount, rate or phrase), for logs. */
+  guardrailDetail: latest<string | undefined>(() => undefined),
   response: latest<string | undefined>(() => undefined),
 });
 

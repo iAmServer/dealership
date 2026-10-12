@@ -125,6 +125,9 @@
     '.msg.assistant,.msg.staff{align-self:flex-start;background:#fff;border:1px solid #e3e3e6}' +
     '.who{display:block;font-size:11px;opacity:.7;margin-bottom:2px}' +
     '.status{min-height:20px;padding:2px 14px;font-size:12px;color:#555}' +
+    '.msg table{border-collapse:collapse;margin:4px 0;font-size:13px;white-space:normal}' +
+    '.msg th,.msg td{border:1px solid #d5d5da;padding:3px 6px;text-align:left}' +
+    '.msg ul{margin:4px 0;padding-left:18px;white-space:normal}' +
     'form{display:flex;gap:8px;padding:10px;border-top:1px solid #e3e3e6}' +
     'input{flex:1;font-size:14px;padding:9px 10px;border:1px solid #c9c9ce;border-radius:8px}' +
     'form button{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:0 14px;font-weight:600;cursor:pointer}' +
@@ -186,11 +189,71 @@
     who.textContent = t(kind === 'user' ? 'you' : kind);
     const body = document.createElement('span');
     body.className = 'text';
-    body.textContent = text;
+    if (kind === 'user') body.textContent = text;
+    else renderRich(body, text);
     bubble.append(who, body);
     log.append(bubble);
     log.scrollTop = log.scrollHeight;
     return body;
+  }
+
+  /**
+   * Simple Markdown for replies: **bold**, "- " lists and | tables |, as DOM nodes
+   * (never HTML from the model). Anything else stays plain text with its line breaks.
+   */
+  function renderRich(target, text) {
+    target.textContent = '';
+    const lines = String(text).split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^\s*\|.*\|\s*$/.test(line)) {
+        const rows = [];
+        while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(lines[i++]);
+        i--;
+        target.append(table(rows));
+      } else if (/^\s*[-*•]\s+/.test(line)) {
+        const list = document.createElement('ul');
+        while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i])) {
+          const item = document.createElement('li');
+          inline(item, lines[i++].replace(/^\s*[-*•]\s+/, ''));
+          list.append(item);
+        }
+        i--;
+        target.append(list);
+      } else {
+        inline(target, line);
+        if (i < lines.length - 1) target.append('\n');
+      }
+    }
+  }
+  function inline(target, text) {
+    text.split(/(\*\*[^*]+\*\*)/).forEach((part) => {
+      if (/^\*\*[^*]+\*\*$/.test(part)) {
+        const strong = document.createElement('strong');
+        strong.textContent = part.slice(2, -2);
+        target.append(strong);
+      } else if (part) target.append(part);
+    });
+  }
+  function table(rows) {
+    const cells = (row) =>
+      row
+        .trim()
+        .replace(/^\||\|$/g, '')
+        .split('|')
+        .map((c) => c.trim());
+    const body = rows.filter((row) => !/^\s*\|?[\s:|-]+\|?\s*$/.test(row)).map(cells);
+    const element = document.createElement('table');
+    body.forEach((row, index) => {
+      const tr = document.createElement('tr');
+      row.forEach((cell) => {
+        const td = document.createElement(index === 0 ? 'th' : 'td');
+        inline(td, cell);
+        tr.append(td);
+      });
+      element.append(tr);
+    });
+    return element;
   }
 
   const setStatus = (key) => (status.textContent = key ? t(key) : '');
@@ -264,6 +327,8 @@
   }
 
   function finishTurn(handedOff) {
+    // The streamed text arrived raw; show it formatted now that it is complete.
+    if (streaming) renderRich(streaming, streaming.textContent);
     streaming = null;
     sendButton.disabled = false;
     setStatus(handedOff ? 'handedOff' : null);

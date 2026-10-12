@@ -33,6 +33,17 @@ describe('calculatePayment', () => {
     expect(quote.totalCostOfBorrowing).toBeCloseTo(4798.8, 0);
     expect(quote).toMatchObject({ estimate: true, onApprovedCredit: true });
     expect(quote.disclosure).toMatch(/OAC/);
+    // The sum of all payments is never called a price; the interest is shown on its own.
+    expect(quote.totalOfPayments).toBe(34_798.8);
+    expect(quote).not.toHaveProperty('allInPrice');
+  });
+
+  it("writes the disclosure in the customer's language", () => {
+    expect(
+      calculatePayment(rules, { ...request, apr: 9.99, frequency: 'biweekly' }, 'fr-CA').disclosure,
+    ).toBe(
+      'Estimation sous réserve d’approbation de crédit : taux de 9,99 %, 60 mois, 130 versements aux deux semaines.',
+    );
   });
 
   it('amortizes weekly and biweekly at their own periodic rate, not the monthly payment divided', () => {

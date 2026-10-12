@@ -20,6 +20,8 @@ export const requestHumanHandoff = defineTool({
     'TECHNICIAN_REVIEW: a diagnosis or repair estimate only a technician can give (service agent).',
     'Never hand off because you asked a few questions or collected contact details.',
     'summary: everything learned, for the person taking over: vehicle(s), budget, payday frequency, quotes given, trade, credit tier, objections, next step agreed.',
+    'customerMessage: what the customer reads, in their language: who will reach out, how (the contact they gave) and roughly when, from the dealership\'s hours (getDealershipInfo). E.g. "Done. Someone from our sales team will text you within the hour. We\'re open until 8 tonight."',
+    'Before handing off because the customer asked for a person, get their name and a phone or email (updateLead) unless you already have them.',
   ].join('\n'),
   input: z.object({
     reason: z.enum([
@@ -32,6 +34,7 @@ export const requestHumanHandoff = defineTool({
       'TECHNICIAN_REVIEW',
     ]),
     summary: z.string().trim().min(10).max(2000),
+    customerMessage: z.string().trim().min(10).max(600).optional(),
     department: z.enum(['SALES', 'SERVICE', 'RECEPTION', 'FINANCE']).optional(),
   }),
   handler: async ({ reason, department }) => ({ accepted: true, reason, department }),

@@ -109,7 +109,34 @@ export class ConversationTurnService {
     return assignedUserId ? { assignedUserId } : {};
   }
 
+  /** The turn running for each conversation, so the next one waits for it. */
+  private readonly running = new Map<string, Promise<unknown>>();
+
+  /**
+   * Turns of one conversation run one at a time, in order: a message sent while the
+   * previous answer is still being written gets its own answer right after, with that
+   * answer in its history, never a reply meant for the earlier message. (Per API
+   * process; a conversation's socket and HTTP calls reach the same process.)
+   */
   async respond(
+    dealershipId: string,
+    conversationId: string,
+    text: string,
+    onProgress?: (progress: ChatProgress) => void,
+  ): Promise<TurnResult> {
+    const previous = this.running.get(conversationId) ?? Promise.resolve();
+    const turn = previous
+      .catch(() => undefined)
+      .then(() => this.respondNow(dealershipId, conversationId, text, onProgress));
+    this.running.set(conversationId, turn);
+    try {
+      return await turn;
+    } finally {
+      if (this.running.get(conversationId) === turn) this.running.delete(conversationId);
+    }
+  }
+
+  private async respondNow(
     dealershipId: string,
     conversationId: string,
     text: string,
@@ -292,6 +319,10 @@ export class ConversationTurnService {
     conversationId: string,
     state: DealershipAgentStateType,
   ): Promise<TurnResult> {
+    if (state.guardrailViolation)
+      this.logger.warn(
+        `Fallback reply in conversation ${conversationId} (${state.intent ?? 'no intent'}): ${state.guardrailViolation}${state.guardrailDetail ? ` — ${state.guardrailDetail}` : ''}`,
+      );
     const now = new Date();
     const reply = await this.prisma.$transaction(async (tx) => {
       if (state.turnToolResults.length)
@@ -315,7 +346,7 @@ export class ConversationTurnService {
           role: 'ASSISTANT',
           content: state.response ?? '',
           metadata: state.guardrailViolation
-            ? json({ guardrail: state.guardrailViolation })
+            ? json({ guardrail: state.guardrailViolation, detail: state.guardrailDetail })
             : undefined,
         },
       });
