@@ -106,16 +106,44 @@ export type StaffServerEvent =
   | { event: 'message.created'; data: { conversationId: string; message: ConversationMessage } }
   | { event: 'error'; data: { code: string } };
 
+/** What the widget's launcher offers: chat, a phone call, or a choice between the two. */
+export type ChatWidgetMode = 'CHAT' | 'CALL' | 'ASK';
+export type ChatWidgetPosition = 'RIGHT' | 'LEFT';
+
 /** Settings → Web chat (`dealership:manage`). */
 export interface ChatWidgetSettings {
   key: string;
   allowedOrigins: string[];
   enabled: boolean;
+  mode: ChatWidgetMode;
+  /** The widget's own number; when absent the Call button dials `dealershipPhone`. */
+  callNumber?: string;
+  /** The dealership's phone, from its profile. */
+  dealershipPhone?: string;
+  /** `#rrggbb`. */
+  color: string;
+  position: ChatWidgetPosition;
 }
 
 export interface UpdateChatWidgetRequest {
   allowedOrigins?: string[];
   enabled?: boolean;
+  mode?: ChatWidgetMode;
+  /** `null` goes back to the dealership's phone. */
+  callNumber?: string | null;
+  color?: string;
+  position?: ChatWidgetPosition;
+}
+
+/** What the embedded widget loads, publicly, before anyone chats: its look and what it offers. */
+export interface ChatWidgetConfig {
+  dealershipName: string;
+  /** CHAT when no number is available, whatever was set. */
+  mode: ChatWidgetMode;
+  /** E.164, when calling is offered. */
+  callNumber?: string;
+  color: string;
+  position: ChatWidgetPosition;
 }
 
 export interface SendChatMessageResponse {

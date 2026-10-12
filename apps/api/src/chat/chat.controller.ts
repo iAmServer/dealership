@@ -1,5 +1,10 @@
-import { Body, Controller, Get, Headers, HttpCode, Post, Req } from '@nestjs/common';
-import type { ChatMessage, SendChatMessageResponse, StartChatResponse } from '@dealership/types';
+import { Body, Controller, Get, Headers, HttpCode, Post, Query, Req } from '@nestjs/common';
+import type {
+  ChatMessage,
+  ChatWidgetConfig,
+  SendChatMessageResponse,
+  StartChatResponse,
+} from '@dealership/types';
 import type { Request } from 'express';
 import { NotAudited } from '../audit/audited.decorator.js';
 import { Public } from '../auth/public.decorator.js';
@@ -7,10 +12,12 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import {
   sendChatMessageSchema,
   startChatSchema,
+  widgetConfigQuerySchema,
   type SendChatMessageInput,
   type StartChatInput,
 } from './chat.schemas.js';
 import { ChatSessionService } from './chat-session.service.js';
+import { ChatWidgetService } from './chat-widget.service.js';
 
 /** Header carrying the visitor's session token (never a cookie: the widget runs on other sites). */
 const SESSION_HEADER = 'x-chat-session';
@@ -22,7 +29,10 @@ const SESSION_HEADER = 'x-chat-session';
 @Controller('chat')
 @Public()
 export class ChatController {
-  constructor(private readonly sessions: ChatSessionService) {}
+  constructor(
+    private readonly sessions: ChatSessionService,
+    private readonly widgets: ChatWidgetService,
+  ) {}
 
   @Post('sessions')
   @NotAudited('Anonymous chat start; the conversation itself is the record')
@@ -32,6 +42,14 @@ export class ChatController {
     @Headers('origin') origin?: string,
   ): Promise<StartChatResponse> {
     return this.sessions.start(body, { clientIp: req.ip ?? 'unknown', origin });
+  }
+
+  /** The widget's look and what it offers, by its public key (before any session exists). */
+  @Get('widget-config')
+  widgetConfig(
+    @Query(new ZodValidationPipe(widgetConfigQuerySchema)) query: { key: string },
+  ): Promise<ChatWidgetConfig> {
+    return this.widgets.config(query.key);
   }
 
   @Get('messages')

@@ -1082,15 +1082,34 @@ model IntegrationConnection {
 
 /// The web-chat widget a dealership embeds on its site (Stage 4.3). The key is public; origins limit where it works.
 model ChatWidget {
-  dealershipId   String   @id
-  key            String   @unique
+  dealershipId   String         @id
+  key            String         @unique
   /// Exact origins (https://www.example.com) allowed to start chats; empty = any.
-  allowedOrigins String[] @default([])
-  enabled        Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  allowedOrigins String[]       @default([])
+  enabled        Boolean        @default(true)
+  /// What the launcher offers: chat, a phone call, or a choice between the two.
+  mode           WidgetMode     @default(CHAT)
+  /// The number the Call button dials; empty means the dealership's phone.
+  callNumber     String?
+  /// Brand colour (#rrggbb) of the launcher, the header and the visitor's messages.
+  color          String         @default("#b4142d")
+  position       WidgetPosition @default(RIGHT)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
   dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+}
+
+enum WidgetMode {
+  CHAT
+  CALL
+  /// The visitor is asked whether to chat or call.
+  ASK
+}
+
+enum WidgetPosition {
+  RIGHT
+  LEFT
 }
 
 /// An anonymous visitor's web-chat session. Only a hash of the token is stored.

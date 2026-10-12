@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import type { NextFunction, Request, Response } from 'express';
 
 /** Public web-chat routes the widget calls from dealership websites. */
-const PUBLIC_CHAT_PATHS = new Set(['/chat/sessions', '/chat/messages']);
+const PUBLIC_CHAT_PATHS = new Set(['/chat/sessions', '/chat/messages', '/chat/widget-config']);
 
 /**
  * CORS for the widget only: any site may call these anonymous routes (the widget

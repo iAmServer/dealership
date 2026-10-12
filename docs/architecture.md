@@ -248,12 +248,20 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
   can't break it. A dealership adds one script tag (`data-widget-key`, optional `data-api-url` and
   `data-locale`). It starts in the page or browser language, with an EN/FR switch, and keeps the
   conversation across reloads (sessionStorage). The demo page is `/en/chat-demo`.
+- **Call and customization** (Settings → Chat widget, `ChatWidget.mode`, `callNumber`, `color`,
+  `position`): visitors are offered chat (`CHAT`, with a Call link in the chat header), a choice between
+  chat and a call (`ASK`), or a call only (`CALL`). The Call button dials the widget's own number, else
+  the dealership's phone; calling can't be turned on without one. The widget loads
+  `GET /chat/widget-config?key=` (public: name, mode, number, colour, side; 404 when disabled) and
+  stays a plain chat if that fails. A call goes to the number (`tel:`); the assistant doesn't answer
+  calls yet.
 - **Streaming** (`/chat/ws`, WebSocket): the visitor authenticates with its session token, under the same
   origin rules as `POST /chat/sessions`. Each message then gets `accepted`, live `status` events
   ("thinking", "checking…") and the reply as `reply.delta` chunks, then a final `reply`. The reply is only
   streamed **after the guardrails approve it**, so a draft that gets replaced is never shown. If the socket
   can't connect, the widget falls back to HTTP.
-- **CORS** is open only on `/chat/sessions` and `/chat/messages`, without credentials. Every other route
+- **CORS** is open only on `/chat/sessions`, `/chat/messages` and `/chat/widget-config`, without
+  credentials. Every other route
   stays same-origin.
 
 ## Conversation turns (orchestrator)
