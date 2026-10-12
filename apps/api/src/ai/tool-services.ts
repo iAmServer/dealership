@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ToolUnavailableError, type DealershipProfile, type ToolServices } from '@dealership/ai';
+import { resolveDealRules } from '@dealership/config';
 import type {
   InventoryFilters,
   RetrievedDocument,
@@ -9,6 +10,7 @@ import type {
 import { DealershipsService } from '../dealerships/dealerships.service.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { AppointmentToolsService } from './appointment-tools.service.js';
 import { SalesToolsService } from './sales-tools.service.js';
 import { ServiceToolsService } from './service-tools.service.js';
@@ -49,6 +51,16 @@ export class ApiToolServices implements ToolServices {
     },
   };
 
+  readonly deals: ToolServices['deals'] = {
+    rules: async ({ dealershipId }) => {
+      const [dealership, row] = await Promise.all([
+        this.dealerships.get(dealershipId),
+        this.prisma.dealRules.findUnique({ where: { dealershipId } }),
+      ]);
+      return resolveDealRules(dealership, row?.rules);
+    },
+  };
+
   readonly customers: ToolServices['customers'] = {
     identify: (context, contact) => this.sales.identify(context, contact),
   };
@@ -76,6 +88,7 @@ export class ApiToolServices implements ToolServices {
     private readonly sales: SalesToolsService,
     private readonly appointmentTools: AppointmentToolsService,
     private readonly serviceTools: ServiceToolsService,
+    private readonly prisma: PrismaService,
   ) {}
 
   private async profile(dealershipId: string): Promise<DealershipProfile> {

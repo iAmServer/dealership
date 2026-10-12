@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { APPOINTMENT_TOOLS } from './appointments.js';
 import { contact, hasContact, name } from './contact.js';
-import { defineTool, ToolError } from './define-tool.js';
+import { defineTool } from './define-tool.js';
 
 const id = z.string().trim().min(1).max(64);
 /**
@@ -45,20 +45,77 @@ export const createLead = defineTool({
   },
 });
 
+const frequency = z.enum(['weekly', 'biweekly', 'monthly']);
+const shortText = z.string().trim().min(1).max(300);
+
+/** What the sales agent learned, as a note staff can read in either language. */
+export function salesProfileNote(fields: {
+  vehicleInterest?: string;
+  budget?: number;
+  paymentTarget?: { amount: number; frequency: string };
+  payFrequency?: string;
+  downPayment?: number;
+  tradeIn?: string;
+  creditTier?: string;
+  timeline?: string;
+  objections?: string[];
+}): string | undefined {
+  const parts = [
+    fields.vehicleInterest && `Interested in: ${fields.vehicleInterest}`,
+    fields.budget !== undefined && `Budget: $${fields.budget}`,
+    fields.paymentTarget &&
+      `Payment target: $${fields.paymentTarget.amount} ${fields.paymentTarget.frequency}`,
+    fields.payFrequency && `Paid: ${fields.payFrequency}`,
+    fields.downPayment !== undefined && `Down: $${fields.downPayment}`,
+    fields.tradeIn && `Trade: ${fields.tradeIn}`,
+    fields.creditTier && `Credit (self-reported): ${fields.creditTier}`,
+    fields.timeline && `Timeline: ${fields.timeline}`,
+    fields.objections?.length && `Objections: ${fields.objections.join('; ')}`,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : undefined;
+}
+
 export const updateLead = defineTool({
   name: 'updateLead',
   description:
-    "Update the customer's open lead from this conversation: mark it QUALIFIED once you know what they want and how to reach them, change the vehicle of interest, or add a note. Appointments update the lead themselves.",
+    'Save what you learn as you go: name and contact, vehicle of interest, budget or payment target, how often they are paid, down payment, trade-in, self-reported credit, timeline and objections. With a first and last name plus an email or phone it creates the lead if there is none. Saving details never ends the conversation: keep helping the customer after it. Set status QUALIFIED once you know what they want and how to reach them.',
   input: z
     .object({
+      firstName: name.optional(),
+      lastName: name.optional(),
+      ...contact,
       status: z.enum(['QUALIFIED']).optional(),
       vehicleId: id.optional(),
+      vehicleInterest: shortText.optional(),
+      budget: z.number().positive().max(10_000_000).optional().describe('Total budget in CAD'),
+      paymentTarget: z.object({ amount: z.number().positive().max(100_000), frequency }).optional(),
+      payFrequency: frequency.optional().describe('How often the customer gets paid'),
+      downPayment: z.number().nonnegative().max(10_000_000).optional(),
+      tradeIn: shortText.optional().describe('Year, make, model and km of their trade'),
+      creditTier: z.enum(['excellent', 'good', 'fair', 'rebuild']).optional(),
+      timeline: shortText.optional(),
+      objections: z.array(shortText).max(10).optional(),
       note: z.string().trim().min(1).max(1000).optional(),
     })
     .refine((value) => Object.keys(value).length > 0, 'Nothing to update'),
-  handler: async (input, { context, services }) => {
-    const lead = await services.leads.update(context, input);
-    if (!lead) throw new ToolError('NO_OPEN_LEAD');
+  handler: async (input, { context, services, remember }) => {
+    const { firstName, lastName, email, phone, status, vehicleId, note, ...profile } = input;
+    const notes = [salesProfileNote(profile), note].filter(Boolean).join(' · ') || undefined;
+    if (!context.leadId && firstName && lastName && hasContact({ email, phone })) {
+      const lead = await services.leads.capture(context, {
+        firstName,
+        lastName,
+        email,
+        phone,
+        vehicleId,
+        notes,
+      });
+      remember({ customerId: lead.customerId, leadId: lead.leadId });
+      return { leadId: lead.leadId, status: lead.status, created: lead.created };
+    }
+    const lead = await services.leads.update(context, { status, vehicleId, note: notes });
+    // No lead yet and no contact to create one: what was learned stays in the conversation.
+    if (!lead) return { saved: false, keptInConversation: true };
     return { leadId: lead.leadId, status: lead.status };
   },
 });

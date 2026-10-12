@@ -13,6 +13,7 @@ import {
   type Orchestrator,
   type ToolExecutor,
 } from '@dealership/ai';
+import { resolveDealRules } from '@dealership/config';
 import type { Prisma } from '@dealership/database';
 import type {
   AIModelSettings,
@@ -203,12 +204,12 @@ export class ConversationTurnService {
     };
   }
 
-  private run(
+  private async run(
     conversation: {
       id: string;
       dealershipId: string;
       customerId: string | null;
-      dealership: { name: string };
+      dealership: { name: string; city: string | null; province: string | null };
     },
     turn: TurnModels,
     text: string,
@@ -219,6 +220,12 @@ export class ConversationTurnService {
     }: { locale: Locale; staffLocale: Locale; onProgress?: (progress: ChatProgress) => void },
   ): Promise<DealershipAgentStateType> {
     const { dealershipId, id: conversationId } = conversation;
+    const dealRules = await this.prisma.dealRules.findUnique({ where: { dealershipId } });
+    const advisor = {
+      name: resolveDealRules(conversation.dealership, dealRules?.rules).advisorName,
+      city: conversation.dealership.city ?? '',
+      province: conversation.dealership.province ?? '',
+    };
     return withAIRun(
       this.recorder,
       {
@@ -259,6 +266,7 @@ export class ConversationTurnService {
                   aiRunId: run.runId,
                 }),
                 dealershipName: conversation.dealership.name,
+                advisor,
                 staffLocale,
                 fallbackLocale: locale,
                 onEvent: async (type: string, payload?: unknown) => {
