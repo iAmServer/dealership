@@ -1087,10 +1087,8 @@ model ChatWidget {
   /// Exact origins (https://www.example.com) allowed to start chats; empty = any.
   allowedOrigins String[]       @default([])
   enabled        Boolean        @default(true)
-  /// What the launcher offers: chat, a phone call, or a choice between the two.
+  /// What the launcher offers: chat, a voice call with the assistant in the browser, or a choice.
   mode           WidgetMode     @default(CHAT)
-  /// The number the Call button dials; empty means the dealership's phone.
-  callNumber     String?
   /// Brand colour (#rrggbb) of the launcher, the header and the visitor's messages.
   color          String         @default("#b4142d")
   position       WidgetPosition @default(RIGHT)

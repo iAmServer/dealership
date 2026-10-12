@@ -111,7 +111,8 @@ export function systemPrompt(
   const person = state.personRequested ? `\n${getPrompt('handoff.person').text}` : '';
   // Staff read the handoff summary, whatever language the customer writes in.
   const staff = `\nWrite the requestHumanHandoff summary in ${STAFF_LANGUAGE[runtime.staffLocale]}, for staff; the customerMessage in the customer's language.`;
-  return `${base}\n${agent}${person}${staff}`;
+  const voice = state.spoken ? `\n${getPrompt('channel.voice').text}` : '';
+  return `${base}\n${agent}${person}${staff}${voice}`;
 }
 
 export interface AgentTurn {

@@ -54,28 +54,19 @@ test.describe('web-chat widget', () => {
     await expect(dialog.locator('.msg.assistant .text')).not.toHaveText('', { timeout: 20_000 });
   });
 
-  test('an admin offers chat or call; visitors choose, and the chat has a call button', async ({
-    page,
-  }) => {
+  test('an admin sees calls need a speech key; the widget look still saves', async ({ page }) => {
     await signIn(page, USERS.admin);
-    await saveWidget(page, 'Choose: chat or call', 'LEFT');
-    await expect(
-      page.getByRole('region', { name: 'Chat widget' }).getByLabel('Embed code'),
-    ).toContainText('data-widget-key="wk_demo_rallye_nissan"');
-    try {
-      await page.goto('/en/chat-demo');
-      await page.getByRole('button', { name: 'Contact us' }).click();
-      // The demo dealership's own phone, since the widget has no number of its own.
-      await expect(page.getByRole('link', { name: 'Call (506) 555-0100' })).toHaveAttribute(
-        'href',
-        'tel:+15065550100',
-      );
-      await page.getByRole('button', { name: 'Chat with us' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Chat with us' });
-      await expect(dialog.getByRole('link', { name: 'Call (506) 555-0100' })).toHaveText('Call us');
-    } finally {
-      await saveWidget(page, 'Chat (with a call button in the chat)', 'RIGHT');
-    }
+    await page.goto('/en/settings');
+    const widget = page.getByRole('region', { name: 'Chat widget' });
+    // The e2e platform has no Groq or OpenAI key: calls can't be offered yet.
+    await expect(widget.getByText('To offer calls, add a Groq or OpenAI key')).toBeVisible();
+    await expect(widget.getByLabel('Voice call only')).toBeDisabled();
+    await expect(widget.getByLabel('Number to call')).toHaveCount(0);
+    await saveWidget(page, 'Chat only', 'LEFT');
+    await expect(widget.getByLabel('Embed code')).toContainText(
+      'data-widget-key="wk_demo_rallye_nissan"',
+    );
+    await saveWidget(page, 'Chat only', 'RIGHT');
   });
 });
 

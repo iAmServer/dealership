@@ -62,7 +62,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const connection = this.connections.get(client)!;
     try {
       const session = await this.sessions.authenticate(data?.token);
-      await this.assertOrigin(session.dealershipId, connection.origin);
+      await this.sessions.assertSocketOrigin(session.dealershipId, connection.origin);
       connection.session = session;
       connection.unsubscribe?.();
       connection.unsubscribe = await this.events.subscribe(session.dealershipId, (event) => {
@@ -124,17 +124,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     } finally {
       connection.busy = false;
     }
-  }
-
-  /** Same rule as starting a chat: the widget's allowed websites, if any. */
-  private async assertOrigin(dealershipId: string, origin: string | undefined): Promise<void> {
-    const widget = await this.prisma.chatWidget.findUnique({ where: { dealershipId } });
-    const allowed = widget?.allowedOrigins ?? [];
-    if (
-      !widget?.enabled ||
-      (allowed.length && (!origin || !allowed.includes(origin.toLowerCase())))
-    )
-      throw new HttpException({ code: 'AUTH_FORBIDDEN', message: 'Chat is not enabled here' }, 403);
   }
 
   private async stream(client: WebSocket, id: string, text: string): Promise<void> {

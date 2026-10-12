@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AIKeysService } from '../src/ai/ai-keys.service.js';
 import { CHAT_LIMITS, DEFAULT_CHAT_LIMITS } from '../src/chat/chat.tokens.js';
 import { createTestApp } from './app.js';
 import {
@@ -162,7 +163,7 @@ describe('web chat sessions (integration — needs PostgreSQL and Redis)', () =>
     await staff('patch', '/chat/widget').send({ enabled: true }).expect(200);
   });
 
-  it('offers a call: chat, a choice of chat or call, or call only; its colour and side; public by key', async () => {
+  it('offers a call with the assistant: chat, a choice, or call only; its colour and side; public by key', async () => {
     const config = () =>
       http()
         .get(`/chat/widget-config?key=${widgetKey}`)
@@ -171,56 +172,60 @@ describe('web chat sessions (integration — needs PostgreSQL and Redis)', () =>
     expect((await config()).headers['access-control-allow-origin']).toBe(
       'https://dealer.example.com',
     );
-    // No phone anywhere yet: chat only, and calling can't be turned on.
-    expect((await config().expect(200)).body).toEqual({
-      dealershipName: `Test ${A}`,
-      mode: 'CHAT',
-      color: '#b4142d',
-      position: 'RIGHT',
-    });
-    const refused = await staff('patch', '/chat/widget').send({ mode: 'ASK' }).expect(400);
-    expect(refused.body.details).toEqual([expect.objectContaining({ path: 'callNumber' })]);
-    await staff('patch', '/chat/widget').send({ callNumber: '12' }).expect(400);
-    await staff('patch', '/chat/widget').send({ color: 'red' }).expect(400);
-
-    // The dealership's phone is used unless the widget has its own number.
-    await prisma.dealership.update({ where: { id: A }, data: { phone: '506-555-0100' } });
+    // No speech-to-text key: chat only, and calling can't be turned on.
+    const keys = vi.spyOn(app.get(AIKeysService), 'keysFor').mockResolvedValue({});
     try {
+      expect((await config().expect(200)).body).toEqual({
+        dealershipName: `Test ${A}`,
+        mode: 'CHAT',
+        color: '#b4142d',
+        position: 'RIGHT',
+      });
+      expect((await staff('get', '/chat/widget').expect(200)).body).toMatchObject({
+        voiceAvailable: false,
+      });
+      const refused = await staff('patch', '/chat/widget').send({ mode: 'ASK' }).expect(400);
+      expect(refused.body).toMatchObject({
+        code: 'VOICE_UNAVAILABLE',
+        details: [expect.objectContaining({ path: 'mode' })],
+      });
+      // The phone number is gone: a call happens in the browser.
+      await staff('patch', '/chat/widget').send({ callNumber: '5065550100' }).expect(400);
+      await staff('patch', '/chat/widget').send({ color: 'red' }).expect(400);
+
+      // With a Groq key, calls can be answered.
+      keys.mockResolvedValue({ groq: 'gsk-test' });
       const saved = await staff('patch', '/chat/widget')
         .send({ mode: 'ASK', color: '#0055AA', position: 'LEFT' })
         .expect(200);
       expect(saved.body).toMatchObject({
         mode: 'ASK',
+        voiceAvailable: true,
         color: '#0055aa',
         position: 'LEFT',
-        dealershipPhone: '506-555-0100',
       });
-      expect((await config().expect(200)).body).toMatchObject({
+      expect((await config().expect(200)).body).toEqual({
+        dealershipName: `Test ${A}`,
         mode: 'ASK',
-        callNumber: '+15065550100',
         color: '#0055aa',
         position: 'LEFT',
       });
-      await staff('patch', '/chat/widget')
-        .send({ mode: 'CALL', callNumber: '(506) 555-0199' })
-        .expect(200);
-      expect((await config()).body).toMatchObject({ mode: 'CALL', callNumber: '+15065550199' });
+      await staff('patch', '/chat/widget').send({ mode: 'CALL' }).expect(200);
+      expect((await config()).body).toMatchObject({ mode: 'CALL' });
+      // The key removed later: the widget falls back to chat.
+      keys.mockResolvedValue({});
+      expect((await config()).body).toMatchObject({ mode: 'CHAT' });
 
       // A disabled widget shows nothing; unknown keys neither.
       await staff('patch', '/chat/widget').send({ enabled: false }).expect(200);
       await config().expect(404);
       await http().get('/chat/widget-config?key=wk_unknown_key').expect(404);
     } finally {
-      await staff('patch', '/chat/widget')
-        .send({
-          mode: 'CHAT',
-          callNumber: null,
-          color: '#b4142d',
-          position: 'RIGHT',
-          enabled: true,
-        })
-        .expect(200);
-      await prisma.dealership.update({ where: { id: A }, data: { phone: null } });
+      keys.mockRestore();
+      await prisma.chatWidget.update({
+        where: { dealershipId: A },
+        data: { mode: 'CHAT', color: '#b4142d', position: 'RIGHT', enabled: true },
+      });
     }
   });
 

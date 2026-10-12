@@ -21,6 +21,8 @@ export type ApiErrorCode =
   | 'KNOWLEDGE_UNAVAILABLE'
   /** The chosen AI provider has no API key on this platform. */
   | 'AI_PROVIDER_UNAVAILABLE'
+  /** Voice calls can't be answered: no speech-to-text key, or speech recognition failed. */
+  | 'VOICE_UNAVAILABLE'
   /** The integration can't be used yet (gated on partner access, or switched off). */
   | 'INTEGRATION_UNAVAILABLE'
   /** The provider rejected a dealership's API key when it was saved. */
