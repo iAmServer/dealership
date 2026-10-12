@@ -3,6 +3,7 @@ import {
   composeDealershipProvider,
   type CrmProvider,
   type DmsProvider,
+  type InventoryProvider,
 } from './dealership-provider.js';
 import { RateLimiter } from './rate-limiter.js';
 
@@ -12,10 +13,14 @@ const crm = (dealershipId: string): CrmProvider => ({
   createLead: vi.fn(),
   updateLead: vi.fn(),
 });
-const dms = (dealershipId: string): DmsProvider => ({
+const inventory = (dealershipId: string): InventoryProvider => ({
   dealershipId,
   searchInventory: vi.fn(async () => []),
   getVehicle: vi.fn(),
+  ensureReference: vi.fn(async () => {}),
+});
+const dms = (dealershipId: string): DmsProvider => ({
+  dealershipId,
   getServiceHistory: vi.fn(),
   getAppointments: vi.fn(),
   createAppointment: vi.fn(),
@@ -25,19 +30,34 @@ const dms = (dealershipId: string): DmsProvider => ({
 });
 
 describe('composeDealershipProvider', () => {
-  it('sends customer and lead calls to the CRM, inventory and appointments to the DMS', async () => {
+  it('sends leads to the CRM, vehicles to the inventory and appointments to the DMS', async () => {
     const c = crm('dealer-a');
+    const i = inventory('dealer-a');
     const d = dms('dealer-a');
-    const provider = composeDealershipProvider(c, d);
+    const provider = composeDealershipProvider(c, i, d);
     await provider.findCustomer({ email: 'a@example.com' });
     await provider.searchInventory({});
+    await provider.createAppointment({
+      customerId: 'c',
+      type: 'TEST_DRIVE',
+      startsAt: '2026-10-20T13:00:00.000Z',
+      vehicleId: 'v-1',
+    });
     expect(c.findCustomer).toHaveBeenCalledWith({ email: 'a@example.com' });
-    expect(d.searchInventory).toHaveBeenCalledWith({});
+    expect(i.searchInventory).toHaveBeenCalledWith({});
+    // The vehicle must exist locally before the appointment points at it.
+    expect(i.ensureReference).toHaveBeenCalledWith('v-1');
+    expect(d.createAppointment).toHaveBeenCalled();
     expect(provider.dealershipId).toBe('dealer-a');
   });
 
-  it('refuses to pair providers of different dealerships', () => {
-    expect(() => composeDealershipProvider(crm('dealer-a'), dms('dealer-b'))).toThrow();
+  it('refuses to combine providers of different dealerships', () => {
+    expect(() =>
+      composeDealershipProvider(crm('dealer-a'), inventory('dealer-a'), dms('dealer-b')),
+    ).toThrow(/same dealership/);
+    expect(() =>
+      composeDealershipProvider(crm('dealer-a'), inventory('dealer-b'), dms('dealer-a')),
+    ).toThrow(/same dealership/);
   });
 });
 

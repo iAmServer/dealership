@@ -129,12 +129,11 @@ describe('Settings → Escalation and Integrations (integration — needs Postgr
     });
   });
 
-  it('reports the integrations, with Keyloop gated while switched off', async () => {
+  it('reports the integrations, with Merlin and Serti marked as simulated', async () => {
     const { body } = await as('admin', 'get', '/integrations').expect(200);
     expect(body.connections.CRM).toMatchObject({ provider: 'MOCK', status: 'NOT_TESTED' });
-    expect(body.providers.find((p: { id: string }) => p.id === 'KEYLOOP').availability).toBe(
-      'GATED',
-    );
+    const simulated = body.providers.filter((p: { simulated?: boolean }) => p.simulated);
+    expect(simulated.map((p: { id: string }) => p.id)).toEqual(['MERLIN', 'SERTI']);
     await as('agent', 'get', '/integrations').expect(403);
   });
 });

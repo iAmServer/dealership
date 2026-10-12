@@ -9,7 +9,7 @@ and the build order is in [ROADMAP.md](ROADMAP.md). Decisions with long-term con
 ```
 Browser ──► apps/web (Next.js, :3000) ──/api/*──► apps/api (NestJS, :3001) ──► PostgreSQL
                                                          │
-                                                         ├──► DealershipProvider ──► Mock (Postgres) | Keyloop (Phase 10)
+                                                         ├──► DealershipProvider ──► HubSpot (CRM) · Merlin (inventory) · Serti (DMS) · Mock
                                                          └──► Redis ◄── apps/worker (BullMQ, from Phase 3)
 ```
 
@@ -21,12 +21,12 @@ Browser ──► apps/web (Next.js, :3000) ──/api/*──► apps/api (Nest
 | `packages/types`        | Plain TypeScript types shared across the API boundary: domain entities, request and response shapes, error codes.                                                                                                             |
 | `packages/config`       | Runtime helpers used by more than one app: env validation, locales and formatting, the role → permission map.                                                                                                                 |
 | `packages/database`     | Prisma schema, migrations, generated client, demo seed.                                                                                                                                                                       |
-| `packages/integrations` | `DealershipProvider`, the mock provider, the Keyloop placeholder, and the database → domain mappers.                                                                                                                          |
+| `packages/integrations` | `DealershipProvider`, the mock provider, HubSpot, Merlin and Serti, and the database → domain mappers.                                                                                                                        |
 | `packages/ai`           | Tenant-bound `VectorStore` (Pinecone, or local in-memory/file stores), embeddings, and the ingestion pipeline (parse, clean, detect language, chunk).                                                                         |
 
 The dependency direction from SPEC §41 is kept: apps depend on packages, `integrations` depends on `database`,
-and nothing depends on Keyloop directly. The AI packages (Phase 3+) will sit above `integrations` and call
-NestJS services through typed tools, never the database or Keyloop.
+and nothing depends on a vendor directly. The AI packages sit above `integrations` and call NestJS
+services through typed tools, never the database or a vendor.
 
 ## A request, end to end
 
@@ -67,11 +67,12 @@ NestJS services through typed tools, never the database or Keyloop.
 
 ## Dealership data
 
-`Dealership.provider` selects the implementation through `DealershipProviderFactory`. A dealership marked
-`KEYLOOP` while `KEYLOOP_ENABLED=false` gets an error, never mock data (ADR-0002).
+`Dealership.provider` and the dealership's `IntegrationConnection` rows select the implementations through
+`DealershipProviderFactory`. A dealership still marked with a system no longer integrated (a legacy
+`DataSource` value) gets an error, never mock data (ADR-0002).
 
 The dashboard's paginated list endpoints read the local tables directly. These are the system of record
-(SPEC §29) and, once Keyloop exists, the synchronized copy. The provider interface is for operations that must
+(SPEC §29) and the mirror of HubSpot. The provider interface is for operations that must
 go through the DMS: AI tools and writes.
 
 ## Scheduling and booking
@@ -429,8 +430,7 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
 - **Settings → Escalation:** each department (sales, service, finance, reception) can have a staff
   member. A handoff to that department is assigned to them if they are still active and can read
   conversations. Otherwise it waits unassigned in the inbox.
-- **Settings → Integrations:** shows the dealership's system, and the Keyloop switch read-only (off until
-  the Phase 10 gate).
+- **Settings → Integrations:** the dealership's CRM, inventory and DMS (see below).
 
 ## Languages
 
@@ -500,17 +500,32 @@ time zone, and API errors as codes rather than English text.
 - **Wording:** `draftFollowUp` (`follow-up.draft@v1`) personalizes the rendered template with the
   dealership's `FOLLOW_UP` model and keys. An unsafe draft falls back to the template.
 
-## CRM and DMS integrations (Stage 11.1)
+## CRM, inventory and DMS integrations (Stage 11.1)
 
-- **Two providers per dealership.** `DealershipProvider` is now `CrmProvider` (customers, leads) plus
-  `DmsProvider` (inventory, appointments, service history). `DealershipProviderFactory` composes the
-  dealership's two choices with `composeDealershipProvider`, which refuses providers bound to
-  different dealerships.
+- **Three systems per dealership, and only these:** HubSpot (CRM: customers, leads), Merlin (inventory:
+  vehicles for sale, read live) and Serti (DMS: appointments, service history), or the built-in mock
+  for any of them. `DealershipProvider` is `CrmProvider` + `InventoryProvider` + `DmsProvider`;
+  `DealershipProviderFactory` composes the dealership's three choices with `composeDealershipProvider`,
+  which refuses providers bound to different dealerships.
   - Each side's choice is an `IntegrationConnection` row. Without one, the dealership's original
     `provider` applies.
-  - The mock and Keyloop implement both sides.
-  - Partner systems are listed in `INTEGRATION_PROVIDERS` and stay `GATED` until their stage opens.
-    Keyloop also needs `KEYLOOP_ENABLED`.
+  - Systems no longer integrated (Keyloop, Salesforce, VinSolutions, Elead, DealerSocket, CDK,
+    Reynolds, PBS, Dealertrack) stay in the `DataSource` enum as legacy values, so existing rows remain
+    valid; they can't be picked, and a dealership still on one gets `UNAVAILABLE`.
+- **Merlin and Serti are simulated with test data** until their API documentation and access exist
+  (`simulated: true` in `INTEGRATION_PROVIDERS`, labelled in Settings). Only their clients change for
+  the real APIs; the providers, mappers and tests stay.
+  - `SimulatedMerlinClient` serves 27 test vehicles (`merlin/fixtures/inventory.json`) with
+    server-side filters. `MerlinInventoryProvider` maps them live (no local copy, no sync). Vehicle
+    ids are `mrl_<dealershipId>_<stock number>`.
+  - A lead or appointment may only point at a local vehicle row, so `composeDealershipProvider` calls
+    `ensureReference` first: Merlin then keeps a current copy of that one vehicle (`source MERLIN`,
+    `externalId` = stock number), with the same id. Only referenced vehicles are stored.
+  - `SimulatedSertiClient` gives every VIN the same two to five past repair orders.
+    `SertiDmsProvider` reads service history from it by the customer vehicle's VIN, pushes service
+    appointments to it (keyed by our appointment id; ours is cancelled if Serti refuses), and keeps the
+    calendar, open slots and test drives in the dealership's own scheduling.
+  - Either client failing is `UNAVAILABLE` (shown on Test connection, and the assistant hands off).
 - **Settings → Integrations** (`/integrations`, `dealership:manage`, audited with credentials
   redacted):
   - pick a system per side and enter its credentials;
@@ -518,7 +533,8 @@ time zone, and API errors as codes rather than English text.
     the names of the saved fields come back;
   - **Test connection** calls the provider's `testConnection`; the status and the last error are
     stored and shown.
-- **Sync** (`crm-sync`, `inventory-sync`, hourly):
+- **Sync** (`crm-sync` for the CRM, `inventory-sync` for the inventory, hourly; Merlin is read live
+  and has no sync source):
   - `runSync` pulls pages from a provider's `syncCustomers`/`syncInventory` within its rate limit
     (`RateLimiter`, `PROVIDER_RATE_LIMITS`);
   - records are matched by `(dealershipId, source, externalId)`, else by email/phone or VIN the first
@@ -526,9 +542,9 @@ time zone, and API errors as codes rather than English text.
   - the system of record's fields win;
   - the cursor is saved per page, so a failed sync resumes, and the error is shown on the connection.
   - The mock is the local database and needs no sync.
-- **Contract suite:** `CRM_CONTRACT` and `DMS_CONTRACT` (`@dealership/integrations`) are framework-free
-  cases every provider must pass. The mock runs them in `apps/api/test/integrations.test.ts`; partner
-  providers run them against recorded fixtures.
+- **Contract suite:** `CRM_CONTRACT`, `INVENTORY_CONTRACT` and `DMS_CONTRACT` (`@dealership/integrations`)
+  are framework-free cases every provider must pass. The mock runs them in
+  `apps/api/test/integrations.test.ts`; Merlin and Serti in `dealership-provider.factory.test.ts`.
 - **Outages:** a provider `UNAVAILABLE`/`NOT_IMPLEMENTED` error becomes the tool code `UNAVAILABLE`
   with an immediate handoff (`ToolExecutor` `mapError`), so the assistant never answers from
   anything else.
@@ -550,28 +566,24 @@ time zone, and API errors as codes rather than English text.
   - The XML is the body and also `lead.xml`.
   - The worker sends email through SMTP (`SMTP_URL`, `SmtpEmailProvider`) or the mock.
 
-## HubSpot and Salesforce (Stage 11.7)
+## HubSpot (Stage 11.7)
 
-- **Clients:** `HubSpotClient` (private-app token, CRM v3) and `SalesforceClient` (connected app, OAuth 2.0
-  client credentials, REST v61.0) implement `RemoteCrmClient`: contact lookup, deal or lead
-  create/update, notes, and contact pages for the sync.
-  - Both go through `crmRequest`, which keeps the rate limit and retries once on 429/5xx or a network
+- **Client:** `HubSpotClient` (private-app token, CRM v3) implements `RemoteCrmClient`: contact lookup,
+  deal create/update, notes, and contact pages for the sync.
+  - It goes through `crmRequest`, which keeps the rate limit and retries once on 429/5xx or a network
     error.
   - Errors map to provider errors: 401/403 and outages are `UNAVAILABLE` (the assistant hands off), a
     rejected write is `CONFLICT`, 404 is `NOT_FOUND`.
-  - SOQL values are escaped with `soqlString`.
-- **Mirroring:** `MirroredCrmProvider` puts a hosted CRM behind the CRM interface while leads,
-  activities and follow-ups stay in the local database.
-  - Lookups ask the CRM first and import what it knows (`upsertSyncedCustomer`, so the system of record
+- **Mirroring:** `MirroredCrmProvider` puts HubSpot behind the CRM interface while leads, activities and
+  follow-ups stay in the local database.
+  - Lookups ask HubSpot first and import what it knows (`upsertSyncedCustomer`, so the system of record
     wins).
-  - A new lead is created in the CRM first (contact found or created, then a HubSpot deal or a
-    Salesforce lead), then locally, and mapped (`dataSource` + `externalId`). A CRM outage creates
-    nothing locally.
+  - A new lead is created in HubSpot first (contact found or created, then a deal), then locally, and
+    mapped (`dataSource` + `externalId`). A HubSpot outage creates nothing locally.
   - Status changes and notes are pushed to the mapped record.
 - **Field mapping:** per dealership, in `IntegrationConnection.fieldMapping`, set from Settings →
-  Integrations. It covers CRM stages or statuses per lead status, a vehicle custom field and the
-  HubSpot pipeline. With Salesforce Automotive Cloud the vehicle field receives the VIN. Names are
+  Integrations: deal stages per lead status, a vehicle custom field and the pipeline. Names are
   restricted to safe characters.
-- **Sync:** the worker syncs both CRMs' contacts hourly through `runSync`.
+- **Sync:** the worker syncs HubSpot contacts hourly through `runSync`.
 - **Tests:** contract tests and client tests run against recorded responses (`HUBSPOT_FIXTURES`,
-  `SALESFORCE_FIXTURES`, `replayFetch`); this environment can't reach the live APIs.
+  `replayFetch`); this environment can't reach the live API.

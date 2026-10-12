@@ -9,7 +9,6 @@ export {
   MockVehicleDiagnosticsProvider,
   type DiagnosticsFixture,
 } from './diagnostics/mock-vehicle-diagnostics.provider.js';
-export * from './keyloop/index.js';
 export {
   findOpenSlots,
   type BookedInterval,
@@ -40,11 +39,29 @@ export {
   composeDealershipProvider,
   type CrmProvider,
   type DmsProvider,
+  type InventoryProvider,
 } from './dealership-provider.js';
+export {
+  MERLIN_TEST_INVENTORY,
+  SimulatedMerlinClient,
+  type MerlinClient,
+  type MerlinQuery,
+  type MerlinVehicle,
+} from './merlin/merlin.client.js';
+export { MerlinInventoryProvider } from './merlin/merlin.provider.js';
+export {
+  SimulatedSertiClient,
+  type SertiBookingRequest,
+  type SertiClient,
+  type SertiServiceVisit,
+} from './serti/serti.client.js';
+export { SertiDmsProvider } from './serti/serti.provider.js';
 export { RateLimiter } from './rate-limiter.js';
 export {
   CRM_CONTRACT,
   DMS_CONTRACT,
+  INVENTORY_CONTRACT,
+  type InventoryFixture,
   type ContractCase,
   type CrmFixture,
   type DmsFixture,
@@ -61,9 +78,4 @@ export {
 export { createRemoteCrmClient } from './crm/create-client.js';
 export { replayFetch, type RecordedExchange } from './crm/replay.js';
 export { HubSpotClient } from './hubspot/hubspot.client.js';
-export {
-  SalesforceClient,
-  soqlString,
-  type SalesforceCredentials,
-} from './salesforce/salesforce.client.js';
-export { HUBSPOT_FIXTURES, SALESFORCE_FIXTURES } from './crm/fixtures.js';
+export { HUBSPOT_FIXTURES } from './crm/fixtures.js';

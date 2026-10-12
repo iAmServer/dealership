@@ -1,20 +1,12 @@
-/** CRM and DMS integrations (Stage 11.1, SPEC §9). */
+import type { DataSource } from './inventory.js';
 
-export type IntegrationSide = 'CRM' | 'DMS';
+/** CRM, inventory and DMS integrations (Stage 11.1, SPEC §9). */
 
-/** A system a dealership can connect; also the `source` of records synced from it. */
-export type IntegrationProviderId =
-  | 'MOCK'
-  | 'KEYLOOP'
-  | 'VINSOLUTIONS'
-  | 'ELEAD'
-  | 'DEALERSOCKET'
-  | 'CDK'
-  | 'REYNOLDS'
-  | 'PBS'
-  | 'DEALERTRACK'
-  | 'HUBSPOT'
-  | 'SALESFORCE';
+/** CRM: customers and leads. INVENTORY: vehicles for sale. DMS: appointments and service history. */
+export type IntegrationSide = 'CRM' | 'INVENTORY' | 'DMS';
+
+/** A system a dealership can connect; also the `source` of records that come from it. */
+export type IntegrationProviderId = 'MOCK' | 'HUBSPOT' | 'MERLIN' | 'SERTI';
 
 /** AVAILABLE can be picked; GATED waits for partner access (ROADMAP Phase 10/11 gates). */
 export type IntegrationAvailability = 'AVAILABLE' | 'GATED';
@@ -31,6 +23,8 @@ export interface IntegrationProviderInfo {
   sides: IntegrationSide[];
   availability: IntegrationAvailability;
   credentialFields: IntegrationCredentialField[];
+  /** Served from built-in test data until the vendor's API access exists. */
+  simulated?: boolean;
 }
 
 export type IntegrationStatus = 'NOT_TESTED' | 'CONNECTED' | 'ERROR';
@@ -38,7 +32,8 @@ export type IntegrationStatus = 'NOT_TESTED' | 'CONNECTED' | 'ERROR';
 /** One side's connection as the API shows it: never the credentials themselves. */
 export interface IntegrationConnectionView {
   side: IntegrationSide;
-  provider: IntegrationProviderId;
+  /** A legacy value when the dealership is still on a system no longer integrated. */
+  provider: DataSource;
   status: IntegrationStatus;
   /** Credential fields that have a saved value. */
   savedFields: string[];
@@ -75,10 +70,8 @@ export interface CrmFieldMapping {
   leadStatus?: Partial<
     Record<'NEW' | 'CONTACTED' | 'QUALIFIED' | 'APPOINTMENT_SET' | 'WON' | 'LOST', string>
   >;
-  /** A custom field that receives the vehicle of interest, e.g. `vehicle_of_interest__c`. */
+  /** A custom field that receives the vehicle of interest, e.g. `vehicle_of_interest`. */
   vehicleField?: string;
-  /** Salesforce Automotive Cloud: the lead's vehicle goes to `vehicleField` as the VIN. */
-  automotiveCloud?: boolean;
   /** HubSpot deal pipeline (default `default`). */
   pipeline?: string;
 }

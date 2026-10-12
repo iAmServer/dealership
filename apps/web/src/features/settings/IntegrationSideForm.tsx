@@ -21,7 +21,7 @@ const TONE: Record<IntegrationStatus, BadgeTone> = {
   ERROR: 'negative',
 };
 
-/** One side (CRM or DMS): which system, its credentials (never shown back), and a connection test. */
+/** One side (CRM, inventory or DMS): which system, its credentials (never shown back), and a connection test. */
 export function IntegrationSideForm({
   side,
   connection,
@@ -40,7 +40,7 @@ export function IntegrationSideForm({
   const selected = options.find((p) => p.id === providerId);
   const sameProvider = providerId === connection.provider;
 
-  const hostedCrm = side === 'CRM' && (providerId === 'HUBSPOT' || providerId === 'SALESFORCE');
+  const hostedCrm = side === 'CRM' && providerId === 'HUBSPOT';
   const [mappingError, setMappingError] = useState(false);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -96,13 +96,18 @@ export function IntegrationSideForm({
                 value={option.id}
                 disabled={option.availability !== 'AVAILABLE'}
               >
-                {option.availability === 'AVAILABLE'
-                  ? option.label
-                  : t('gated', { provider: option.label })}
+                {option.availability !== 'AVAILABLE'
+                  ? t('gated', { provider: option.label })
+                  : option.simulated
+                    ? t('simulated', { provider: option.label })
+                    : option.label}
               </option>
             ))}
           </select>
         </label>
+        {selected?.simulated && (
+          <p className={uiStyles.muted}>{t('simulatedHint', { provider: selected.label })}</p>
+        )}
         {selected?.credentialFields.map((field) => (
           <label key={field.name} className={uiStyles.field}>
             <span>{t(`credential.${field.name}` as Parameters<typeof t>[0])}</span>

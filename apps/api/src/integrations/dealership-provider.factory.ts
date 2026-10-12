@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ApiEnv, SecretBox } from '@dealership/config/node';
+import type { SecretBox } from '@dealership/config/node';
 import {
   openIntegrationCredentials,
   type DataSource,
@@ -9,16 +9,18 @@ import {
   composeDealershipProvider,
   createRemoteCrmClient,
   DealershipProviderError,
-  KeyloopClient,
-  KeyloopDealershipProvider,
+  MerlinInventoryProvider,
   MirroredCrmProvider,
   MockDealershipProvider,
+  SertiDmsProvider,
+  SimulatedMerlinClient,
+  SimulatedSertiClient,
   type CrmProvider,
   type DealershipProvider,
   type DmsProvider,
+  type InventoryProvider,
 } from '@dealership/integrations';
 import type { CrmFieldMapping, IntegrationSide } from '@dealership/types';
-import { API_ENV } from '../config/api-env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SchedulingService } from '../scheduling/scheduling.service.js';
 import { INTEGRATION_SECRETS } from './integrations.tokens.js';
@@ -30,30 +32,41 @@ interface SideChoice {
 
 /**
  * Returns a dealership's systems as one provider, bound to that dealership
- * (ADR-0002): its CRM for customers and leads, its DMS for inventory, appointments
- * and service history (Stage 11.1). Services never see which products they got.
+ * (ADR-0002): its CRM (HubSpot) for customers and leads, its inventory (Merlin,
+ * read live) and its DMS (Serti) for appointments and service history, or the
+ * built-in mock for any of them (Stage 11.1). Services never see which products
+ * they got.
  */
 @Injectable()
 export class DealershipProviderFactory {
+  /** Merlin and Serti, simulated with test data until their API access exists. One per process. */
+  readonly simulated = { merlin: new SimulatedMerlinClient(), serti: new SimulatedSertiClient() };
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly scheduling: SchedulingService,
-    @Inject(API_ENV) private readonly env: ApiEnv,
     @Inject(INTEGRATION_SECRETS) private readonly box: SecretBox | null,
   ) {}
 
   async forDealership(dealershipId: string): Promise<DealershipProvider> {
     const choice = await this.choice(dealershipId);
-    const dms = await this.dms(choice.DMS, dealershipId);
-    const crm =
-      choice.CRM.provider === choice.DMS.provider ? dms : await this.crm(choice.CRM, dealershipId);
-    return composeDealershipProvider(crm, dms);
+    const mock = await this.mock(dealershipId);
+    return composeDealershipProvider(
+      await this.crm(choice.CRM, mock),
+      this.inventory(choice.INVENTORY, mock),
+      this.dms(choice.DMS, mock),
+    );
   }
 
   /** One side's system, e.g. to test its connection. */
-  async forSide(dealershipId: string, side: IntegrationSide): Promise<CrmProvider | DmsProvider> {
+  async forSide(
+    dealershipId: string,
+    side: IntegrationSide,
+  ): Promise<CrmProvider | InventoryProvider | DmsProvider> {
     const choice = (await this.choice(dealershipId))[side];
-    return side === 'CRM' ? this.crm(choice, dealershipId) : this.dms(choice, dealershipId);
+    const mock = await this.mock(dealershipId);
+    if (side === 'CRM') return this.crm(choice, mock);
+    return side === 'INVENTORY' ? this.inventory(choice, mock) : this.dms(choice, mock);
   }
 
   /** Each side's connection, else the dealership's original single provider. */
@@ -67,13 +80,20 @@ export class DealershipProviderFactory {
       const row = dealership.integrations.find((c) => c.side === side);
       return row ? { provider: row.provider, row } : { provider: dealership.provider };
     };
-    return { CRM: sideChoice('CRM'), DMS: sideChoice('DMS') };
+    return {
+      CRM: sideChoice('CRM'),
+      INVENTORY: sideChoice('INVENTORY'),
+      DMS: sideChoice('DMS'),
+    };
   }
 
-  /** A hosted CRM (HubSpot, Salesforce) mirrored into the local records (Stage 11.7). */
-  private async crm({ provider, row }: SideChoice, dealershipId: string): Promise<CrmProvider> {
-    if (provider !== 'HUBSPOT' && provider !== 'SALESFORCE')
-      return this.dms({ provider, row }, dealershipId);
+  /** A hosted CRM (HubSpot) mirrored into the local records (Stage 11.7). */
+  private async crm(
+    { provider, row }: SideChoice,
+    mock: MockDealershipProvider,
+  ): Promise<CrmProvider> {
+    if (provider === 'MOCK') return mock;
+    if (provider !== 'HUBSPOT') throw unavailable(provider);
     const client = createRemoteCrmClient(
       provider,
       await openIntegrationCredentials(this.box, row),
@@ -81,16 +101,23 @@ export class DealershipProviderFactory {
     );
     if (!client)
       throw new DealershipProviderError('UNAVAILABLE', `${provider} has no saved credentials`);
-    return new MirroredCrmProvider(await this.mock(dealershipId), client, this.prisma);
+    return new MirroredCrmProvider(mock, client, this.prisma);
   }
 
-  /** The mock and Keyloop serve both sides. */
-  private async dms({ provider }: SideChoice, dealershipId: string): Promise<DealershipProvider> {
-    if (provider === 'MOCK') return this.mock(dealershipId);
-    // Never fall back to mock data for a dealership that expects its real systems.
-    if (provider === 'KEYLOOP' && this.env.KEYLOOP_ENABLED)
-      return new KeyloopDealershipProvider(new KeyloopClient({}), dealershipId);
-    throw new DealershipProviderError('UNAVAILABLE', `${provider} is not available`);
+  /** Merlin, read live, or the mock's local inventory. */
+  private inventory({ provider }: SideChoice, mock: MockDealershipProvider): InventoryProvider {
+    if (provider === 'MOCK') return mock;
+    if (provider === 'MERLIN')
+      return new MerlinInventoryProvider(mock.dealershipId, this.simulated.merlin, this.prisma);
+    throw unavailable(provider);
+  }
+
+  /** Serti, on top of the dealership's own calendar, or the mock alone. */
+  private dms({ provider }: SideChoice, mock: MockDealershipProvider): DmsProvider {
+    if (provider === 'MOCK') return mock;
+    if (provider === 'SERTI')
+      return new SertiDmsProvider(mock.dealershipId, this.simulated.serti, mock, this.prisma);
+    throw unavailable(provider);
   }
 
   private async mock(dealershipId: string): Promise<MockDealershipProvider> {
@@ -101,3 +128,7 @@ export class DealershipProviderFactory {
     );
   }
 }
+
+/** Never fall back to mock data for a dealership that expects its real systems. */
+const unavailable = (provider: string) =>
+  new DealershipProviderError('UNAVAILABLE', `${provider} is not available`);

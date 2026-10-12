@@ -47,14 +47,22 @@ test.describe('AI activity and settings', () => {
     await sales.selectOption({ label: 'Nobody (unassigned)' });
     await expect(sales).toHaveValue('');
 
-    // Integrations: the demo data on both sides; partner systems wait for access.
-    const crm = page
-      .getByRole('region', { name: 'Integrations' })
-      .getByRole('form', { name: 'CRM: customers and leads' });
+    // Integrations: the demo data on every side; Merlin (inventory) and Serti (DMS) are
+    // offered as simulated, each on its own side only.
+    const integrations = page.getByRole('region', { name: 'Integrations' });
+    const crm = integrations.getByRole('form', { name: 'CRM: customers and leads' });
     await expect(crm.getByLabel('System')).toHaveValue('MOCK');
+    await expect(crm.getByRole('option')).toHaveText(['Demo data (built in)', 'HubSpot']);
+    const inventory = integrations.getByRole('form', {
+      name: 'Inventory: vehicles for sale (read live)',
+    });
+    await inventory.getByLabel('System').selectOption('MERLIN');
+    await expect(inventory.getByText(/Simulated with test data/)).toBeVisible();
     await expect(
-      crm.getByRole('option', { name: 'VinSolutions (partner access needed)' }),
-    ).toHaveAttribute('disabled');
+      integrations
+        .getByRole('form', { name: 'DMS: appointments and service history' })
+        .getByRole('option', { name: 'Serti (simulated test data)' }),
+    ).toHaveCount(1);
     await crm.getByRole('button', { name: 'Test connection' }).click();
     await expect(crm.getByText('Connected')).toBeVisible();
 
