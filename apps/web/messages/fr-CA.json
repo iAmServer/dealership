@@ -500,7 +500,26 @@
     "fieldMapping": "Correspondance des champs (avancé)",
     "fieldMappingHint": "Les noms utilisés par votre CRM pour nos statuts de demande et vos champs personnalisés, p. ex. '{'\"leadStatus\": '{'\"NEW\": \"lead_in\"'}', \"vehicleField\": \"vehicle_of_interest\"'}'.",
     "fieldMappingJson": "Correspondance (JSON)",
-    "fieldMappingInvalid": "La correspondance n'est pas un JSON valide."
+    "fieldMappingInvalid": "La correspondance n'est pas un JSON valide.",
+    "widgetTitle": "Module de clavardage",
+    "widgetHint": "Ce qui est offert aux visiteurs de votre site Web et l’apparence du bouton. Les changements s’affichent au prochain chargement de la page.",
+    "widgetEnabled": "Le module est activé",
+    "widgetMode": "Les visiteurs peuvent",
+    "widgetModes": {
+      "CHAT": "Clavarder (avec un bouton d’appel dans le clavardage)",
+      "ASK": "Choisir : clavarder ou appeler",
+      "CALL": "Appeler seulement"
+    },
+    "widgetCallNumber": "Numéro à appeler",
+    "widgetCallNumberHint": "Laissez vide pour utiliser le numéro de téléphone de la concession. Les appels vont à ce numéro; l’assistant ne répond pas encore aux appels.",
+    "widgetColor": "Couleur",
+    "widgetPosition": "Position",
+    "widgetPositions": {
+      "RIGHT": "En bas à droite",
+      "LEFT": "En bas à gauche"
+    },
+    "widgetOrigins": "Sites Web autorisés (un par ligne, p. ex. https://www.example.com; vide = tous)",
+    "widgetEmbed": "Code d’intégration"
   },
   "ChatDemo": {
     "badge": "Données de démonstration",

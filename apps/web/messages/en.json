@@ -500,7 +500,26 @@
     "fieldMapping": "Field mapping (advanced)",
     "fieldMappingHint": "Your CRM's names for our lead statuses and custom fields, e.g. '{'\"leadStatus\": '{'\"NEW\": \"lead_in\"'}', \"vehicleField\": \"vehicle_of_interest\"'}'.",
     "fieldMappingJson": "Mapping (JSON)",
-    "fieldMappingInvalid": "The mapping isn't valid JSON."
+    "fieldMappingInvalid": "The mapping isn't valid JSON.",
+    "widgetTitle": "Chat widget",
+    "widgetHint": "What visitors to your website are offered, and how the button looks. Changes show the next time a page loads.",
+    "widgetEnabled": "The widget is on",
+    "widgetMode": "Visitors can",
+    "widgetModes": {
+      "CHAT": "Chat (with a call button in the chat)",
+      "ASK": "Choose: chat or call",
+      "CALL": "Call only"
+    },
+    "widgetCallNumber": "Number to call",
+    "widgetCallNumberHint": "Leave empty to use the dealership’s phone number. Calls go to this number; the assistant doesn’t answer calls yet.",
+    "widgetColor": "Colour",
+    "widgetPosition": "Position",
+    "widgetPositions": {
+      "RIGHT": "Bottom right",
+      "LEFT": "Bottom left"
+    },
+    "widgetOrigins": "Websites allowed to use it (one per line, e.g. https://www.example.com; empty = any)",
+    "widgetEmbed": "Embed code"
   },
   "ChatDemo": {
     "badge": "Demo data",
