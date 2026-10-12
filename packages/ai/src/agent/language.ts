@@ -4,7 +4,7 @@ import { detectLanguage } from '../rag/language/detect-language.js';
 /** Words common in short chat messages, where document-style detection has too little to go on.
  * Words shared by both ("ok", "super", model names) are deliberately left out. */
 const FRENCH_CHAT = new Set(
-  'bonjour bonsoir salut allo allô merci oui je j suis peux pouvez voudrais aimerais combien quand quel quelle quels est-ce avez vous votre essai rendez-vous voiture auto char véhicule prix bien parfait svp stp'.split(
+  "bonjour bonsoir salut allo allô merci oui je j suis peux pouvez voudrais aimerais combien quand quel quelle quels est-ce avez vous votre essai rendez-vous voiture auto char véhicule prix bien parfait svp stp c'est quoi taux peux-tu quelqu'un parler cherche genre pas cher aux deux semaines vus berline mise fonds échange versement le la les un une des du et pour avec mon ma mes ben pis ça cava slt bjr mrc".split(
     ' ',
   ),
 );
@@ -30,7 +30,8 @@ export function detectMessageLanguage(text: string): Locale | undefined {
   let french = (text.match(/[àâçéèêëîïôûùœ]/gi) ?? []).length > 0 ? 1 : 0;
   let english = 0;
   for (const word of words) {
-    if (FRENCH_CHAT.has(word)) french++;
+    // Greetings typed fast: "Bonjuor", "bonjou", "bonjoure".
+    if (FRENCH_CHAT.has(word) || word.startsWith('bonj')) french++;
     if (ENGLISH_CHAT.has(word)) english++;
   }
   if (french > english && french >= 1) return 'fr-CA';

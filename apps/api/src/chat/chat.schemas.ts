@@ -1,4 +1,3 @@
-import { normalizePhone } from '@dealership/config';
 import { z } from 'zod';
 
 export const startChatSchema = z
@@ -25,15 +24,6 @@ export const updateChatWidgetSchema = z
       .max(20),
     enabled: z.boolean(),
     mode: z.enum(['CHAT', 'CALL', 'ASK']),
-    callNumber: z
-      .string()
-      .trim()
-      .transform((phone, ctx) => {
-        const normalized = normalizePhone(phone);
-        if (!normalized) ctx.addIssue({ code: 'custom', message: 'A 10-digit phone number' });
-        return normalized ?? phone;
-      })
-      .nullable(),
     color: z
       .string()
       .regex(/^#[0-9a-f]{6}$/i, 'A colour like #b4142d')

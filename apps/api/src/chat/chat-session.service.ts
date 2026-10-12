@@ -16,7 +16,10 @@ import type {
 import { createHash, randomBytes } from 'node:crypto';
 import { apiError } from '../common/api-error.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
-import { ConversationTurnService } from '../conversations/conversation-turn.service.js';
+import {
+  ConversationTurnService,
+  type TurnOptions,
+} from '../conversations/conversation-turn.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ChatRateLimiter } from './chat-rate-limiter.js';
 import { CUSTOMER_VISIBLE_ROLES, toChatMessage } from './chat-mapping.js';
@@ -26,6 +29,11 @@ import { addMilliseconds, milliseconds } from 'date-fns';
 /** Sliding: a session stays valid for a day after the visitor's last message. */
 const SESSION_TTL_MS = milliseconds({ days: 1 });
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+export interface SendOptions extends TurnOptions {
+  /** Already counted against the rate limit (a call counts each utterance before transcribing it). */
+  counted?: boolean;
+}
 
 export interface ChatRequestMeta {
   clientIp: string;
@@ -101,6 +109,22 @@ export class ChatSessionService {
     return session;
   }
 
+  /** One more message from this session, or 429 when it sends too many. */
+  countMessage(session: ChatSession): Promise<void> {
+    return this.limiter.assertMessageAllowed(session.id);
+  }
+
+  /** A socket opened from another website than the widget's allowed ones is refused, like starting a chat. */
+  async assertSocketOrigin(dealershipId: string, origin: string | undefined): Promise<void> {
+    const widget = await this.prisma.chatWidget.findUnique({ where: { dealershipId } });
+    const allowed = widget?.allowedOrigins ?? [];
+    if (
+      !widget?.enabled ||
+      (allowed.length && (!origin || !allowed.includes(origin.toLowerCase())))
+    )
+      throw new ForbiddenException(apiError('AUTH_FORBIDDEN', 'Chat is not enabled here'));
+  }
+
   async transcript(session: ChatSession): Promise<ChatMessage[]> {
     const rows = await this.prisma.message.findMany({
       where: {
@@ -119,8 +143,9 @@ export class ChatSessionService {
     input: SendChatMessageInput,
     onAccepted?: (message: ChatMessage) => void,
     onProgress?: (progress: ChatProgress) => void,
+    options: SendOptions = {},
   ): Promise<SendChatMessageResponse> {
-    await this.limiter.assertMessageAllowed(session.id);
+    if (!options.counted) await this.countMessage(session);
     const { dealershipId, conversationId } = session;
     const conversation = await this.prisma.conversation.findFirst({
       where: { id: conversationId, dealershipId },
@@ -145,7 +170,13 @@ export class ChatSessionService {
     onAccepted?.(toChatMessage(message));
     // Staff see the customer's message at once, even while the assistant is still thinking.
     await this.conversations.announce(dealershipId, conversationId, [message]);
-    const turn = await this.turns.respond(dealershipId, conversationId, input.content, onProgress);
+    const turn = await this.turns.respond(
+      dealershipId,
+      conversationId,
+      input.content,
+      onProgress,
+      options,
+    );
     return { message: toChatMessage(message), ...turn };
   }
 }

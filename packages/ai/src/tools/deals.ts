@@ -61,7 +61,7 @@ async function quote(input: PaymentInput, { context, services }: ToolInvocation)
     vehicle: `${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.trim ? ` ${vehicle.trim}` : ''}`,
     creditTier: tier,
     creditTierAssumed: !input.creditTier,
-    ...computePayment(rules, request),
+    ...computePayment(rules, request, context.locale),
   };
 }
 

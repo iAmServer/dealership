@@ -40,6 +40,7 @@
     "FILE_TOO_LARGE": "That file is too large. The limit is 20 MB.",
     "UNSUPPORTED_FILE": "That type of file isn't supported here. Use PDF, Word (.docx) or text files.",
     "KNOWLEDGE_UNAVAILABLE": "The knowledge base is unavailable right now. Try again later.",
+    "VOICE_UNAVAILABLE": "The assistant can't take calls right now. Try the chat instead.",
     "AI_PROVIDER_UNAVAILABLE": "That AI provider isn't available on this platform yet. Choose another one.",
     "AI_KEY_INVALID": "The provider rejected this API key. Check it and try again.",
     "SECRETS_UNAVAILABLE": "API keys can't be stored on this platform yet. Contact your platform administrator.",
@@ -506,12 +507,12 @@
     "widgetEnabled": "The widget is on",
     "widgetMode": "Visitors can",
     "widgetModes": {
-      "CHAT": "Chat (with a call button in the chat)",
-      "ASK": "Choose: chat or call",
-      "CALL": "Call only"
+      "CHAT": "Chat only",
+      "ASK": "Choose: chat or a voice call (the chat also has a Call button)",
+      "CALL": "Voice call only"
     },
-    "widgetCallNumber": "Number to call",
-    "widgetCallNumberHint": "Leave empty to use the dealership’s phone number. Calls go to this number; the assistant doesn’t answer calls yet.",
+    "widgetVoiceHint": "Calls happen in the visitor’s browser, with the assistant: what they say is transcribed (Groq or OpenAI) and the reply is read aloud. English uses a Groq voice; French needs an OpenAI key for a natural voice, otherwise the visitor’s browser reads it.",
+    "widgetVoiceUnavailable": "To offer calls, add a Groq or OpenAI key in the AI settings above.",
     "widgetColor": "Colour",
     "widgetPosition": "Position",
     "widgetPositions": {

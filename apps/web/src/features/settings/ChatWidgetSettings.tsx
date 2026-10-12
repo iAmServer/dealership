@@ -16,7 +16,7 @@ import { useApiQuery } from '@/hooks/useApiQuery';
 const MODES: ChatWidgetMode[] = ['CHAT', 'ASK', 'CALL'];
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
-/** Settings → Chat widget: what visitors are offered (chat, call, or a choice), its look, and the embed code. */
+/** Settings → Chat widget: what visitors are offered (chat, a voice call, or a choice), its look, and the embed code. */
 export function ChatWidgetSettings() {
   const t = useTranslations('Settings');
   const query = useApiQuery<Settings>('/chat/widget');
@@ -51,7 +51,6 @@ function ChatWidgetForm({ data }: { data: Settings }) {
       body: {
         enabled: form.get('enabled') === 'on',
         mode,
-        callNumber: text('callNumber') || null,
         color: text('color'),
         position: text('position') as ChatWidgetPosition,
         allowedOrigins: text('allowedOrigins').split(/\s+/).filter(Boolean),
@@ -72,22 +71,17 @@ function ChatWidgetForm({ data }: { data: Settings }) {
               type="radio"
               name="mode"
               checked={mode === option}
+              // Calls need a speech-to-text key; a mode already saved stays selectable.
+              disabled={option !== 'CHAT' && !data.voiceAvailable && data.mode !== option}
               onChange={() => setMode(option)}
             />{' '}
             {t(`widgetModes.${option}`)}
           </label>
         ))}
       </fieldset>
-      <label className={uiStyles.field}>
-        <span>{t('widgetCallNumber')}</span>
-        <input
-          name="callNumber"
-          type="tel"
-          defaultValue={data.callNumber ?? ''}
-          placeholder={data.dealershipPhone ?? ''}
-        />
-      </label>
-      <p className={`${uiStyles.muted} ${uiStyles.small}`}>{t('widgetCallNumberHint')}</p>
+      <p className={`${uiStyles.muted} ${uiStyles.small}`}>
+        {t(data.voiceAvailable ? 'widgetVoiceHint' : 'widgetVoiceUnavailable')}
+      </p>
       <label className={uiStyles.field}>
         <span>{t('widgetColor')}</span>
         <input name="color" type="color" defaultValue={data.color} />

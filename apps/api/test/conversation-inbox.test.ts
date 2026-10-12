@@ -1,3 +1,4 @@
+import { AIMessage } from '@langchain/core/messages';
 import { ScriptedChatModel, type ScriptedCall } from '@dealership/ai';
 import type { ChatServerEvent, StaffServerEvent } from '@dealership/types';
 import { MemorySaver } from '@langchain/langgraph';
@@ -29,6 +30,18 @@ const model = new ScriptedChatModel((call: ScriptedCall) => {
   if (call.system.startsWith('Classify')) return 'RECEPTION';
   if (call.system.startsWith('Triage')) return '{"topic": "OTHER"}';
   if (call.system.startsWith('Summarize')) return 'Customer wants a person.';
+  // Asked for a person, the agent hands off (it already has what it needs).
+  if (/real person/.test(String(call.messages.at(-1)?.content)))
+    return new AIMessage({
+      content: '',
+      tool_calls: [
+        {
+          id: 'h1',
+          name: 'requestHumanHandoff',
+          args: { reason: 'CUSTOMER_REQUEST', summary: 'The customer asked for a person.' },
+        },
+      ],
+    });
   return 'Happy to help again.';
 });
 
@@ -121,7 +134,7 @@ describe('handoff inbox (integration — needs PostgreSQL and Redis)', () => {
     const detail = await as('agent', 'get', `/conversations/${id}`).expect(200);
     expect(detail.body).toMatchObject({
       handoffReason: 'CUSTOMER_REQUEST',
-      handoffSummary: { conversationSummary: 'Customer wants a person.' },
+      handoffSummary: { conversationSummary: 'The customer asked for a person.' },
     });
 
     // Take over, then reply: the customer sees it live.

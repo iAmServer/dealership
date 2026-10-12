@@ -47,6 +47,11 @@ export interface TurnResult {
   handedOff: boolean;
 }
 
+export interface TurnOptions {
+  /** Said on a voice call: the reply will be read aloud. */
+  spoken?: boolean;
+}
+
 type ChatModelFactory = (settings: AIModelSettings, keys: AIProviderKeys) => BaseChatModel;
 
 /** What a turn's models are built from; the keys are decrypted for this turn only. */
@@ -109,11 +114,40 @@ export class ConversationTurnService {
     return assignedUserId ? { assignedUserId } : {};
   }
 
+  /** The turn running for each conversation, so the next one waits for it. */
+  private readonly running = new Map<string, Promise<unknown>>();
+
+  /**
+   * Turns of one conversation run one at a time, in order: a message sent while the
+   * previous answer is still being written gets its own answer right after, with that
+   * answer in its history, never a reply meant for the earlier message. (Per API
+   * process; a conversation's socket and HTTP calls reach the same process.)
+   */
   async respond(
     dealershipId: string,
     conversationId: string,
     text: string,
     onProgress?: (progress: ChatProgress) => void,
+    { spoken = false }: TurnOptions = {},
+  ): Promise<TurnResult> {
+    const previous = this.running.get(conversationId) ?? Promise.resolve();
+    const turn = previous
+      .catch(() => undefined)
+      .then(() => this.respondNow(dealershipId, conversationId, text, onProgress, spoken));
+    this.running.set(conversationId, turn);
+    try {
+      return await turn;
+    } finally {
+      if (this.running.get(conversationId) === turn) this.running.delete(conversationId);
+    }
+  }
+
+  private async respondNow(
+    dealershipId: string,
+    conversationId: string,
+    text: string,
+    onProgress: ((progress: ChatProgress) => void) | undefined,
+    spoken: boolean,
   ): Promise<TurnResult> {
     const conversation = await this.prisma.conversation.findFirstOrThrow({
       where: { id: conversationId, dealershipId },
@@ -140,6 +174,7 @@ export class ConversationTurnService {
         locale,
         staffLocale,
         onProgress,
+        spoken,
       });
     } catch (error) {
       if (!(error instanceof AINotConfiguredError))
@@ -217,7 +252,13 @@ export class ConversationTurnService {
       locale,
       staffLocale,
       onProgress,
-    }: { locale: Locale; staffLocale: Locale; onProgress?: (progress: ChatProgress) => void },
+      spoken,
+    }: {
+      locale: Locale;
+      staffLocale: Locale;
+      onProgress?: (progress: ChatProgress) => void;
+      spoken: boolean;
+    },
   ): Promise<DealershipAgentStateType> {
     const { dealershipId, id: conversationId } = conversation;
     const dealRules = await this.prisma.dealRules.findUnique({ where: { dealershipId } });
@@ -247,6 +288,7 @@ export class ConversationTurnService {
             dealershipId,
             conversationId,
             channel: 'WEB_CHAT',
+            spoken,
             locale,
             customerId: conversation.customerId ?? undefined,
             messages: [{ role: 'user', content: text, createdAt: new Date().toISOString() }],
@@ -292,6 +334,10 @@ export class ConversationTurnService {
     conversationId: string,
     state: DealershipAgentStateType,
   ): Promise<TurnResult> {
+    if (state.guardrailViolation)
+      this.logger.warn(
+        `Fallback reply in conversation ${conversationId} (${state.intent ?? 'no intent'}): ${state.guardrailViolation}${state.guardrailDetail ? ` — ${state.guardrailDetail}` : ''}`,
+      );
     const now = new Date();
     const reply = await this.prisma.$transaction(async (tx) => {
       if (state.turnToolResults.length)
@@ -315,7 +361,7 @@ export class ConversationTurnService {
           role: 'ASSISTANT',
           content: state.response ?? '',
           metadata: state.guardrailViolation
-            ? json({ guardrail: state.guardrailViolation })
+            ? json({ guardrail: state.guardrailViolation, detail: state.guardrailDetail })
             : undefined,
         },
       });

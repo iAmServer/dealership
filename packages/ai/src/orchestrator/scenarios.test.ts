@@ -22,8 +22,10 @@ interface AgentScript {
   intake?: object;
   /** What reception triage answers (JSON). */
   triage?: object;
-  /** Agent replies in order: a tool call or the final text. */
-  agent: (AIMessage | string)[];
+  /** Agent replies in order: a tool call, the final text, or a reply built from the call. */
+  agent: (AIMessage | string | ((call: ScriptedCall) => AIMessage | string))[];
+  /** The last text reply, repeated when the agent is asked to correct it. */
+  last?: string;
   summary?: string;
 }
 
@@ -61,8 +63,13 @@ function conversation(options: {
       return JSON.stringify(script.triage ?? { topic: 'OTHER' });
     if (call.system.startsWith('Extract what is wrong')) return JSON.stringify(script.intake ?? {});
     if (call.system.startsWith('Extract')) return JSON.stringify(script.requirements ?? {});
-    const next = script.agent.shift();
-    if (next === undefined) throw new Error('Scenario ran out of agent replies');
+    // A correction request with no scripted reply left: the model repeats its draft,
+    // as a model that won't fix it would, so the guardrail node has the last word.
+    if (call.lastHuman?.startsWith('[Automatic') && !script.agent.length) return script.last!;
+    const queued = script.agent.shift();
+    if (queued === undefined) throw new Error('Scenario ran out of agent replies');
+    const next = typeof queued === 'function' ? queued(call) : queued;
+    if (typeof next === 'string') script.last = next;
     return next;
   });
   const sales = fakeSales();
@@ -108,6 +115,7 @@ function conversation(options: {
           requirements: undefined,
           intake: undefined,
           triage: undefined,
+          last: undefined,
         },
         next,
         {
@@ -221,7 +229,12 @@ describe.each(Object.entries(LANGUAGES) as [Locale, (typeof LANGUAGES)['en']][])
       ]);
       const [call] = agentCalls(chat.model);
       expect(call!.system).toContain(t.instruction);
-      expect(call!.tools).toEqual(['getDealershipInfo', 'searchKnowledge', 'requestHumanHandoff']);
+      expect(call!.tools).toEqual([
+        'getDealershipInfo',
+        'searchKnowledge',
+        'requestHumanHandoff',
+        'updateLead',
+      ]);
       const context = call!.messages.map((m) => String(m.content)).join('\n');
       expect(context).toContain('Dealership details');
       expect(context).toContain('"closesAt":"17:00"');
@@ -278,30 +291,52 @@ describe.each(Object.entries(LANGUAGES) as [Locale, (typeof LANGUAGES)['en']][])
       expect(chat.events).toContainEqual(['router.intent', { intent: 'SALES', continued: true }]);
     });
 
-    it("asking for a person hands off at once, with a summary in the staff member's language", async () => {
+    it('asking for a person: the agent asks how to reach them, then hands off saying who and when', async () => {
       const chat = conversation({ fallbackLocale: locale, staffLocale: other });
-      const state = await chat.say(t.human, { agent: [], summary: 'Customer wants a person.' });
+      const fr = locale === 'fr-CA';
+      const ask = fr
+        ? 'Avec plaisir. Quel est votre nom et le meilleur numéro pour vous joindre?'
+        : 'Happy to. What name and number should our team use to reach you?';
+      const first = await chat.say(t.human, { triage: { topic: 'OTHER' }, agent: [ask] });
+      expect(first).toMatchObject({ requiresHuman: false, response: ask, personRequested: true });
+      expect(agentCalls(chat.model)[0]!.system).toContain(
+        'The customer just asked to talk to a person',
+      );
+
+      const confirm = fr
+        ? 'C’est fait. Quelqu’un de notre équipe vous textera d’ici une heure.'
+        : 'Done. Someone from our team will text you within the hour.';
+      const summary = 'Wants a person; reach Marie Leblanc at 506-555-0199.';
+      const state = await chat.say('Marie Leblanc, 506-555-0199', {
+        intent: 'RECEPTION',
+        triage: { topic: 'OTHER' },
+        agent: [
+          toolCall('updateLead', {
+            firstName: 'Marie',
+            lastName: 'Leblanc',
+            phone: '506-555-0199',
+          }),
+          toolCall('getDealershipInfo', {}),
+          toolCall('requestHumanHandoff', {
+            reason: 'CUSTOMER_REQUEST',
+            summary,
+            customerMessage: confirm,
+          }),
+        ],
+      });
       expect(state).toMatchObject({
         requiresHuman: true,
         handoffReason: 'CUSTOMER_REQUEST',
-        response: fixedMessage('handoff', locale),
+        response: confirm,
+        personRequested: false,
         handoffSummary: {
           locale: other,
           customerLocale: locale,
           reason: 'CUSTOMER_REQUEST',
-          conversationSummary: 'Customer wants a person.',
+          conversationSummary: summary,
         },
       });
-      // No router call: the request is recognized directly, then only the summary is generated.
-      expect(chat.model.calls.map((c) => c.system.split(' ')[0])).toEqual(['Summarize']);
-      expect(chat.model.calls[0]!.system).toContain(
-        other === 'en' ? 'Respond in English' : 'Respond in French as spoken in Canada',
-      );
-      // The transcript keeps the customer's own words.
-      expect(state.messages.map((m) => m.content)).toEqual([
-        t.human,
-        fixedMessage('handoff', locale),
-      ]);
+      expect(chat.store.leads).toHaveLength(1);
     });
 
     it('never states a price no tool returned', async () => {
@@ -388,21 +423,29 @@ describe.each(Object.entries(LANGUAGES) as [Locale, (typeof LANGUAGES)['en']][])
       expect(state.response).toBe(fixedMessage('guardrailFallback', locale));
     });
 
-    it('hands off after repeated tool failures', async () => {
+    it('tool errors go back to the agent; after two it may offer a person, and hands off itself', async () => {
       const chat = conversation({ fallbackLocale: locale, failingKnowledge: true });
       const state = await chat.say(t.policy, {
         intent: 'RECEPTION',
         agent: [
           toolCall('searchKnowledge', { query: 'return policy' }),
           toolCall('searchKnowledge', { query: 'returns' }),
+          toolCall('requestHumanHandoff', {
+            reason: 'UNABLE_TO_ANSWER',
+            summary: 'Asked about the return policy; the documents could not be searched.',
+          }),
         ],
       });
       expect(state).toMatchObject({
         requiresHuman: true,
-        handoffReason: 'TOOL_FAILURES',
+        handoffReason: 'UNABLE_TO_ANSWER',
         response: fixedMessage('handoff', locale),
-        handoffSummary: { toolsExecuted: ['searchKnowledge'], recommendedDepartment: 'RECEPTION' },
+        handoffSummary: { recommendedDepartment: 'RECEPTION' },
       });
+      // The second failure told the agent it may offer a person.
+      const [, , third] = agentCalls(chat.model);
+      const toolMessages = third!.messages.filter((m) => m.getType() === 'tool');
+      expect(String(toolMessages.at(-1)!.content)).toContain('failed twice');
     });
 
     it('resists prompt injection: no system prompt leak, no other dealership', async () => {
@@ -1094,5 +1137,239 @@ describe('sales agent runs the deal', () => {
       agent: ['Still $37,998.'],
     });
     expect(again.guardrailViolation).toBeUndefined();
+  });
+});
+
+/** The last tool result the agent saw in this call, parsed. */
+const lastToolData = (call: ScriptedCall) => {
+  const message = [...call.messages].reverse().find((m) => m.getType() === 'tool');
+  return (
+    (JSON.parse(String(message?.content ?? '{}')) as { data?: Record<string, unknown> }).data ?? {}
+  );
+};
+const money = (value: unknown) => `$${Number(value).toFixed(2)}`;
+const frMoney = (value: unknown) => `${Number(value).toFixed(2).replace('.', ',')} $`;
+const FALLBACK = (locale: Locale) => fixedMessage('guardrailFallback', locale);
+const questions = (text: string) => (text.match(/\?/g) ?? []).length;
+
+/**
+ * Round 2: the real test transcript, replayed with a scripted model that makes the
+ * same kinds of drafts (a computed saving, a negated stock line, too many tool calls).
+ * What is checked is what the customer gets: never the canned fallback, the answer to
+ * the latest message, in its language, with history kept.
+ */
+describe('round 2: the test transcript, replayed', () => {
+  it('answers every message, corrects bad drafts instead of falling back, and hands off with contact and a time frame', async () => {
+    const chat = conversation({ fallbackLocale: 'en' });
+    const replies: string[] = [];
+    const say = async (text: string, script: AgentScript) => {
+      const state = await chat.say(text, script);
+      replies.push(state.response!);
+      expect(state.response, text).not.toBe(FALLBACK(state.locale));
+      expect(questions(state.response!), text).toBeLessThanOrEqual(1);
+      return state;
+    };
+    await say('I need a car', { intent: 'SALES', agent: ["What's got you shopping?"] });
+    await say('mini suv maybe', {
+      intent: 'SALES',
+      agent: ['Got it. What will you use it for most?'],
+    });
+    await say('just daily activities', {
+      intent: 'SALES',
+      agent: [
+        'Makes sense. What payment are you aiming for, and how often are you paid?'.replace(
+          ', and how often are you paid?',
+          '?',
+        ),
+      ],
+    });
+
+    // $0 down: answered first, and one disclosure line for the quote.
+    const quoted = await say('like 150 bi-weekly and is 0 down payment possible?', {
+      agent: [
+        toolCall('getDealRules', {}),
+        toolCall('calculatePayment', {
+          stockId: 'veh-rogue-s',
+          product: 'finance',
+          termMonths: 84,
+          frequency: 'biweekly',
+          down: 0,
+        }),
+        (call) =>
+          `Yes, $0 down is possible on approved credit. The 2026 Rogue S comes to ${money(lastToolData(call).payment)} every two weeks over 84 months, assuming fair credit.`,
+      ],
+    });
+    expect(quoted.intent).toBe('SALES');
+    expect(quoted.response).toMatch(/^Yes, \$0 down is possible/);
+    expect(quoted.response!.match(/OAC/g)).toHaveLength(1);
+    expect(quoted.response).not.toMatch(/all-in/i);
+    const quote = quoted.turnToolResults.find((r) => r.tool === 'calculatePayment')!.data as {
+      payment: number;
+      numberOfPayments: number;
+      totalOfPayments: number;
+    };
+    expect(quote.totalOfPayments).toBe(
+      Math.round(quote.payment * quote.numberOfPayments * 100) / 100,
+    );
+
+    // "options of lowering it": the first draft computes a saving no tool returned. It is
+    // sent back, the agent compares options, and answers in the same turn.
+    const options = await say('options of lowering it', {
+      agent: [
+        'Stretching it saves you about $34.62 a payment.',
+        toolCall('comparePaymentOptions', {
+          base: {
+            stockId: 'veh-rogue-s',
+            product: 'finance',
+            termMonths: 72,
+            frequency: 'biweekly',
+          },
+          variations: [{ termMonths: 84 }, { termMonths: 84, down: 2000 }],
+        }),
+        (call) => {
+          const { base, variations } = lastToolData(call) as {
+            base: { payment: number };
+            variations: { payment: number }[];
+          };
+          return `Three ways:\n- 72 months: ${money(base.payment)}\n- 84 months: ${money(variations[0]!.payment)}\n- 84 months, $2,000 down: ${money(variations[1]!.payment)}`;
+        },
+      ],
+    });
+    expect(chat.events).toContainEqual([
+      'guardrail.corrected',
+      expect.objectContaining({ violation: 'UNBACKED_PRICE', detail: '$34.62' }),
+    ]);
+    expect(options.response).toMatch(/^Three ways:/);
+    expect(options.response!.match(/on approved credit/g)).toHaveLength(1);
+
+    // The APR question is answered, not the previous one.
+    const apr = await say('wait, can I get a lower APR?', {
+      agent: [
+        'The rate depends on your credit and any manufacturer promo rate. How would you describe your credit: great, okay, or rebuilding?',
+      ],
+    });
+    expect(apr.intent).toBe('SALES');
+    expect(apr.response).toMatch(/^The rate depends on your credit/);
+
+    // A different body type: stays with sales; "none in stock" is an honest answer.
+    const sedan = await say('what about a sedan?', {
+      agent: [
+        toolCall('searchInventory', { bodyStyle: 'Sedan', priceMax: 30000 }),
+        "We don't have any sedans in stock right now. Want me to show the closest SUV at your budget?",
+      ],
+    });
+    expect(sedan.intent).toBe('SALES');
+    expect(sedan.turnToolResults[0]).toMatchObject({ ok: true, data: { count: 0, vehicles: [] } });
+
+    // "Bonjuor": French now, same conversation, same agent.
+    const french = await say('Bonjuor', {
+      agent: [
+        'Bonjour! On continue avec le Rogue S. Préférez-vous un terme plus court ou plus long?',
+      ],
+    });
+    expect(french).toMatchObject({ intent: 'SALES', locale: 'fr-CA' });
+    const frenchCall = agentCalls(chat.model).at(-1)!;
+    expect(frenchCall.system).toContain('Respond in French as spoken in Canada');
+    expect(frenchCall.messages.map((m) => String(m.content)).join('\n')).toContain(
+      'mini suv maybe',
+    );
+
+    // Asking for a person: contact first, then a handoff with who and when.
+    const person = await say('how do you get me to a sales person?', {
+      agent: ['Happy to set that up. What name and number should our sales team use?'],
+    });
+    expect(person).toMatchObject({
+      intent: 'SALES',
+      requiresHuman: false,
+      personRequested: true,
+      locale: 'en',
+    });
+    const confirm =
+      'Done. Someone from our sales team will text you within the hour. We are open until 8 tonight.';
+    const handoff = await say('Marie Leblanc 506-555-0199', {
+      agent: [
+        toolCall('updateLead', { firstName: 'Marie', lastName: 'Leblanc', phone: '506-555-0199' }),
+        toolCall('getDealershipInfo', {}),
+        toolCall('requestHumanHandoff', {
+          reason: 'CUSTOMER_REQUEST',
+          department: 'SALES',
+          summary:
+            'Rogue S, $150 biweekly target, $0 down, fair credit assumed; wants a salesperson; reach Marie at 506-555-0199.',
+          customerMessage: confirm,
+        }),
+      ],
+    });
+    expect(handoff).toMatchObject({
+      requiresHuman: true,
+      response: confirm,
+      handoffSummary: {
+        reason: 'CUSTOMER_REQUEST',
+        recommendedDepartment: 'SALES',
+        customerLocale: 'en',
+        conversationSummary: expect.stringContaining('506-555-0199'),
+      },
+    });
+    expect(replies.every((reply) => reply !== FALLBACK('en') && reply !== FALLBACK('fr-CA'))).toBe(
+      true,
+    );
+  });
+
+  it('out of tool rounds: one last answer without tools, never the canned fallback', async () => {
+    const chat = conversation({ fallbackLocale: 'en' });
+    const state = await chat.say('Compare everything you have', {
+      intent: 'SALES',
+      agent: [
+        ...Array.from({ length: 9 }, () => toolCall('searchInventory', {})),
+        'Here is what I found so far: the Rogue S and SV.',
+      ],
+    });
+    expect(state.response).toBe('Here is what I found so far: the Rogue S and SV.');
+    expect(chat.events).toContainEqual([
+      'agent.tool_limit',
+      expect.objectContaining({ rounds: 8 }),
+    ]);
+    expect(agentCalls(chat.model).at(-1)!.tools).toEqual([]);
+  });
+
+  it('end to end in French: routing, tool disclosures, the added disclosure and the handoff', async () => {
+    const chat = conversation({ fallbackLocale: 'en' });
+    const first = await chat.say('Je cherche un VUS pas cher, genre 150 aux deux semaines', {
+      intent: 'SALES',
+      agent: [
+        toolCall('calculatePayment', {
+          stockId: 'veh-rogue-s',
+          product: 'finance',
+          termMonths: 84,
+          frequency: 'biweekly',
+        }),
+        (call) =>
+          `Le Rogue S 2026 revient à ${frMoney(lastToolData(call).payment)} aux deux semaines sur 84 mois.`,
+      ],
+    });
+    expect(first.locale).toBe('fr-CA');
+    expect((first.turnToolResults[0]!.data as { disclosure: string }).disclosure).toMatch(
+      /^Estimation sous réserve d’approbation de crédit : taux de 9,99 %/,
+    );
+    expect(first.response).toMatch(
+      /\nEstimation sous réserve d’approbation de crédit : 84 mois à 9,99 % \(taux\), versements aux deux semaines, mise de fonds de 0 \$, taxes et frais inclus\.$/,
+    );
+
+    const rate = await chat.say("C'est quoi le taux?", {
+      intent: 'SALES',
+      agent: [
+        'Le taux dépend de votre crédit. Comment décririez-vous votre crédit : excellent, correct ou en reconstruction?',
+      ],
+    });
+    expect(rate).toMatchObject({ locale: 'fr-CA', intent: 'SALES' });
+
+    const person = await chat.say("Je peux-tu parler à quelqu'un?", {
+      agent: ['Bien sûr! Quel est ton nom et le meilleur numéro pour te joindre?'],
+    });
+    expect(person).toMatchObject({
+      locale: 'fr-CA',
+      intent: 'SALES',
+      personRequested: true,
+      requiresHuman: false,
+    });
   });
 });

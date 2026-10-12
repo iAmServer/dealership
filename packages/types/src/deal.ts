@@ -64,9 +64,10 @@ export interface PaymentQuote extends PaymentRequest {
   amountFinanced: number;
   /** Lease only: what the vehicle is worth at the end, which the customer may buy it for. */
   residualValue?: number;
+  /** Interest (finance) or rent charge (lease): what borrowing costs on top of the price. */
   totalCostOfBorrowing: number;
-  /** Everything paid: down, trade, all payments (and the residual, for a lease buyout). */
-  allInPrice: number;
+  /** Payment × number of payments. Not a price: it includes interest and taxes. */
+  totalOfPayments: number;
   estimate: true;
   onApprovedCredit: true;
   disclosure: string;
