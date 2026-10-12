@@ -25,6 +25,26 @@ function setup() {
 const ids = (data: unknown) => (data as { vehicles: { id: string }[] }).vehicles.map((v) => v.id);
 
 describe('searchInventory', () => {
+  it('nothing matching is not an error: it suggests the nearest matches and says what was relaxed', async () => {
+    const { session } = setup();
+    const result = await session.call('searchInventory', { model: 'Rogue', priceMax: 20_000 });
+    expect(result.ok).toBe(true);
+    expect(result.data).toMatchObject({
+      count: 0,
+      vehicles: [],
+      relaxed: ['priceMax'],
+      suggestions: expect.arrayContaining([expect.objectContaining({ model: 'Rogue' })]),
+    });
+    // No Sentra at all: what the dealership does have, saying the model was dropped.
+    const other = await session.call('searchInventory', { model: 'Sentra' });
+    expect(other.data).toMatchObject({
+      count: 0,
+      vehicles: [],
+      relaxed: ['model', 'trim', 'features'],
+    });
+    expect((other.data as { suggestions: unknown[] }).suggestions.length).toBeGreaterThan(0);
+  });
+
   it('returns only vehicles for sale by default, with an explicit availableNow', async () => {
     const { session, search } = setup();
     const result = await session.call('searchInventory', { model: 'rogue' });

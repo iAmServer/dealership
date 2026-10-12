@@ -247,7 +247,9 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
 - **Widget**: `apps/web/src/widget/widget.js` is plain JavaScript in a shadow root, so the host site's CSS
   can't break it. A dealership adds one script tag (`data-widget-key`, optional `data-api-url` and
   `data-locale`). It starts in the page or browser language, with an EN/FR switch, and keeps the
-  conversation across reloads (sessionStorage). The demo page is `/en/chat-demo`.
+  conversation across reloads (sessionStorage). The demo page is `/en/chat-demo`. Assistant and staff
+  messages render simple markdown (bold, lists, tables) as DOM nodes, never as HTML, once the reply is
+  complete.
 - **Call and customization** (Settings → Chat widget, `ChatWidget.mode`, `callNumber`, `color`,
   `position`): visitors are offered chat (`CHAT`, with a Call link in the chat header), a choice between
   chat and a call (`ASK`), or a call only (`CALL`). The Call button dials the widget's own number, else
@@ -272,18 +274,24 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
                        ├─► serviceIntake ─► serviceAgent ──────────────────────┤
                        ├─► receptionTriage ─► (receptionLookup) ─► receptionAgent ┤
                        │        └─► sales / service graph (finance → sales), or handoff (a person)
-                       └─► handoff ◄──────── requestHumanHandoff / 2+ tool failures ┘
+                       └─► handoff ◄──────── requestHumanHandoff / system-of-record outage ┘
 ```
 
 - **Language**: the conversation follows the customer (ADR-0007), and ambiguous messages keep the current
   language.
 - **Router**:
-  - A request for a person ("talk to a real person", "parler à un conseiller") goes straight to handoff
-    without asking the model.
+  - A request for a person ("talk to a real person", "a salesperson", "parler à un vendeur") is recognized
+    without the model. It goes to the agent already in the conversation (else reception) with
+    `personRequested`, and that agent's prompt gets `handoff.person@v1`. The agent first gets a name and a
+    phone or email (`updateLead`) if it doesn't have them. It then hands off, telling the customer who
+    will reach out, how and roughly when, from the dealership's hours (`customerMessage`). That message
+    replaces the fixed acknowledgement when it passes the guardrails.
   - A short follow-up in a sales or service conversation stays with that agent without asking the model.
     Follow-ups include a yes or no, a time or day, an email or a phone number, in English or French. This
     keeps "10 works, marie@example.com" with the agent that offered the time. A budget or payday answer
-    ("$150 biweekly", "30k", "aux deux semaines") also stays.
+    ("$150 biweekly", "30k", "aux deux semaines") also stays. So do greetings and thanks, typos included
+    ("Bonjuor"), and follow-ups on the same deal ("what about a sedan?", "options of lowering it", "et
+    si…"), so a greeting mid-conversation is never answered by a context-free reception reply.
   - Otherwise the model classifies the message as SALES, SERVICE, RECEPTION, FINANCE or HANDOFF, using
     bilingual examples (`orchestrator.router@v2`).
   - FINANCE (payments, rates, approvals) goes to the sales agent, which structures payments itself and
@@ -294,7 +302,7 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
     inventory, knowledge or mixed question.
   - `salesKnowledge` retrieves dealership documents only for knowledge questions (SPEC §25). An inventory
     question doesn't even get the `searchKnowledge` tool.
-  - `salesAgent` (`agent.sales@v4`) runs the whole sale: discovery, a 1–2 vehicle recommendation,
+  - `salesAgent` (`agent.sales@v5`) runs the whole sale: discovery, a 1–2 vehicle recommendation,
     payment structuring, negotiation within the dealer's rules, and the close (a booked test drive,
     appraisal or finance appointment). It hands off only for the reasons in `requestHumanHandoff`,
     with its own summary for staff; never because of turn count or contact capture.
@@ -363,14 +371,28 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
     questions, and searches only the documents for policy questions.
   - `receptionAgent` answers from that reference material. It may still call the common tools.
 - **Both kinds of agent node**:
-  - Loop through up to 6 tool rounds via `ToolSession`.
+  - Loop through up to 8 tool rounds via `ToolSession`. At the cap (`agent.tool_limit` event), pending
+    calls are declined and one last call with no tools (`tool_choice: 'none'`) answers from what the
+    tools already returned.
+  - A failed tool call goes back to the model as its result. After two failures in a row the model is
+    told so, and may hand off with `UNABLE_TO_ANSWER` and a summary; failures alone never hand off. An
+    outage of the dealership's system of record (Merlin, Serti, HubSpot) still hands off at once.
+  - Review each final draft against the guardrails before it is sent. A draft that breaks a rule is
+    returned to the model with the reason ("[Automatic check, not from the customer] …"), up to twice
+    (`guardrail.corrected` event), so a fixable mistake (a self-computed saving, an unquoted payment)
+    gets a correct answer in the same turn instead of the fallback.
   - See and may call only their own tools (`AGENT_TOOLS`); any other tool is refused as `UNKNOWN_TOOL`.
-  - Go to handoff on a successful `requestHumanHandoff`, or on repeated tool failures.
-- **Guardrails** (SPEC §28) replace the reply with a fixed bilingual fallback when it:
+  - Go to handoff on a successful `requestHumanHandoff`.
+  - Search inventory without dead ends: no match returns `suggestions` from relaxed filters (price, year
+    and mileage first, then model, trim and features, then the body style alone) and says what was
+    relaxed.
+- **Guardrails** (SPEC §28) replace the reply with a fixed bilingual fallback (the agent's corrections
+  having failed, or no answer at all: `EMPTY_REPLY`) when it:
   - states a price that no tool result in the conversation contains (the customer's own numbers, such as
     their budget, may be repeated);
   - states a rate (a % about APR, rate or interest) that no tool returned;
-  - claims stock without an inventory tool result that returned an available vehicle;
+  - claims stock without an inventory tool result that returned an available vehicle (saying a vehicle
+    is _not_ in stock is allowed);
   - calls a vehicle the tools returned as sold, reserved or unavailable "available";
   - says something was booked without a successful `createAppointment`, or saved or confirmed without a
     successful action tool;
@@ -379,12 +401,23 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
     that hedges before the claim ("could mean", "pourrait indiquer") is allowed. The fallback recommends
     an inspection instead.
 
-  The violation is stored on the message and as an `AgentEvent`. A reply that states a quoted payment
-  without "OAC" gets the quote's disclosure appended (APR, term, frequency, down, estimate, OAC).
+  The violation and its detail (the rule and the text that tripped it) are stored on the message, as a
+  `guardrail.blocked` `AgentEvent`, and in the API log (`Fallback reply in conversation …`). A reply that
+  states quoted payments without "OAC" and a rate gets **one** disclosure line for all of them, in the
+  customer's language, with identical terms merged (APR, term, frequency, down, taxes, OAC).
 
-- **Handoff** (SPEC §27): a fixed acknowledgement in the customer's language, plus a structured
+- **Quotes**: `calculatePayment` returns `totalOfPayments` (payment × number of payments, not a price)
+  and `totalCostOfBorrowing` separately, and its disclosure is in the conversation's language.
+- **Turns** of one conversation run one at a time (a per-conversation queue in
+  `ConversationTurnService`), so a message sent while the previous one is answered never gets that
+  answer, or a stale one.
+
+- **Handoff** (SPEC §27): the agent's `customerMessage` or a fixed acknowledgement in the customer's
+  language, plus a structured
   `HandoffSummary` (reason, department, intent, information collected, tools and results). The
-  conversation summary is written in the assigned staff member's language, else the dealership default,
+  summary includes the customer's language (`customerLocale`). The agent's own note is used when the
+  customer writes in the staff language; otherwise the conversation summary is written in the assigned
+  staff member's language, else the dealership default,
   and the transcript stays as written. The conversation becomes `AWAITING_HUMAN`, and the assistant stays
   quiet until it is handed back.
 - **Handoff inbox** (Stage 8.1), at Dashboard → Conversations:

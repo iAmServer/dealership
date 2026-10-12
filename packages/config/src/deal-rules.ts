@@ -1,5 +1,6 @@
 import type {
   AmountOrPercent,
+  Locale,
   CreditTier,
   DealRules,
   FinanceProduct,
@@ -182,19 +183,36 @@ function periodicPayment(principal: number, balloon: number, r: number, n: numbe
   return ((principal - balloon / (1 + r) ** n) * r) / (1 - (1 + r) ** -n);
 }
 
+const FREQUENCY_LABEL: Record<Locale, Record<PaymentFrequency, string>> = {
+  en: { weekly: 'weekly', biweekly: 'biweekly', monthly: 'monthly' },
+  'fr-CA': { weekly: 'hebdomadaires', biweekly: 'aux deux semaines', monthly: 'mensuels' },
+};
+
+/** The quote's disclosure in the customer's language (French amounts as "9,99 %"). */
+function quoteDisclosure(request: PaymentRequest, payments: number, locale: Locale): string {
+  const frequency = FREQUENCY_LABEL[locale][request.frequency];
+  if (locale === 'fr-CA')
+    return `Estimation sous réserve d’approbation de crédit : taux de ${String(request.apr).replace('.', ',')} %, ${request.termMonths} mois, ${payments} versements ${frequency}.`;
+  return `Estimate, on approved credit (OAC): ${request.apr}% APR, ${request.termMonths} months, ${payments} ${frequency} payments.`;
+}
+
 /**
  * A finance or lease payment, amortized per period at the frequency's own
  * periodic rate (APR ÷ payments per year), not a monthly payment divided down.
  * Finance: taxes on price + fees − trade are financed. Lease: taxes apply to each
  * payment. Always an estimate, on approved credit.
  */
-export function calculatePayment(rules: DealRules, request: PaymentRequest): PaymentQuote {
+export function calculatePayment(
+  rules: DealRules,
+  request: PaymentRequest,
+  locale: Locale = 'en',
+): PaymentQuote {
   const perYear = PERIODS_PER_YEAR[request.frequency];
   const n = Math.round((request.termMonths / 12) * perYear);
   const r = request.apr / 100 / perYear;
   const fees = rules.feesIncluded;
   const feeTotal = fees.reduce((sum, fee) => sum + fee.amount, 0);
-  const disclosure = `Estimate, on approved credit (OAC): ${request.apr}% APR, ${request.termMonths} months, ${n} ${request.frequency} payments.`;
+  const disclosure = quoteDisclosure(request, n, locale);
   const base = {
     ...request,
     numberOfPayments: n,
@@ -215,7 +233,7 @@ export function calculatePayment(rules: DealRules, request: PaymentRequest): Pay
       taxes: cents(taxes),
       amountFinanced: cents(amountFinanced),
       totalCostOfBorrowing: cents(payment * n - amountFinanced),
-      allInPrice: cents(request.down + request.tradeValue + payment * n),
+      totalOfPayments: cents(cents(payment) * n),
     };
   }
 
@@ -232,6 +250,6 @@ export function calculatePayment(rules: DealRules, request: PaymentRequest): Pay
     amountFinanced: cents(capitalized),
     residualValue: cents(residualValue),
     totalCostOfBorrowing: cents(beforeTax * n - (capitalized - residualValue)),
-    allInPrice: cents(request.down + request.tradeValue + payment * n + residualValue),
+    totalOfPayments: cents(cents(payment) * n),
   };
 }

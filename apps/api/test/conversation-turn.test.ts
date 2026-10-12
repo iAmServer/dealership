@@ -20,8 +20,32 @@ const leaEmail = `lea-${runId}@turn-test.example.com`;
 
 /** Scripted model: answers by the customer's latest words. */
 let failModel = false;
+// The customer's words, not the guardrail's correction notes: a draft it sends back is
+// repeated unchanged, so the turn ends on the safe fallback.
 const lastHuman = (call: ScriptedCall) =>
-  String([...call.messages].reverse().find((m) => m instanceof HumanMessage)?.content ?? '');
+  String(
+    [...call.messages]
+      .reverse()
+      .find((m) => m instanceof HumanMessage && !String(m.content).startsWith('[Automatic'))
+      ?.content ?? '',
+  );
+// The agent hands off with its note in the language its prompt names for staff.
+const handOff = (system: string) =>
+  new AIMessage({
+    content: '',
+    tool_calls: [
+      {
+        id: 'h1',
+        name: 'requestHumanHandoff',
+        args: {
+          reason: 'CUSTOMER_REQUEST',
+          summary: /summary in Canadian French/.test(system)
+            ? 'Le client demande à parler à quelqu’un.'
+            : 'The customer asked for a person.',
+        },
+      },
+    ],
+  });
 const model = new ScriptedChatModel((call) => {
   if (failModel) throw new Error('provider timeout');
   const said = lastHuman(call);
@@ -44,6 +68,7 @@ const model = new ScriptedChatModel((call) => {
         },
       ],
     });
+  if (said.includes('real person') && !usedTool) return handOff(call.system);
   if (said.includes('contact')) return 'Thanks Léa, our sales team will reach out soon.';
   if (said.includes('Rogue')) return 'The 2024 Rogue is only $19,999 today!';
   return 'Happy to help.';
@@ -157,7 +182,7 @@ describe('assistant replies through the web chat (integration — needs PostgreS
       handoffSummary: {
         locale: 'fr-CA',
         customerLocale: 'en',
-        conversationSummary: 'Le client veut parler à une personne.',
+        conversationSummary: 'Le client demande à parler à quelqu’un.',
       },
     });
     const after = await conversation.say('Hello?');
@@ -186,7 +211,7 @@ describe('assistant replies through the web chat (integration — needs PostgreS
       "I'm sorry, I can't confirm that right now. I can connect you with a member of our team who can help.",
     );
     const reply = await prisma.message.findUniqueOrThrow({ where: { id: body.reply.id } });
-    expect(reply.metadata).toEqual({ guardrail: 'UNBACKED_PRICE' });
+    expect(reply.metadata).toMatchObject({ guardrail: 'UNBACKED_PRICE' });
   });
 
   it('falls back to staff when the model fails, and records the failed run', async () => {
@@ -257,7 +282,8 @@ describe('assistant replies through the web chat (integration — needs PostgreS
       agent: 'RECEPTION',
       model: 'anthropic:claude-haiku-4-5',
     });
-    expect(run.events[0]?.payload).toEqual({
+    // Events written in the same instant have no order: look for each, not at a position.
+    expect(run.events.map((e) => e.payload)).toContainEqual({
       agent: 'ORCHESTRATOR',
       reason: 'RATE_LIMITED',
       from: 'openai:gpt-4.1-mini',

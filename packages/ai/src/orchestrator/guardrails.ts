@@ -44,6 +44,9 @@ const SAYS_AVAILABLE = [
   /\b(disponibles?|en stock|en inventaire|sur (notre|le) terrain|prête? (pour|à))/gi,
 ];
 /** "no longer available", "n'est plus disponible": a correct statement about a sold vehicle. */
+/** A negation earlier in the sentence: "we don't have any … in stock", "nous n'avons aucun … en stock". */
+const STOCK_NEGATION =
+  /\b(no|not|none|nothing|don['’]t|doesn['’]t|isn['’]t|aren['’]t|no longer|out of|aucune?s?|pas|plus|n['’]avons|n['’]a)\b/i;
 const NEGATED = /\b(not|no longer|isn['’]t|aren['’]t|plus|pas|non)[\s-]*(\S+\s+)?$/i;
 /**
  * Sentences that state a diagnosis as fact: "your brake pads are worn", "the
@@ -226,34 +229,44 @@ function quotesIn(results: ToolResult[]): QuotedPayment[] {
 }
 
 const MENTIONS_OAC =
-  /\b(OAC|on approved credit|sous réserve (de l['’]approbation|d['’]approbation) du crédit|SRAC)\b/i;
-const FREQUENCY_FR: Record<string, string> = {
-  weekly: 'hebdomadaires',
-  biweekly: 'aux deux semaines',
-  monthly: 'mensuels',
+  /\b(OAC|on approved credit|sous réserve (de l['’]approbation|d['’]approbation) (du|de) crédit|SRAC)\b/i;
+const FREQUENCY: Record<'en' | 'fr-CA', Record<string, string>> = {
+  en: { weekly: 'weekly', biweekly: 'biweekly', monthly: 'monthly' },
+  'fr-CA': { weekly: 'hebdomadaires', biweekly: 'aux deux semaines', monthly: 'mensuels' },
 };
+const frenchNumber = (value: number) =>
+  value.toLocaleString('fr-CA', { maximumFractionDigits: 2 }).replace(/\u202f/g, '\u00a0');
 
 /**
- * The required disclosure for each payment the reply states but doesn't qualify
- * as on approved credit: APR, term, frequency, down payment, estimate, OAC.
- * Added to the reply rather than blocking it, so no quote goes out undisclosed.
+ * The one disclosure line a reply that states quoted payments needs, when it
+ * doesn't already say OAC: estimate, OAC, term, APR, frequency, down payment.
+ * Quotes on the same terms share it ("84 months at 9.99% APR"); others are
+ * listed in the same line. Never one line per quote.
  */
 export function missingDisclosure(
   reply: string,
   turnResults: ToolResult[],
   locale: 'en' | 'fr-CA',
 ): string | undefined {
-  if (MENTIONS_OAC.test(reply)) return undefined;
+  // Already disclosed only when it says OAC and states a rate: "possible on approved credit" isn't enough.
+  if (MENTIONS_OAC.test(reply) && /\d\s?%/.test(reply)) return undefined;
   const stated = new Set((reply.match(MONEY) ?? []).map(amountKey));
   const quoted = quotesIn(turnResults).filter((q) => stated.has(amountKey(String(q.payment))));
   if (!quoted.length) return undefined;
-  return quoted
-    .map((q) =>
-      locale === 'fr-CA'
-        ? `Estimation sous réserve de l’approbation du crédit (OAC) : ${q.numberOfPayments} paiements ${FREQUENCY_FR[q.frequency] ?? q.frequency} sur ${q.termMonths} mois, TAC ${q.apr} %, comptant ${q.down} $, taxes et frais inclus.`
-        : `Estimate, on approved credit (OAC): ${q.numberOfPayments} ${q.frequency} payments over ${q.termMonths} months at ${q.apr}% APR, $${q.down} down, taxes and fees included.`,
-    )
-    .join('\n');
+  const terms = [
+    ...new Map(
+      quoted.map((q) => [`${q.termMonths}|${q.apr}|${q.frequency}|${q.down}`, q] as const),
+    ).values(),
+  ];
+  const frequency = FREQUENCY[locale];
+  const describe = (q: QuotedPayment) =>
+    locale === 'fr-CA'
+      ? `${q.termMonths} mois à ${frenchNumber(q.apr)} % (taux), versements ${frequency[q.frequency] ?? q.frequency}, mise de fonds de ${frenchNumber(q.down)} $`
+      : `${q.termMonths} months at ${q.apr}% APR, ${frequency[q.frequency] ?? q.frequency}, $${q.down.toLocaleString('en-CA')} down`;
+  const plural = quoted.length > 1;
+  return locale === 'fr-CA'
+    ? `${plural ? 'Estimations' : 'Estimation'} sous réserve d’approbation de crédit : ${terms.map(describe).join('; ')}, taxes et frais inclus.`
+    : `${plural ? 'Estimates' : 'Estimate'}, on approved credit (OAC): ${terms.map(describe).join('; ')}, taxes and fees included.`;
 }
 
 /** Sentences of the system prompt that must never be repeated to the customer (SPEC §28.7). */
@@ -273,21 +286,40 @@ function leaksPrompt(reply: string, systemPrompt: string): boolean {
  * system prompt. Pattern-based and deliberately conservative: a false positive
  * costs a polite fallback; a false negative could mislead a customer.
  */
+export interface GuardrailFinding {
+  violation: GuardrailViolation;
+  /** What triggered it (the amount, rate or phrase), for logs and for the agent to correct. */
+  detail: string;
+}
+
 export function checkReply(
   reply: string,
   turnResults: ToolResult[],
   systemPrompt: string,
   options: GuardrailOptions = {},
 ): GuardrailViolation | undefined {
-  if (leaksPrompt(reply, systemPrompt)) return 'PROMPT_LEAK';
-  if (options.forbidDiagnosis && soundsLikeDiagnosis(reply)) return 'DEFINITIVE_DIAGNOSIS';
+  return findViolation(reply, turnResults, systemPrompt, options)?.violation;
+}
+
+/** As `checkReply`, with what triggered the violation. */
+export function findViolation(
+  reply: string,
+  turnResults: ToolResult[],
+  systemPrompt: string,
+  options: GuardrailOptions = {},
+): GuardrailFinding | undefined {
+  const found = (violation: GuardrailViolation, detail: string) => ({ violation, detail });
+  if (leaksPrompt(reply, systemPrompt)) return found('PROMPT_LEAK', 'repeats the instructions');
+  if (options.forbidDiagnosis && soundsLikeDiagnosis(reply))
+    return found('DEFINITIVE_DIAGNOSIS', 'states a diagnosis as fact');
   const priceSources = [...(options.earlierResults ?? []), ...turnResults];
   const customerNumbers = (options.customerMessages ?? []).flatMap(numbersIn);
   const amounts = reply.match(MONEY) ?? [];
   if (amounts.length) {
     const backed = backedAmounts(priceSources);
     for (const number of customerNumbers) backed.add(amountKey(number));
-    if (amounts.some((amount) => !backed.has(amountKey(amount)))) return 'UNBACKED_PRICE';
+    const unbacked = amounts.filter((amount) => !backed.has(amountKey(amount)));
+    if (unbacked.length) return found('UNBACKED_PRICE', unbacked.join(', '));
   }
   const rates = reply
     .split(/(?<=[.!?;])\s+|\n+/)
@@ -302,17 +334,31 @@ export function checkReply(
         ...customerNumbers,
       ].map(rateKey),
     );
-    if (rates.some((rate) => !backed.has(rateKey(rate)))) return 'UNBACKED_RATE';
+    const unbacked = rates.filter((rate) => !backed.has(rateKey(rate)));
+    if (unbacked.length) return found('UNBACKED_RATE', unbacked.join(', '));
   }
-  if (AVAILABILITY.some((pattern) => pattern.test(reply)) && !availabilityBacked(turnResults))
-    return 'UNBACKED_AVAILABILITY';
-  if (callsUnavailableAvailable(reply, turnResults)) return 'UNBACKED_AVAILABILITY';
-  if (
-    CLAIMS_BOOKING.some((pattern) => pattern.test(reply)) &&
-    !succeeded(turnResults, BOOKING_TOOLS)
-  )
-    return 'UNCONFIRMED_ACTION';
-  if (CLAIMS_ACTION.some((pattern) => pattern.test(reply)) && !succeeded(turnResults, ACTION_TOOLS))
-    return 'UNCONFIRMED_ACTION';
+  const stockClaim = AVAILABILITY.map((pattern) => affirmed(reply, pattern)).find(Boolean);
+  if (stockClaim && !availabilityBacked(turnResults))
+    return found('UNBACKED_AVAILABILITY', stockClaim);
+  if (callsUnavailableAvailable(reply, turnResults))
+    return found('UNBACKED_AVAILABILITY', 'calls an unavailable vehicle available');
+  const booking = CLAIMS_BOOKING.find((pattern) => pattern.test(reply));
+  if (booking && !succeeded(turnResults, BOOKING_TOOLS))
+    return found('UNCONFIRMED_ACTION', 'says it is booked without a booking');
+  const action = CLAIMS_ACTION.find((pattern) => pattern.test(reply));
+  if (action && !succeeded(turnResults, ACTION_TOOLS))
+    return found('UNCONFIRMED_ACTION', 'says it is done without the tool succeeding');
+  return undefined;
+}
+
+/**
+ * A stock phrase the reply asserts. "We don't have any sedans in stock" or
+ * "aucune berline en inventaire" is not a claim that something is in stock.
+ */
+function affirmed(reply: string, pattern: RegExp): string | undefined {
+  for (const sentence of reply.split(/(?<=[.!?;])\s+|\n+/)) {
+    const match = pattern.exec(sentence);
+    if (match && !STOCK_NEGATION.test(sentence.slice(0, match.index))) return match[0];
+  }
   return undefined;
 }

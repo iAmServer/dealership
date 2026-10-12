@@ -6,7 +6,7 @@ import { resolveConversationLocale } from '../agent/language.js';
 import { DealershipAgentState, type DealershipAgentStateType } from '../agent/state.js';
 import { getPrompt } from '../prompts/library.js';
 import { languageInstruction, promptRef, renderPrompt } from '../prompts/prompt.js';
-import { checkReply, missingDisclosure } from './guardrails.js';
+import { checkReply, findViolation, missingDisclosure } from './guardrails.js';
 import { fixedMessage } from './messages.js';
 import {
   assistantMessage,
@@ -34,10 +34,14 @@ import {
 
 export type { Intent, OrchestratorRuntime } from './runtime.js';
 
-/** "Can I talk to a person?" goes straight to staff, without asking the model (SPEC §27). */
+/**
+ * "Can I talk to a person?" is recognized without the model (SPEC §27). The agent
+ * then gets the customer's contact details and hands off with a time frame;
+ * never a bare handoff with no way to reach them.
+ */
 const ASKS_FOR_HUMAN = [
-  /\b(human|real person|live (agent|person)|representative|speak (to|with) (someone|a person|an agent)|talk (to|with) (someone|a person|an agent))\b/i,
-  /\b(humain|vraie personne|conseiller|conseillère|représentant|parler (à|avec) (quelqu’un|quelqu'un|une personne))\b/i,
+  /\b(human|real person|live (agent|person)|representative|sales ?(person|rep|man|woman)|someone (real|from (sales|service))|speak (to|with) (someone|somebody|a person|an agent)|talk (to|with) (someone|somebody|a person|an agent))\b/i,
+  /\b(humain|vraie personne|vendeur|vendeuse|conseiller|conseillère|représentant|parler (à|avec) (quelqu['’]un|une personne|un vendeur))/i,
 ];
 
 /** Follows the customer's language (SPEC §46, ADR-0007). */
@@ -55,11 +59,13 @@ function languageNode(state: DealershipAgentStateType, config: RunnableConfig) {
     salesTopic: undefined,
     receptionTopic: undefined,
     guardrailViolation: undefined,
+    guardrailDetail: undefined,
     response: undefined,
     requiresHuman: false,
     handoffReason: undefined,
     handoffDepartment: undefined,
     handoffNote: undefined,
+    handoffMessage: undefined,
     handoffSummary: undefined,
   };
 }
@@ -80,6 +86,10 @@ const CONTINUES = [
   /\d{3}[\s.-]?\d{3}[\s.-]?\d{4}/,
   /\b\d{1,2}(:\d{2})?\s?(am|pm|h\d{0,2})\b/i,
   /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain)\b/i,
+  // Greetings and thanks, typos included ("Bonjuor"): the conversation goes on, with its context.
+  /^\s*(hi|hello|hey|thanks?|thank you|merci|bonj\w*|bonsoir|salut|all[oô]|yo)\b/i,
+  // Follow-ups on the same deal: "what about a sedan?", "options of lowering it", "et pour…".
+  /^\s*(what about|how about|and (if|what|for)|wait|actually|options?|lower|cheaper|et (si|pour)|pis|pour (un|une)|moins cher|plus bas)\b/i,
   // A budget or payday answer: "$150 biweekly", "around 30k", "aux deux semaines".
   /\$\s?\d|\d\s?\$|\b\d+\s?k\b/i,
   /\b(weekly|bi-?weekly|monthly|every (two|2) weeks|hebdo(madaire)?|aux deux semaines|mensuel(lement)?)\b/i,
@@ -98,8 +108,12 @@ export function continuesConversation(previousIntent: string | undefined, messag
 async function routerNode(state: DealershipAgentStateType, config: RunnableConfig) {
   const runtime = runtimeOf(config);
   const message = lastUserMessage(state);
-  if (ASKS_FOR_HUMAN.some((pattern) => pattern.test(message)))
-    return { intent: 'HANDOFF', requiresHuman: true, handoffReason: 'CUSTOMER_REQUEST' };
+  if (ASKS_FOR_HUMAN.some((pattern) => pattern.test(message))) {
+    // The agent already in the conversation (else reception) takes the request.
+    const intent = STICKY_INTENTS.has(state.intent ?? '') ? state.intent : 'RECEPTION';
+    await runtime.onEvent?.('router.intent', { intent, personRequested: true });
+    return { intent, personRequested: true };
+  }
   if (continuesConversation(state.intent, message)) {
     await runtime.onEvent?.('router.intent', { intent: state.intent, continued: true });
     return { intent: state.intent };
@@ -126,9 +140,14 @@ async function routerNode(state: DealershipAgentStateType, config: RunnableConfi
 async function guardrailNode(state: DealershipAgentStateType, config: RunnableConfig) {
   const runtime = runtimeOf(config);
   const reply = state.response?.trim() || fixedMessage('guardrailFallback', state.locale);
+  if (!state.response?.trim())
+    await runtime.onEvent?.('guardrail.blocked', {
+      violation: 'EMPTY_REPLY',
+      detail: 'the agent gave no answer after its corrections',
+    });
   const intent = (state.intent as Intent | undefined) ?? 'RECEPTION';
   // Only the fixed instructions count as the prompt: requirements and intake are the customer's own words.
-  const violation = checkReply(
+  const finding = findViolation(
     reply,
     state.turnToolResults,
     systemPrompt(state, runtime, intent, {
@@ -143,7 +162,9 @@ async function guardrailNode(state: DealershipAgentStateType, config: RunnableCo
       customerMessages: state.messages.filter((m) => m.role === 'user').map((m) => m.content),
     },
   );
-  if (violation) await runtime.onEvent?.('guardrail.blocked', { violation, reply });
+  const violation = finding?.violation;
+  // The cause goes on the run: which rule, and what text tripped it.
+  if (finding) await runtime.onEvent?.('guardrail.blocked', { ...finding, reply });
   const disclosure = violation
     ? undefined
     : missingDisclosure(reply, state.turnToolResults, state.locale);
@@ -155,7 +176,12 @@ async function guardrailNode(state: DealershipAgentStateType, config: RunnableCo
     : disclosure
       ? `${reply}\n\n${disclosure}`
       : reply;
-  return { response, guardrailViolation: violation, messages: [assistantMessage(response)] };
+  return {
+    response,
+    guardrailViolation: violation ?? (state.response?.trim() ? undefined : 'EMPTY_REPLY'),
+    guardrailDetail: finding?.detail,
+    messages: [assistantMessage(response)],
+  };
 }
 
 const DEPARTMENT: Record<Intent, HandoffDepartment> = {
@@ -215,13 +241,20 @@ async function handoffNode(state: DealershipAgentStateType, config: RunnableConf
     toolsExecuted: [...new Set(state.toolResults.map((r) => r.tool))],
     toolResults: state.toolResults.slice(-10),
   };
-  const response = fixedMessage('handoff', state.locale);
+  // The agent's own words when it wrote them (who will reach out, how, when) and they pass
+  // the checks; otherwise the fixed acknowledgement.
+  const own = state.handoffMessage?.trim();
+  const response =
+    own && !checkReply(own, state.turnToolResults, '', { earlierResults: state.toolResults })
+      ? own
+      : fixedMessage('handoff', state.locale);
   await runtime.onEvent?.('handoff.requested', {
     reason,
     department: summary.recommendedDepartment,
   });
   return {
     requiresHuman: true,
+    personRequested: false,
     handoffSummary: summary,
     response,
     messages: [assistantMessage(response)],

@@ -8,6 +8,8 @@ export interface ScriptedCall {
   messages: BaseMessage[];
   /** Names of the tools bound for this call (empty for plain calls like the router). */
   tools: string[];
+  /** The text of the last human message (the customer's, or an automatic correction note). */
+  lastHuman?: string;
 }
 
 export type ScriptedResponder = (call: ScriptedCall) => AIMessage | string;
@@ -46,6 +48,10 @@ export class ScriptedChatModel extends BaseChatModel {
       system: messages[0] ? String(messages[0].content) : '',
       messages,
       tools: this.boundTools,
+      lastHuman: [...messages]
+        .reverse()
+        .find((message) => message.getType() === 'human')
+        ?.content.toString(),
     };
     this.calls.push(call);
     const reply = this.respond(call);
