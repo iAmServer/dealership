@@ -20,7 +20,6 @@ export const crmFieldMappingSchema = z
       )
       .optional(),
     vehicleField: crmName.optional(),
-    automotiveCloud: z.boolean().optional(),
     pipeline: crmName.optional(),
   })
   .strict();

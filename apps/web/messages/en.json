@@ -470,11 +470,14 @@
     "messagePurpose": "Purpose",
     "messageStatus": "Status",
     "noMessages": "No messages yet.",
-    "integrationsHint": "Pick the CRM (customers and leads) and the DMS (inventory, appointments, service history) your dealership uses; they can be different products. Credentials are encrypted and never shown again.",
+    "integrationsHint": "Pick the CRM (customers and leads), the inventory system (vehicles for sale, read live) and the DMS (appointments, service history) your dealership uses. Credentials are encrypted and never shown again.",
     "sideCRM": "CRM: customers and leads",
-    "sideDMS": "DMS: inventory, appointments and service",
+    "sideINVENTORY": "Inventory: vehicles for sale (read live)",
+    "sideDMS": "DMS: appointments and service history",
     "integrationSystem": "System",
     "gated": "{provider} (partner access needed)",
+    "simulated": "{provider} (simulated test data)",
+    "simulatedHint": "Simulated with test data until the vendor’s API access is set up. Nothing is sent to {provider}.",
     "savedValue": "Saved; leave empty to keep",
     "testConnection": "Test connection",
     "lastTested": "tested {date}",
@@ -495,9 +498,28 @@
     "leadDeliveryHint": "Works with almost any CRM: every lead the assistant creates or updates is also emailed in ADF/XML to your CRM's lead address. Leave empty to turn it off.",
     "adfEmail": "CRM lead address",
     "fieldMapping": "Field mapping (advanced)",
-    "fieldMappingHint": "Your CRM's names for our lead statuses and custom fields, e.g. '{'\"leadStatus\": '{'\"NEW\": \"lead_in\"'}', \"vehicleField\": \"vehicle_of_interest\"'}'. For Salesforce Automotive Cloud add \"automotiveCloud\": true.",
+    "fieldMappingHint": "Your CRM's names for our lead statuses and custom fields, e.g. '{'\"leadStatus\": '{'\"NEW\": \"lead_in\"'}', \"vehicleField\": \"vehicle_of_interest\"'}'.",
     "fieldMappingJson": "Mapping (JSON)",
-    "fieldMappingInvalid": "The mapping isn't valid JSON."
+    "fieldMappingInvalid": "The mapping isn't valid JSON.",
+    "widgetTitle": "Chat widget",
+    "widgetHint": "What visitors to your website are offered, and how the button looks. Changes show the next time a page loads.",
+    "widgetEnabled": "The widget is on",
+    "widgetMode": "Visitors can",
+    "widgetModes": {
+      "CHAT": "Chat (with a call button in the chat)",
+      "ASK": "Choose: chat or call",
+      "CALL": "Call only"
+    },
+    "widgetCallNumber": "Number to call",
+    "widgetCallNumberHint": "Leave empty to use the dealership’s phone number. Calls go to this number; the assistant doesn’t answer calls yet.",
+    "widgetColor": "Colour",
+    "widgetPosition": "Position",
+    "widgetPositions": {
+      "RIGHT": "Bottom right",
+      "LEFT": "Bottom left"
+    },
+    "widgetOrigins": "Websites allowed to use it (one per line, e.g. https://www.example.com; empty = any)",
+    "widgetEmbed": "Embed code"
   },
   "ChatDemo": {
     "badge": "Demo data",
@@ -616,6 +638,9 @@
       "UNCERTAIN": "The assistant wasn't sure",
       "UNSUPPORTED": "Not something the assistant can do",
       "TECHNICIAN_REVIEW": "Needs a technician's judgment",
+      "EXISTING_PURCHASE": "Service, warranty or billing for a past purchase",
+      "MANAGER_APPROVAL": "Needs a manager’s approval",
+      "UNABLE_TO_ANSWER": "The assistant couldn't answer",
       "TOOL_FAILURES": "The assistant's tools kept failing",
       "AI_UNAVAILABLE": "The assistant was unavailable",
       "OTHER": "Other"

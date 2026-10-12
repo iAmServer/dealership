@@ -12,3 +12,4 @@ export * from './time-zone.js';
 export * from './notifications.js';
 export * from './follow-ups.js';
 export * from './integrations.js';
+export * from './deal-rules.js';

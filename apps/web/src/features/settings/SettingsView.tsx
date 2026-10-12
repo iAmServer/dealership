@@ -10,6 +10,7 @@ import { AgentModelsForm } from './AgentModelsForm';
 import { AIKeysSettings } from './AIKeysSettings';
 import { AISettingsForm } from './AISettingsForm';
 import { BackupModelForm } from './BackupModelForm';
+import { ChatWidgetSettings } from './ChatWidgetSettings';
 import { EscalationSettingsForm } from './EscalationSettingsForm';
 import { FollowUpSettings } from './FollowUpSettings';
 import { IntegrationsSettings } from './IntegrationsSettings';
@@ -35,6 +36,7 @@ export function SettingsView() {
       {canManageUsers && <UsersSettings />}
       <EscalationSettingsForm />
       <FollowUpSettings />
+      <ChatWidgetSettings />
       <IntegrationsSettings />
     </>
   );

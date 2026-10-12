@@ -26,7 +26,7 @@ packages/
   ai/            RAG: vector store (Pinecone / local), embeddings, ingestion pipeline
   config/        Env validation, locales, CAD/date/phone formatting
   database/      Prisma schema, migrations, generated client and demo seed
-  integrations/  DealershipProvider interface, mock provider, Keyloop placeholder
+  integrations/  DealershipProvider: HubSpot (CRM), Merlin (inventory) and Serti (DMS), plus the mock
   types/         Shared plain TypeScript types
 ```
 

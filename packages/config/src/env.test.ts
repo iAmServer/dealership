@@ -58,11 +58,7 @@ describe('parseEnv', () => {
     expect(parseEnv(apiEnvSchema, valid)).toMatchObject({
       ...valid,
       NODE_ENV: 'development',
-      KEYLOOP_ENABLED: false,
     });
-    expect(parseEnv(apiEnvSchema, { ...valid, KEYLOOP_ENABLED: 'true' }).KEYLOOP_ENABLED).toBe(
-      true,
-    );
     expect(() =>
       parseEnv(apiEnvSchema, { ...valid, DATABASE_URL: 'mysql://localhost/db' }),
     ).toThrow(/DATABASE_URL/);

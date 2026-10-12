@@ -10,6 +10,7 @@ import type {
 } from '@dealership/types';
 import { skipTake, toPage } from '../common/pagination.js';
 import { notFound } from '../common/not-found.js';
+import { InventoryService } from '../inventory/inventory.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ConversationEventsService } from '../realtime/conversation-events.service.js';
 import type { ConversationListParams } from './conversations.schemas.js';
@@ -61,6 +62,7 @@ export class ConversationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly events: ConversationEventsService,
+    private readonly inventory: InventoryService,
   ) {}
 
   /** Publishes new messages and the conversation's current state to live listeners. */
@@ -124,9 +126,7 @@ export class ConversationsService {
     const vehicleId = (row.handoffSummary as { vehicleId?: unknown } | null)?.vehicleId;
     const [customerDetails, vehicle] = await Promise.all([
       row.customerId ? this.customerPanel(dealershipId, row.customerId) : undefined,
-      typeof vehicleId === 'string'
-        ? this.prisma.vehicle.findFirst({ where: { id: vehicleId, dealershipId }, ...VEHICLE })
-        : null,
+      typeof vehicleId === 'string' ? this.vehicleOfInterest(dealershipId, vehicleId) : null,
     ]);
     return {
       ...toListItem(row),
@@ -136,6 +136,25 @@ export class ConversationsService {
       customerDetails,
       vehicleOfInterest: vehicle ? { ...vehicle, trim: vehicle.trim ?? undefined } : undefined,
     };
+  }
+
+  /** A local vehicle, or one the agent looked at in a live inventory (Merlin), which has no local row. */
+  private async vehicleOfInterest(dealershipId: string, vehicleId: string) {
+    const local = await this.prisma.vehicle.findFirst({
+      where: { id: vehicleId, dealershipId },
+      ...VEHICLE,
+    });
+    if (local) return local;
+    const live = await this.inventory.get(dealershipId, vehicleId).catch(() => null);
+    return (
+      live && {
+        id: live.id,
+        year: live.year,
+        make: live.make,
+        model: live.model,
+        trim: live.trim ?? null,
+      }
+    );
   }
 
   private async customerPanel(

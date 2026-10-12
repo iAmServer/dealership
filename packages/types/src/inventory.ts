@@ -1,7 +1,18 @@
 import type { IntegrationProviderId } from './integration.js';
-/** Where a record came from (SPEC §8). */
-/** Where a record comes from: the mock or a connected system (Stage 11.1). */
-export type DataSource = IntegrationProviderId;
+/** Systems no longer integrated: records that came from them keep saying so. */
+export type LegacyDataSource =
+  | 'KEYLOOP'
+  | 'VINSOLUTIONS'
+  | 'ELEAD'
+  | 'DEALERSOCKET'
+  | 'CDK'
+  | 'REYNOLDS'
+  | 'PBS'
+  | 'DEALERTRACK'
+  | 'SALESFORCE';
+
+/** Where a record comes from: the mock or a connected system (Stage 11.1, SPEC §8). */
+export type DataSource = IntegrationProviderId | LegacyDataSource;
 
 export type VehicleCondition = 'NEW' | 'USED' | 'CERTIFIED';
 

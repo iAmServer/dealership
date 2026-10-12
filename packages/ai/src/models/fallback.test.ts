@@ -5,7 +5,7 @@ import { buildOrchestrator } from '../orchestrator/graph.js';
 import { ScriptedChatModel, type ScriptedCall } from '../orchestrator/scripted-model.js';
 import { ALL_TOOLS } from '../tools/catalog.js';
 import { ToolExecutor } from '../tools/executor.js';
-import { fakeInventory } from '../tools/fake-inventory.js';
+import { fakeDeals, fakeInventory } from '../tools/fake-inventory.js';
 import { fakeSales } from '../tools/fake-sales.js';
 import { AINotConfiguredError } from './chat-model.js';
 import { FallbackChatModel, fallbackReason, ModelCircuitBreaker } from './fallback.js';
@@ -208,6 +208,7 @@ describe('a conversation on the backup model', () => {
       },
       knowledge: { search: async () => [] },
       inventory: fakeInventory(),
+      deals: fakeDeals(),
       ...fakeSales(),
     };
     const executor = new ToolExecutor(ALL_TOOLS, { services });

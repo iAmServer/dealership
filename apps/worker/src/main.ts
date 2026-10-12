@@ -60,7 +60,7 @@ async function main(): Promise<void> {
   );
   workers.push(await startAnalyticsWorker(prisma, redis));
   workers.push(startNotificationWorker(prisma, createNotificationProvider(env), redis));
-  // Hosted CRMs (HubSpot, Salesforce) sync their contacts; the mock is the local database.
+  // Hosted CRMs (HubSpot) sync their contacts; the mock is the local database.
   workers.push(
     ...(await startSyncWorkers(prisma, redis, {
       box: secretBoxFromEnv(env),

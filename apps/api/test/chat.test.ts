@@ -162,6 +162,68 @@ describe('web chat sessions (integration — needs PostgreSQL and Redis)', () =>
     await staff('patch', '/chat/widget').send({ enabled: true }).expect(200);
   });
 
+  it('offers a call: chat, a choice of chat or call, or call only; its colour and side; public by key', async () => {
+    const config = () =>
+      http()
+        .get(`/chat/widget-config?key=${widgetKey}`)
+        .set('Origin', 'https://dealer.example.com');
+    // Read from the dealership's own website, like the chat routes.
+    expect((await config()).headers['access-control-allow-origin']).toBe(
+      'https://dealer.example.com',
+    );
+    // No phone anywhere yet: chat only, and calling can't be turned on.
+    expect((await config().expect(200)).body).toEqual({
+      dealershipName: `Test ${A}`,
+      mode: 'CHAT',
+      color: '#b4142d',
+      position: 'RIGHT',
+    });
+    const refused = await staff('patch', '/chat/widget').send({ mode: 'ASK' }).expect(400);
+    expect(refused.body.details).toEqual([expect.objectContaining({ path: 'callNumber' })]);
+    await staff('patch', '/chat/widget').send({ callNumber: '12' }).expect(400);
+    await staff('patch', '/chat/widget').send({ color: 'red' }).expect(400);
+
+    // The dealership's phone is used unless the widget has its own number.
+    await prisma.dealership.update({ where: { id: A }, data: { phone: '506-555-0100' } });
+    try {
+      const saved = await staff('patch', '/chat/widget')
+        .send({ mode: 'ASK', color: '#0055AA', position: 'LEFT' })
+        .expect(200);
+      expect(saved.body).toMatchObject({
+        mode: 'ASK',
+        color: '#0055aa',
+        position: 'LEFT',
+        dealershipPhone: '506-555-0100',
+      });
+      expect((await config().expect(200)).body).toMatchObject({
+        mode: 'ASK',
+        callNumber: '+15065550100',
+        color: '#0055aa',
+        position: 'LEFT',
+      });
+      await staff('patch', '/chat/widget')
+        .send({ mode: 'CALL', callNumber: '(506) 555-0199' })
+        .expect(200);
+      expect((await config()).body).toMatchObject({ mode: 'CALL', callNumber: '+15065550199' });
+
+      // A disabled widget shows nothing; unknown keys neither.
+      await staff('patch', '/chat/widget').send({ enabled: false }).expect(200);
+      await config().expect(404);
+      await http().get('/chat/widget-config?key=wk_unknown_key').expect(404);
+    } finally {
+      await staff('patch', '/chat/widget')
+        .send({
+          mode: 'CHAT',
+          callNumber: null,
+          color: '#b4142d',
+          position: 'RIGHT',
+          enabled: true,
+        })
+        .expect(200);
+      await prisma.dealership.update({ where: { id: A }, data: { phone: null } });
+    }
+  });
+
   it('rotates the key: the old one stops working at once', async () => {
     const old = widgetKey;
     widgetKey = (await staff('post', '/chat/widget/rotate').expect(201)).body.key;

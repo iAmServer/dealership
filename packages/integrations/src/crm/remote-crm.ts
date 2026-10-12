@@ -29,12 +29,12 @@ export interface RemotePerson {
   preferredLocale: 'en' | 'fr-CA';
 }
 
-/** What a hosted CRM (HubSpot, Salesforce) does for us; each client maps it to its own API. */
+/** What a hosted CRM (HubSpot) does for us; each client maps it to its own API. */
 export interface RemoteCrmClient {
   readonly source: DataSource;
   findContact(lookup: { email?: string; phone?: string }): Promise<ExternalCustomer | null>;
   /**
-   * Creates the deal (HubSpot, creating the contact if needed) or lead (Salesforce).
+   * Creates the deal (in HubSpot, creating the contact if needed).
    * Returns its id, and the contact's id when the CRM has one.
    */
   createLead(

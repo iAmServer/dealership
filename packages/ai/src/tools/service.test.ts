@@ -2,7 +2,7 @@ import type { ToolContext } from '@dealership/types';
 import { describe, expect, it, vi } from 'vitest';
 import { ALL_TOOLS } from './catalog.js';
 import { ToolExecutor } from './executor.js';
-import { fakeInventory } from './fake-inventory.js';
+import { fakeDeals, fakeInventory } from './fake-inventory.js';
 import { fakeSales, MARIE_HISTORY } from './fake-sales.js';
 
 const MONDAY_TEN = new Date('2026-10-12T10:00:00-03:00').toISOString();
@@ -14,6 +14,7 @@ function setup(context: Partial<ToolContext> = {}) {
       dealership: { getProfile: vi.fn() },
       knowledge: { search: vi.fn(async () => []) },
       inventory: fakeInventory(),
+      deals: fakeDeals(),
       ...sales,
     },
   });
