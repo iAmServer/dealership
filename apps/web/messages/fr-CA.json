@@ -40,6 +40,7 @@
     "FILE_TOO_LARGE": "Ce fichier est trop volumineux. La limite est de 20 Mo.",
     "UNSUPPORTED_FILE": "Ce type de fichier n'est pas pris en charge ici. Utilisez un fichier PDF, Word (.docx) ou texte.",
     "KNOWLEDGE_UNAVAILABLE": "La base de connaissances est indisponible pour le moment. Réessayez plus tard.",
+    "VOICE_UNAVAILABLE": "L’assistant ne peut pas prendre d’appels pour le moment. Essayez plutôt le clavardage.",
     "AI_PROVIDER_UNAVAILABLE": "Ce fournisseur d'IA n'est pas encore offert sur la plateforme. Choisissez-en un autre.",
     "AI_KEY_INVALID": "Le fournisseur a refusé cette clé d'API. Vérifiez-la et réessayez.",
     "SECRETS_UNAVAILABLE": "Les clés d'API ne peuvent pas encore être enregistrées sur cette plateforme. Communiquez avec l'administrateur de la plateforme.",
@@ -506,12 +507,12 @@
     "widgetEnabled": "Le module est activé",
     "widgetMode": "Les visiteurs peuvent",
     "widgetModes": {
-      "CHAT": "Clavarder (avec un bouton d’appel dans le clavardage)",
-      "ASK": "Choisir : clavarder ou appeler",
-      "CALL": "Appeler seulement"
+      "CHAT": "Clavarder seulement",
+      "ASK": "Choisir : clavarder ou un appel vocal (le clavardage a aussi un bouton Appeler)",
+      "CALL": "Appel vocal seulement"
     },
-    "widgetCallNumber": "Numéro à appeler",
-    "widgetCallNumberHint": "Laissez vide pour utiliser le numéro de téléphone de la concession. Les appels vont à ce numéro; l’assistant ne répond pas encore aux appels.",
+    "widgetVoiceHint": "Les appels se font dans le navigateur du visiteur, avec l’assistant : ce qu’il dit est transcrit (Groq ou OpenAI) et la réponse est lue à voix haute. L’anglais utilise une voix Groq; le français demande une clé OpenAI pour une voix naturelle, sinon le navigateur du visiteur la lit.",
+    "widgetVoiceUnavailable": "Pour offrir les appels, ajoutez une clé Groq ou OpenAI dans les paramètres d’IA ci-dessus.",
     "widgetColor": "Couleur",
     "widgetPosition": "Position",
     "widgetPositions": {

@@ -47,6 +47,11 @@ export interface TurnResult {
   handedOff: boolean;
 }
 
+export interface TurnOptions {
+  /** Said on a voice call: the reply will be read aloud. */
+  spoken?: boolean;
+}
+
 type ChatModelFactory = (settings: AIModelSettings, keys: AIProviderKeys) => BaseChatModel;
 
 /** What a turn's models are built from; the keys are decrypted for this turn only. */
@@ -123,11 +128,12 @@ export class ConversationTurnService {
     conversationId: string,
     text: string,
     onProgress?: (progress: ChatProgress) => void,
+    { spoken = false }: TurnOptions = {},
   ): Promise<TurnResult> {
     const previous = this.running.get(conversationId) ?? Promise.resolve();
     const turn = previous
       .catch(() => undefined)
-      .then(() => this.respondNow(dealershipId, conversationId, text, onProgress));
+      .then(() => this.respondNow(dealershipId, conversationId, text, onProgress, spoken));
     this.running.set(conversationId, turn);
     try {
       return await turn;
@@ -140,7 +146,8 @@ export class ConversationTurnService {
     dealershipId: string,
     conversationId: string,
     text: string,
-    onProgress?: (progress: ChatProgress) => void,
+    onProgress: ((progress: ChatProgress) => void) | undefined,
+    spoken: boolean,
   ): Promise<TurnResult> {
     const conversation = await this.prisma.conversation.findFirstOrThrow({
       where: { id: conversationId, dealershipId },
@@ -167,6 +174,7 @@ export class ConversationTurnService {
         locale,
         staffLocale,
         onProgress,
+        spoken,
       });
     } catch (error) {
       if (!(error instanceof AINotConfiguredError))
@@ -244,7 +252,13 @@ export class ConversationTurnService {
       locale,
       staffLocale,
       onProgress,
-    }: { locale: Locale; staffLocale: Locale; onProgress?: (progress: ChatProgress) => void },
+      spoken,
+    }: {
+      locale: Locale;
+      staffLocale: Locale;
+      onProgress?: (progress: ChatProgress) => void;
+      spoken: boolean;
+    },
   ): Promise<DealershipAgentStateType> {
     const { dealershipId, id: conversationId } = conversation;
     const dealRules = await this.prisma.dealRules.findUnique({ where: { dealershipId } });
@@ -274,6 +288,7 @@ export class ConversationTurnService {
             dealershipId,
             conversationId,
             channel: 'WEB_CHAT',
+            spoken,
             locale,
             customerId: conversation.customerId ?? undefined,
             messages: [{ role: 'user', content: text, createdAt: new Date().toISOString() }],

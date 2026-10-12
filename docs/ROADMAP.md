@@ -515,7 +515,21 @@ stage may only prepare: no client is written against guessed endpoints.
 
 ## Later channels (after Phase 9)
 
-- SMS inbound/outbound channel (Twilio provider), then voice. Both reuse the same graphs and set `channel` in state.
+- SMS inbound/outbound channel (Twilio provider), then phone voice. Both reuse the same graphs and set `channel` in state.
+
+### Stage 12.1 — Voice calls with the assistant in the widget
+
+**Depends on:** 4.3, 8.6
+
+- The widget's Call button starts a voice call with the assistant in the browser, instead of dialing a
+  phone number (the number setting is removed). Calling can only be offered with a Groq or OpenAI key.
+- The browser detects turns, sends each utterance over `/chat/voice`, plays the reply sentence by sentence,
+  and lets the visitor interrupt it. The server transcribes it (Whisper), answers it as a spoken turn of the
+  same conversation (guardrails, handoff, history), and speaks it: Groq Orpheus in English, OpenAI in
+  French, otherwise the browser's voice.
+- ADR-0009. Tests: speech services with a fake provider, the voice gateway end to end with fake speech
+  (hearing, speaking, browser fallback, voice failure, interruption, refusals), and a Playwright call with a
+  fake microphone.
 
 ---
 
@@ -533,6 +547,7 @@ stage may only prepare: no client is written against guessed endpoints.
 8.3 → 8.6; 8.3 → 8.5; (8.3 + 5.2 + 6.2 + 7.1) → 8.4
 (gated) → 10.x
 (8.6 + 6.2) → 11.1 → (gated) 11.2, 11.3, 11.4, 11.5; 11.1 → 11.6, 11.7
+(4.3 + 8.6) → 12.1
 ```
 
 Phases 2 and 3 can run in parallel after Stage 1.8. Phases 5, 6, and 7 can run in parallel after Stage 4.3.

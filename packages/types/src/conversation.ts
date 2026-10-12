@@ -106,7 +106,7 @@ export type StaffServerEvent =
   | { event: 'message.created'; data: { conversationId: string; message: ConversationMessage } }
   | { event: 'error'; data: { code: string } };
 
-/** What the widget's launcher offers: chat, a phone call, or a choice between the two. */
+/** What the widget's launcher offers: chat, a voice call with the assistant in the browser, or a choice. */
 export type ChatWidgetMode = 'CHAT' | 'CALL' | 'ASK';
 export type ChatWidgetPosition = 'RIGHT' | 'LEFT';
 
@@ -116,10 +116,8 @@ export interface ChatWidgetSettings {
   allowedOrigins: string[];
   enabled: boolean;
   mode: ChatWidgetMode;
-  /** The widget's own number; when absent the Call button dials `dealershipPhone`. */
-  callNumber?: string;
-  /** The dealership's phone, from its profile. */
-  dealershipPhone?: string;
+  /** Calls can be answered: the dealership has a speech-to-text key (Groq or OpenAI). */
+  voiceAvailable: boolean;
   /** `#rrggbb`. */
   color: string;
   position: ChatWidgetPosition;
@@ -129,8 +127,6 @@ export interface UpdateChatWidgetRequest {
   allowedOrigins?: string[];
   enabled?: boolean;
   mode?: ChatWidgetMode;
-  /** `null` goes back to the dealership's phone. */
-  callNumber?: string | null;
   color?: string;
   position?: ChatWidgetPosition;
 }
@@ -138,10 +134,8 @@ export interface UpdateChatWidgetRequest {
 /** What the embedded widget loads, publicly, before anyone chats: its look and what it offers. */
 export interface ChatWidgetConfig {
   dealershipName: string;
-  /** CHAT when no number is available, whatever was set. */
+  /** CHAT when calls can't be answered (no speech-to-text key), whatever was set. */
   mode: ChatWidgetMode;
-  /** E.164, when calling is offered. */
-  callNumber?: string;
   color: string;
   position: ChatWidgetPosition;
 }
@@ -176,4 +170,43 @@ export type ChatServerEvent =
   | { event: 'reply'; data: { message?: ChatMessage; handedOff: boolean } }
   /** A staff member wrote to the customer. */
   | { event: 'message'; data: ChatMessage }
+  | { event: 'error'; data: { code: string } };
+
+/**
+ * A voice call with the assistant from the widget, on `/chat/voice` (ADR-0009):
+ * `{ event, data }` JSON, plus binary frames. After `auth`, each binary frame from
+ * the browser is one thing the customer said, in the `mimeType` given at `auth`.
+ * The call is the chat's conversation: every turn is stored as a message.
+ */
+export type VoiceClientEvent =
+  | { event: 'auth'; data: { token: string; mimeType: string } }
+  /** The customer started talking over the reply: stop sending its audio. */
+  | { event: 'interrupt' }
+  | { event: 'hangup' };
+
+export type VoiceServerEvent =
+  | { event: 'ready'; data: { conversationId: string; locale: Locale } }
+  /** What was understood, stored as the customer's message. */
+  | { event: 'heard'; data: ChatMessage }
+  /** Nothing intelligible was said: keep listening. */
+  | { event: 'nothing-heard' }
+  | { event: 'status'; data: ChatProgress }
+  /**
+   * The assistant's (or a staff member's) reply. With `speech: 'audio'`, `audio` events
+   * follow, then `audio.end`; with `speech: 'browser'`, the browser reads it in `locale`.
+   */
+  | {
+      event: 'reply';
+      data: {
+        message?: ChatMessage;
+        handedOff: boolean;
+        speech: 'audio' | 'browser';
+        locale: Locale;
+      };
+    }
+  /** One sentence of the reply; the next frame is its audio, in `mimeType`. */
+  | { event: 'audio'; data: { replyId: string; index: number; text: string; mimeType: string } }
+  /** The reply's audio is complete; `rest` is what the browser must read itself when a voice failed. */
+  | { event: 'audio.end'; data: { replyId: string; rest?: string } }
+  | { event: 'ended'; data: { reason: 'TIME_LIMIT' } }
   | { event: 'error'; data: { code: string } };

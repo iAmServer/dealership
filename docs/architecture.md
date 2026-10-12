@@ -250,13 +250,24 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
   conversation across reloads (sessionStorage). The demo page is `/en/chat-demo`. Assistant and staff
   messages render simple markdown (bold, lists, tables) as DOM nodes, never as HTML, once the reply is
   complete.
-- **Call and customization** (Settings → Chat widget, `ChatWidget.mode`, `callNumber`, `color`,
-  `position`): visitors are offered chat (`CHAT`, with a Call link in the chat header), a choice between
-  chat and a call (`ASK`), or a call only (`CALL`). The Call button dials the widget's own number, else
-  the dealership's phone; calling can't be turned on without one. The widget loads
-  `GET /chat/widget-config?key=` (public: name, mode, number, colour, side; 404 when disabled) and
-  stays a plain chat if that fails. A call goes to the number (`tel:`); the assistant doesn't answer
-  calls yet.
+- **Call and customization** (Settings → Chat widget, `ChatWidget.mode`, `color`, `position`): visitors
+  are offered chat only (`CHAT`), a choice between chat and a voice call (`ASK`, and the chat header has
+  a Call button), or a call only (`CALL`). Calling needs a speech-to-text key (Groq or OpenAI), so it
+  can't be turned on without one. The widget loads `GET /chat/widget-config?key=` (public: name, mode,
+  colour, side; 404 when disabled), which falls back to `CHAT` without a key, and stays a plain chat if
+  that fails.
+- **Voice calls** (`/chat/voice`, ADR-0009): the call is the chat's conversation, with the assistant in
+  the visitor's browser.
+  - The widget detects when the visitor starts and stops talking. Each utterance goes as one Opus
+    recording (binary frame).
+  - The API transcribes it (Groq Whisper, else OpenAI). The text is then answered like a typed message,
+    marked `spoken` (prompt `channel.voice@v1`).
+  - The reply comes back as text, then as audio one sentence at a time: Groq Orpheus for English, OpenAI
+    `gpt-4o-mini-tts` for French or as English backup.
+  - Without a voice for the language, or when one fails, the browser reads the reply (`speechSynthesis`).
+  - Talking over a reply stops it. Staff replies are spoken too, and a handoff ends the call after its
+    reply.
+  - Limits: 2 MB per utterance, 20 minutes per call, and the chat's message rate limit per utterance.
 - **Streaming** (`/chat/ws`, WebSocket): the visitor authenticates with its session token, under the same
   origin rules as `POST /chat/sessions`. Each message then gets `accepted`, live `status` events
   ("thinking", "checking…") and the reply as `reply.delta` chunks, then a final `reply`. The reply is only

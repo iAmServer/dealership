@@ -40,6 +40,8 @@ export const DealershipAgentState = Annotation.Root({
   dealershipId: fixed<string>('dealershipId'),
   conversationId: fixed<string>('conversationId'),
   channel: fixed<AgentChannel>('channel'),
+  /** This turn was spoken on a voice call: the reply will be read aloud (set on every turn). */
+  spoken: latest<boolean>(() => false),
   customerId: latest<string | undefined>(() => undefined),
   leadId: latest<string | undefined>(() => undefined),
   vehicleId: latest<string | undefined>(() => undefined),
