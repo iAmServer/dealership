@@ -221,3 +221,26 @@ export function speechPieces(text: string, max = MAX_SPEECH_CHARS): string[] {
   }
   return pieces;
 }
+
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .match(/[a-z0-9]+/g) ?? [];
+const trigrams = (list: string[]) =>
+  list.slice(0, -2).map((word, i) => `${word} ${list[i + 1]} ${list[i + 2]}`);
+
+/**
+ * Whether what was heard is mostly the assistant's own recent words, picked up by
+ * the microphone from the speakers: nearly all its three-word runs come from a reply
+ * just spoken. A customer repeating a few words back ("the 2026 Kicks?") isn't.
+ */
+export function isEcho(heard: string, spoken: readonly string[]): boolean {
+  const said = trigrams(words(heard));
+  if (said.length < 2) return false;
+  const replies = new Set(spoken.flatMap((reply) => trigrams(words(reply))));
+  // Speech recognition of a synthetic voice is near word for word: a customer answer
+  // borrowing the question's words ("I would like to book a test drive") stays below.
+  return said.filter((gram) => replies.has(gram)).length / said.length >= 0.8;
+}
