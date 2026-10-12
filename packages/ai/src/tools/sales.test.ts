@@ -2,7 +2,7 @@ import type { ToolContext } from '@dealership/types';
 import { describe, expect, it, vi } from 'vitest';
 import { ALL_TOOLS } from './catalog.js';
 import { ToolExecutor } from './executor.js';
-import { fakeInventory } from './fake-inventory.js';
+import { fakeDeals, fakeInventory } from './fake-inventory.js';
 import { fakeSales } from './fake-sales.js';
 
 const SATURDAY = '2026-10-10';
@@ -15,6 +15,7 @@ function setup(context: Partial<ToolContext> = {}) {
       dealership: { getProfile: vi.fn() },
       knowledge: { search: vi.fn(async () => []) },
       inventory: fakeInventory(),
+      deals: fakeDeals(),
       ...sales,
     },
   });
@@ -70,9 +71,10 @@ describe('createLead and updateLead', () => {
 
   it('may only qualify a lead: winning or losing it is up to staff', async () => {
     const { session } = setup();
-    expect(await session.call('updateLead', { note: 'x' })).toMatchObject({
-      ok: false,
-      errorCode: 'NO_OPEN_LEAD',
+    // No lead and no contact yet: nothing is saved, and the conversation simply goes on.
+    expect((await session.call('updateLead', { note: 'x' })).data).toEqual({
+      saved: false,
+      keptInConversation: true,
     });
     expect(session.failures).toBe(0);
     await session.call('createLead', marie);

@@ -5,7 +5,7 @@ import { createChatModel, resolveModelSettings } from '../models/chat-model.js';
 import { COMMON_TOOLS } from './catalog.js';
 import { defineTool, ToolDefinitionError, ToolError, ToolUnavailableError } from './define-tool.js';
 import { ToolExecutor } from './executor.js';
-import { fakeInventory } from './fake-inventory.js';
+import { fakeDeals, fakeInventory } from './fake-inventory.js';
 import { fakeSales } from './fake-sales.js';
 import type { ToolServices } from './services.js';
 
@@ -46,6 +46,7 @@ function setup(extraTools: Parameters<typeof defineTool>[0][] = []) {
     knowledge: { search },
     dealership: { getProfile },
     inventory: fakeInventory(),
+    deals: fakeDeals(),
     ...fakeSales(),
   };
   const records: ToolCallRecord[] = [];

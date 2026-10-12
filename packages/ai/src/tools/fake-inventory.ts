@@ -1,4 +1,5 @@
-import type { ComparedField, InventoryFilters, Vehicle } from '@dealership/types';
+import { resolveDealRules } from '@dealership/config';
+import type { ComparedField, DealRules, InventoryFilters, Vehicle } from '@dealership/types';
 import type { ToolServices } from './services.js';
 
 const vehicle = (fields: Partial<Vehicle> & Pick<Vehicle, 'id' | 'model' | 'status'>): Vehicle => ({
@@ -110,5 +111,15 @@ export function fakeInventory(vehicles: Vehicle[] = SCENARIO_VEHICLES): ToolServ
         })),
       };
     },
+  };
+}
+
+/** The platform's default deal rules for a fictional dealership in New Brunswick (tests). */
+export function fakeDeals(overrides: Partial<DealRules> = {}): ToolServices['deals'] {
+  return {
+    rules: async () => ({
+      ...resolveDealRules({ name: 'Rallye Demo Nissan', province: 'NB' }, null),
+      ...overrides,
+    }),
   };
 }

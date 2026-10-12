@@ -217,6 +217,12 @@ export type HandoffReason =
   | 'UNSUPPORTED'
   /** A technician or service advisor has to look at it (SPEC §14). */
   | 'TECHNICIAN_REVIEW'
+  /** Service, warranty or billing for a vehicle already bought (sales agent). */
+  | 'EXISTING_PURCHASE'
+  /** A discount or deal terms above the assistant's limits. */
+  | 'MANAGER_APPROVAL'
+  /** The assistant tried twice and its tools could not answer. */
+  | 'UNABLE_TO_ANSWER'
   | 'TOOL_FAILURES'
   | 'AI_UNAVAILABLE'
   | 'OTHER';

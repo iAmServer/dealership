@@ -31,12 +31,13 @@ export const findAppointmentAvailability = defineTool({
 export const createAppointment = defineTool({
   name: 'createAppointment',
   description:
-    'Book a test drive, sales visit or service visit at a startsAt returned by findAppointmentAvailability. Only call it after the customer explicitly confirmed that exact time (and, for a test drive, the vehicle). Needs the customer on file first: createLead for sales, createServiceRequest for service. Say it is booked only if this succeeds.',
+    'Book a test drive, sales visit (a trade appraisal or finance appointment is a SALES_VISIT with purpose APPRAISAL or FINANCE) or service visit at a startsAt returned by findAppointmentAvailability. Only call it after the customer explicitly confirmed that exact time (and, for a test drive, the vehicle). Needs the customer on file first: createLead for sales, createServiceRequest for service. Say it is booked only if this succeeds.',
   input: z
     .object({
       type: appointmentType,
       startsAt: z.iso.datetime({ offset: true }),
       vehicleId: id.optional(),
+      purpose: z.enum(['APPRAISAL', 'FINANCE']).optional().describe('For a SALES_VISIT only'),
       notes: z.string().trim().min(1).max(1000).optional(),
       customerConfirmed: z
         .literal(true)
@@ -46,14 +47,23 @@ export const createAppointment = defineTool({
       message: 'A test drive needs the vehicle id',
       path: ['vehicleId'],
     })
+    .refine((value) => value.type === 'SALES_VISIT' || !value.purpose, {
+      message: 'purpose is for a SALES_VISIT',
+      path: ['purpose'],
+    })
     .refine((value) => value.type !== 'SERVICE' || !value.vehicleId, {
       message:
         'vehicleId is an inventory vehicle; a service visit is for the customer’s own vehicle',
       path: ['vehicleId'],
     }),
-  handler: async ({ customerConfirmed: _confirmed, ...request }, { context, services }) => {
+  handler: async (
+    { customerConfirmed: _confirmed, purpose, notes, ...request },
+    { context, services },
+  ) => {
     if (!context.customerId) throw new ToolError('CUSTOMER_REQUIRED');
-    return services.appointments.book(context, request);
+    const label = purpose && (purpose === 'APPRAISAL' ? 'Trade appraisal' : 'Finance appointment');
+    const allNotes = [label, notes].filter(Boolean).join(': ') || undefined;
+    return services.appointments.book(context, { ...request, notes: allNotes });
   },
 });
 

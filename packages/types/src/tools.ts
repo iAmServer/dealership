@@ -18,6 +18,8 @@ export interface ToolContext {
    * doesn't. Tools that read a customer's records require it.
    */
   customerVerified?: boolean;
+  /** Discounts approved by applyDiscount in this conversation, per vehicle id (total CAD). */
+  appliedDiscounts?: Record<string, number>;
   locale: Locale;
   /** The AIRun the call belongs to; calls are recorded against it. */
   aiRunId?: string;

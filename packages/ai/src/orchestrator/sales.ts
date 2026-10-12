@@ -114,23 +114,21 @@ export function missingRequirements(requirements: SalesRequirements): string[] {
   return missing;
 }
 
-/** Step 3: the sales agent with inventory tools, then one follow-up question. */
+/**
+ * Step 3: the sales agent runs the whole conversation (discovery, recommendation,
+ * payments, close) with its inventory, deal and booking tools. Its prompt drives
+ * discovery; it hands off only through requestHumanHandoff.
+ */
 export async function salesAgentNode(
   state: DealershipAgentStateType,
   config: RunnableConfig,
 ): Promise<DealershipAgentUpdate> {
-  const requirements = known(state);
-  const missing = missingRequirements(requirements);
-  const followUp =
-    state.salesTopic === 'KNOWLEDGE' || !missing.length
-      ? ''
-      : `If it helps narrow the search, end with one short question about ${missing.join(' or ')}.`;
+  const requirements = { ...known(state), ...(state.collectedInformation.salesProfile ?? {}) };
   const earlierResults = state.turnToolResults;
   return runAgent(state, config, {
     intent: 'SALES',
     variables: {
       requirements: Object.keys(requirements).length ? JSON.stringify(requirements) : 'nothing yet',
-      followUp,
     },
     context: preloadedContext(earlierResults),
     earlierResults,

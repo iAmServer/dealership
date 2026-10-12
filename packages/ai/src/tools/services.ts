@@ -1,4 +1,5 @@
 import type {
+  DealRules,
   AppointmentStatus,
   AppointmentType,
   Department,
@@ -51,6 +52,10 @@ export interface ToolServices {
     get(context: ToolContext, vehicleId: string): Promise<Vehicle | null>;
     /** `null` when any of the vehicles doesn't exist in this dealership. */
     compare(context: ToolContext, vehicleIds: string[]): Promise<VehicleComparison | null>;
+  };
+  /** The dealership's deal rules (DealRules table over DEFAULT_DEAL_RULES). */
+  deals: {
+    rules(context: ToolContext): Promise<DealRules>;
   };
   customers: {
     /**
