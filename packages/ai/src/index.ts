@@ -147,6 +147,8 @@ export {
   updateLead,
 } from './tools/sales.js';
 export { requestHumanHandoff } from './tools/handoff.js';
+export { checkOffer, OFFER_TOOLS_LIST } from './tools/offers.js';
+export * from './voice/index.js';
 export {
   buildOrchestrator,
   continuesConversation,

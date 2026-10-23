@@ -1,6 +1,6 @@
 # ADR-0009: Voice calls with the assistant in the widget
 
-- Status: Accepted
+- Status: Superseded by ADR-0011 (LiveKit); kept for the history of the decision
 - Stage: 12.1
 - Amended by ADR-0010: Groq only, with the platform's key. The OpenAI fallbacks below are gone, so
   French replies are read by the browser.

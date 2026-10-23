@@ -119,7 +119,14 @@
     "exterior": "Exterior",
     "interior": "Interior",
     "features": "Features",
-    "noFeatures": "No features listed."
+    "noFeatures": "No features listed.",
+    "floorPriceTitle": "Floor price",
+    "floorPriceHint": "The lowest price you accept for this unit. The assistant refuses offers below it and never reveals it to customers.",
+    "floorPriceNone": "No floor price set: only the dealership's deal rules apply.",
+    "floorPriceCurrent": "Floor price: {price}",
+    "floorPriceLabel": "New floor price",
+    "floorPriceSave": "Save floor price",
+    "floorPriceClear": "Remove floor price"
   },
   "Customers": {
     "title": "Customers",

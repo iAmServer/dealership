@@ -8,9 +8,11 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { QueryState } from '@/components/ui/QueryState';
 import uiStyles from '@/components/ui/ui.module.scss';
 import { useApiQuery } from '@/hooks/useApiQuery';
+import { useCan } from '@/hooks/useCan';
 import { useFormat } from '@/hooks/useFormat';
 import { Link } from '@/i18n/navigation';
 import { VEHICLE_STATUS_TONE, vehicleName } from '@/lib/format';
+import { VehicleFloorPrice } from './VehicleFloorPrice';
 
 export function VehicleDetailView({ id }: { id: string }) {
   const t = useTranslations('Vehicles');
@@ -19,6 +21,7 @@ export function VehicleDetailView({ id }: { id: string }) {
   const tCondition = useTranslations('Enums.VehicleCondition');
   const format = useFormat();
   const query = useApiQuery<Vehicle>(`/vehicles/${encodeURIComponent(id)}`);
+  const canManage = useCan('inventory:manage');
 
   return (
     <QueryState query={query}>
@@ -63,6 +66,7 @@ export function VehicleDetailView({ id }: { id: string }) {
               <p className={uiStyles.muted}>{t('noFeatures')}</p>
             )}
           </section>
+          {canManage && <VehicleFloorPrice vehicleId={v.id} />}
         </>
       )}
     </QueryState>

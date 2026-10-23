@@ -119,7 +119,14 @@
     "exterior": "Extérieur",
     "interior": "Intérieur",
     "features": "Caractéristiques",
-    "noFeatures": "Aucune caractéristique indiquée."
+    "noFeatures": "Aucune caractéristique indiquée.",
+    "floorPriceTitle": "Prix plancher",
+    "floorPriceHint": "Le prix le plus bas que vous acceptez pour ce véhicule. L’assistant refuse les offres inférieures et ne le révèle jamais aux clients.",
+    "floorPriceNone": "Aucun prix plancher : seules les règles de vente du concessionnaire s’appliquent.",
+    "floorPriceCurrent": "Prix plancher : {price}",
+    "floorPriceLabel": "Nouveau prix plancher",
+    "floorPriceSave": "Enregistrer le prix plancher",
+    "floorPriceClear": "Retirer le prix plancher"
   },
   "Customers": {
     "title": "Clients",

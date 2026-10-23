@@ -14,6 +14,7 @@ import { getPrompt } from '../prompts/library.js';
 import { languageInstruction, renderPrompt } from '../prompts/prompt.js';
 import { COMMON_TOOLS } from '../tools/catalog.js';
 import { DEAL_TOOLS_LIST } from '../tools/deals.js';
+import { OFFER_TOOLS_LIST } from '../tools/offers.js';
 import type { ToolSession } from '../tools/executor.js';
 import { INVENTORY_TOOLS_LIST } from '../tools/inventory.js';
 import { SALES_ACTION_TOOLS_LIST } from '../tools/sales.js';
@@ -56,6 +57,7 @@ export const AGENT_TOOLS: Record<AgentIntent, ReadonlySet<string>> = {
     ...names(INVENTORY_TOOLS_LIST),
     ...names(SALES_ACTION_TOOLS_LIST),
     ...names(DEAL_TOOLS_LIST),
+    ...names(OFFER_TOOLS_LIST),
   ]),
   SERVICE: new Set([...names(COMMON_TOOLS), ...names(SERVICE_TOOLS_LIST)]),
   // updateLead: reception takes the contact details of someone who asked for a person.

@@ -352,6 +352,9 @@ model Vehicle {
   condition     VehicleCondition
   price         Decimal?         @db.Decimal(12, 2)
   msrp          Decimal?         @db.Decimal(12, 2)
+  /// The lowest price the dealership accepts for this unit (Stage 12.2). Set by staff, never synced
+  /// from a DMS, and never shown to the assistant or the customer: checkOffer refuses offers below it.
+  floorPrice    Decimal?         @db.Decimal(12, 2)
   status        VehicleStatus    @default(AVAILABLE)
   features      String[]         @default([])
   images        String[]         @default([])
