@@ -38,7 +38,8 @@
       callLabel: 'Start a voice call with our assistant',
       connecting: 'Connecting…',
       listening: 'Listening… go ahead.',
-      speaking: 'Speaking… (talk to interrupt)',
+      speaking: 'Speaking…',
+      interrupt: 'Interrupt',
       notHeard: "Sorry, I didn't catch that. Go ahead.",
       mute: 'Mute',
       unmute: 'Unmute',
@@ -77,7 +78,8 @@
       callLabel: 'Commencer un appel vocal avec notre assistant',
       connecting: 'Connexion…',
       listening: 'À l’écoute… allez-y.',
-      speaking: 'Réponse en cours… (parlez pour interrompre)',
+      speaking: 'Réponse en cours…',
+      interrupt: 'Interrompre',
       notHeard: 'Désolé, je n’ai pas bien compris. Allez-y.',
       mute: 'Couper le micro',
       unmute: 'Activer le micro',
@@ -149,6 +151,7 @@
     '.callbar[hidden]{display:none}' +
     '.level{width:12px;height:12px;border-radius:50%;background:var(--brand);transition:transform 80ms linear;flex:none}' +
     '.callstate{flex:1;font-size:13px}' +
+    '.callbar button[hidden]{display:none}' +
     '.callbar button{border:1px solid #c9c9ce;background:transparent;color:inherit;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}' +
     '.callbar .hangup{background:#c62828;border-color:#c62828;color:#fff;font-weight:600}' +
     '.choices{position:fixed;right:20px;bottom:76px;z-index:2147483001;display:flex;flex-direction:column;gap:8px;padding:12px;background:#fff;color:#1a1a1a;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);min-width:220px}' +
@@ -179,7 +182,7 @@
     '<section class="panel" role="dialog" hidden>' +
     '<header><h2></h2><button class="call" type="button" hidden></button><button class="lang" type="button"></button><button class="close" type="button">✕</button></header>' +
     '<div class="log" role="log" aria-live="polite"></div>' +
-    '<div class="callbar" hidden><span class="level" aria-hidden="true"></span><span class="callstate" aria-live="polite"></span><button class="mute" type="button" aria-pressed="false"></button><button class="hangup" type="button"></button></div>' +
+    '<div class="callbar" hidden><span class="level" aria-hidden="true"></span><span class="callstate" aria-live="polite"></span><button class="interrupt" type="button" hidden></button><button class="mute" type="button" aria-pressed="false"></button><button class="hangup" type="button"></button></div>' +
     '<div class="status" aria-live="polite"></div>' +
     '<form><input name="message" autocomplete="off" maxlength="2000" required><button type="submit"></button></form>' +
     '</section>';
@@ -198,6 +201,7 @@
   const callState = $('.callstate');
   const level = $('.level');
   const muteButton = $('.mute');
+  const interruptButton = $('.interrupt');
 
   const LAUNCHER_LABEL = { CHAT: 'open', CALL: 'callUs', ASK: 'contactUs' };
 
@@ -211,6 +215,7 @@
     callButton.setAttribute('aria-label', t('callLabel'));
     muteButton.textContent = t(voice && voice.muted ? 'unmute' : 'mute');
     $('.hangup').textContent = t('hangUp');
+    interruptButton.textContent = t('interrupt');
     if (voice) callState.textContent = t(voice.state);
     $('h2').textContent = t('title');
     panel.setAttribute('aria-label', t('title'));
@@ -439,6 +444,9 @@
   // decides when they start and stop talking; each utterance goes to /chat/voice as one
   // recording. Replies come back as text (shown in the log) and as audio, one sentence
   // at a time, or are read by the browser when the server has no voice for the language.
+  // The microphone is not listened to while a reply plays: echo cancellation doesn't
+  // reliably remove the page's audio (and never the browser's own voice) from it, and
+  // the assistant would hear, and answer, itself. The visitor interrupts with a button.
   const AUDIO_TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
   const TICK_MS = 50;
   /** Talking this long starts an utterance; this much silence ends it. */
@@ -447,8 +455,8 @@
   const MAX_UTTERANCE_MS = 45000;
   /** Without speech, the recording restarts so it never grows. */
   const IDLE_RESTART_MS = 8000;
-  /** Talking over the reply this long interrupts it. */
-  const BARGE_IN_MS = 300;
+  /** After a reply, the room's echo of it dies down before listening again. */
+  const ECHO_TAIL_MS = 600;
   /** A dip this short (between syllables) doesn't count as the visitor stopping. */
   const DIP_MS = 200;
 
@@ -529,6 +537,7 @@
   function setCallState(key) {
     voice.state = key;
     callState.textContent = t(key);
+    interruptButton.hidden = key !== 'speaking';
   }
 
   function onVoiceEvent({ event, data }) {
@@ -547,7 +556,7 @@
       voice.replyId = data.message && data.message.id;
       if (!data.message) return afterReply();
       setCallState('speaking');
-      record();
+      stopRecording();
       if (data.speech === 'browser') {
         voice.audioDone = true;
         voice.queue.push({ text: data.message.content });
@@ -655,7 +664,27 @@
   function afterReply() {
     if (voice.handedOff) return endCall('callHandedOff');
     setCallState('listening');
-    record();
+    const call = voice;
+    setTimeout(() => {
+      if (voice === call && call.state === 'listening' && !call.recording) record();
+    }, ECHO_TAIL_MS);
+  }
+
+  /** The visitor stops the reply (the Interrupt button) and talks. */
+  function interrupt() {
+    if (!voice || voice.state !== 'speaking') return;
+    stopPlayback();
+    voice.interrupted = voice.replyId;
+    voice.ws.send(JSON.stringify({ event: 'interrupt' }));
+    afterReply();
+  }
+
+  /** Drops the recording in progress, unsent. */
+  function stopRecording() {
+    if (!voice.recording) return;
+    voice.recording.recorder.stop();
+    voice.recording = null;
+    voice.talking = false;
   }
 
   function stopPlayback() {
@@ -688,30 +717,19 @@
   /** Every tick: the microphone level decides when the visitor starts and stops talking. */
   function listen() {
     if (!voice || voice.muted || !voice.recording) return;
+    // Only while it's the visitor's turn: never while a reply plays (see above).
+    if (voice.state !== 'listening' && voice.state !== 'notHeard') return;
     voice.analyser.getFloatTimeDomainData(voice.samples);
     let sum = 0;
     for (let i = 0; i < voice.samples.length; i++) sum += voice.samples[i] * voice.samples[i];
     const rms = Math.sqrt(sum / voice.samples.length);
     level.style.transform = 'scale(' + Math.min(2.2, 1 + rms * 25).toFixed(2) + ')';
-    const threshold = Math.max(0.015, voice.floor * 3) * (voice.state === 'speaking' ? 1.5 : 1);
-    const loud = rms > threshold;
+    const loud = rms > Math.max(0.015, voice.floor * 3);
     // The noise floor follows the room while nobody talks.
     if (!loud && !voice.talking) voice.floor = voice.floor * 0.95 + rms * 0.05;
     voice.quiet = loud ? 0 : voice.quiet + TICK_MS;
     voice.loud = loud ? voice.loud + TICK_MS : voice.quiet >= DIP_MS ? 0 : voice.loud;
     const recording = voice.recording;
-    if (voice.state === 'speaking') {
-      if (voice.loud < BARGE_IN_MS) return;
-      // The visitor talks over the reply: stop it and listen.
-      stopPlayback();
-      voice.interrupted = voice.replyId;
-      voice.ws.send(JSON.stringify({ event: 'interrupt' }));
-      setCallState('listening');
-      voice.talking = true;
-      recording.speechAt = Date.now() - voice.loud;
-      return;
-    }
-    if (voice.state !== 'listening' && voice.state !== 'notHeard') return;
     if (!voice.talking && voice.loud >= SPEECH_MS) {
       voice.talking = true;
       recording.speechAt = Date.now() - voice.loud;
@@ -772,6 +790,7 @@
   });
   callButton.addEventListener('click', startCall);
   $('.hangup').addEventListener('click', () => endCall('callEnded'));
+  interruptButton.addEventListener('click', interrupt);
   muteButton.addEventListener('click', () => {
     if (!voice) return;
     voice.muted = !voice.muted;

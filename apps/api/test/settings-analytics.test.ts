@@ -179,9 +179,5 @@ describe('Analytics and AI Activity (integration — needs PostgreSQL)', () => {
     expect(body.period.conversations).toBeGreaterThanOrEqual(1);
     // The run recorded by the previous test counts today.
     expect(body.daily.at(-1)).toMatchObject({ aiRuns: 1, totalTokens: 300 });
-    // Billing: tokens per provider; this dealership has no key of its own.
-    expect(body.usageByProvider).toEqual([
-      { provider: 'openai', runs: 1, totalTokens: 300, dealershipKey: false },
-    ]);
   });
 });

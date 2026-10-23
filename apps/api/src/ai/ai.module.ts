@@ -9,9 +9,8 @@ import {
   ToolUnavailableError,
 } from '@dealership/ai';
 import { DealershipProviderError } from '@dealership/integrations';
-import { secretBoxFromEnv, type ApiEnv } from '@dealership/config/node';
+import { aiConfigFromEnv, type ApiEnv } from '@dealership/config/node';
 import type { AIModelSettings } from '@dealership/types';
-import type { AIProviderKeys } from '@dealership/ai';
 import type { BaseCheckpointSaver } from '@langchain/langgraph';
 import { API_ENV } from '../config/api-env.js';
 import { createAIRunRecorder, createToolCallRecorder } from '@dealership/database';
@@ -26,19 +25,13 @@ import { KnowledgeModule } from '../knowledge/knowledge.module.js';
 import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { ServiceModule } from '../service/service.module.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { checkAIKey } from './ai-key-check.js';
-import { AIKeysController } from './ai-keys.controller.js';
-import { AIKeysService } from './ai-keys.service.js';
-import { AISettingsController } from './ai-settings.controller.js';
-import { AISettingsService } from './ai-settings.service.js';
 import {
-  AI_KEY_VERIFIER,
+  AI_CONFIG,
   AI_RUN_RECORDER,
   CHAT_MODEL_FACTORY,
   CHECKPOINTER,
   MODEL_BREAKER,
   ORCHESTRATOR,
-  SECRET_BOX,
   TOOL_EXECUTOR,
 } from './ai.tokens.js';
 import { AppointmentToolsService } from './appointment-tools.service.js';
@@ -46,7 +39,7 @@ import { SalesToolsService } from './sales-tools.service.js';
 import { ServiceToolsService } from './service-tools.service.js';
 import { ApiToolServices } from './tool-services.js';
 
-/** AI runtime shared by the agents: model settings, tools, run recording, checkpoints and the orchestrator. */
+/** AI runtime shared by the agents: models (from the environment), tools, run recording, checkpoints and the orchestrator. */
 @Module({
   imports: [
     DealershipsModule,
@@ -60,22 +53,17 @@ import { ApiToolServices } from './tool-services.js';
     AppointmentsModule,
     ServiceModule,
   ],
-  controllers: [AISettingsController, AIKeysController],
   providers: [
-    AISettingsService,
-    AIKeysService,
     {
-      provide: SECRET_BOX,
+      provide: AI_CONFIG,
       inject: [API_ENV],
       useFactory: (env: ApiEnv) => {
-        const box = secretBoxFromEnv(env);
-        if (box) return box;
-        if (env.NODE_ENV === 'production')
-          new Logger('Secrets').warn('SECRETS_MASTER_KEYS is not set; dealership API keys are off');
-        return null;
+        const config = aiConfigFromEnv(env);
+        if (!config.apiKey && env.NODE_ENV === 'production')
+          new Logger('AI').warn('GROQ_API_KEY is not set; conversations go to staff');
+        return config;
       },
     },
-    { provide: AI_KEY_VERIFIER, useValue: checkAIKey },
     {
       provide: AI_RUN_RECORDER,
       inject: [PrismaService],
@@ -115,13 +103,12 @@ import { ApiToolServices } from './tool-services.js';
     },
     {
       provide: CHAT_MODEL_FACTORY,
-      useValue: (model: AIModelSettings, keys: AIProviderKeys) => createChatModel(model, keys),
+      useValue: (model: AIModelSettings, apiKey?: string) => createChatModel(model, apiKey),
     },
     { provide: MODEL_BREAKER, useFactory: () => new ModelCircuitBreaker() },
   ],
   exports: [
-    AISettingsService,
-    AIKeysService,
+    AI_CONFIG,
     AI_RUN_RECORDER,
     TOOL_EXECUTOR,
     ORCHESTRATOR,

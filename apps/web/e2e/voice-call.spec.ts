@@ -8,7 +8,7 @@ import { join } from 'node:path';
  * microphone plays a recording (silence, then "speech", then silence, looping), and
  * the voice socket is stood in for, so the test needs no speech provider. What runs
  * for real is the widget: detecting speech, recording it, sending it, playing the
- * reply, and stopping it when the visitor talks over it.
+ * reply, and never listening while it plays (its own voice would come back).
  */
 
 const RATE = 16_000;
@@ -160,21 +160,31 @@ test.describe('voice call from the widget', () => {
     expect(received).toContain('hangup');
   });
 
-  test('talking over a long reply interrupts it', async ({ page }) => {
+  test('it never listens to itself: sound during a reply is ignored; Interrupt stops it', async ({
+    page,
+  }) => {
     let received: string[] = [];
     await page.routeWebSocket(/\/chat\/voice$/, (ws) => {
-      // Longer than the visitor's silence: they talk again while it plays.
+      // Longer than the visitor's silence: the microphone picks up sound while it plays,
+      // as it would the speakers' echo.
       received = fakeVoiceServer(ws, { seconds: 8 });
     });
     await page.goto('/en/chat-demo');
     await page.getByRole('button', { name: 'Contact us' }).click();
     await page.getByRole('button', { name: 'Talk to our assistant' }).click();
     const dialog = page.getByRole('dialog', { name: 'Chat with us' });
-    await expect(dialog.getByText('Speaking… (talk to interrupt)')).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect.poll(() => received.includes('interrupt'), { timeout: 15_000 }).toBe(true);
-    // What they said over the reply is sent as the next utterance.
+    await expect(dialog.getByText('Speaking…')).toBeVisible({ timeout: 15_000 });
+    // The loop's next "speech" plays during the reply: nothing is sent, nothing stops.
+    await page.waitForTimeout(6_000);
+    expect(received.filter((r) => r.startsWith('audio:'))).toHaveLength(1);
+    expect(received).not.toContain('interrupt');
+    await expect(dialog.getByText('Speaking…')).toBeVisible();
+
+    await dialog.getByRole('button', { name: 'Interrupt' }).click();
+    await expect(dialog.getByText('Listening… go ahead.')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Interrupt' })).toBeHidden();
+    expect(received).toContain('interrupt');
+    // Then the visitor is heard again.
     await expect
       .poll(() => received.filter((r) => r.startsWith('audio:')).length, { timeout: 15_000 })
       .toBe(2);

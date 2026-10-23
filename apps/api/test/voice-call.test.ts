@@ -4,10 +4,10 @@ import { HumanMessage } from '@langchain/core/messages';
 import { MemorySaver } from '@langchain/langgraph';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
-import { AIKeysService } from '../src/ai/ai-keys.service.js';
-import { CHAT_MODEL_FACTORY, CHECKPOINTER } from '../src/ai/ai.tokens.js';
+import { aiConfigFromEnv, apiEnvSchema, parseEnv, type AIConfig } from '@dealership/config/node';
+import { AI_CONFIG, CHAT_MODEL_FACTORY, CHECKPOINTER } from '../src/ai/ai.tokens.js';
 import { CHAT_LIMITS, DEFAULT_CHAT_LIMITS } from '../src/chat/chat.tokens.js';
 import { SPEECH_ENGINE, type SpeechEngine } from '../src/chat/voice.js';
 import { createTestApp } from './app.js';
@@ -53,7 +53,8 @@ const speech: SpeechEngine = {
 
 let app: INestApplication;
 let baseWs = '';
-let keys: AIKeysService;
+/** The platform's Groq key: calls can be answered. */
+const ai: AIConfig = { apiKey: 'gsk-test', models: aiConfigFromEnv(parseEnv(apiEnvSchema)).models };
 
 async function startChat(locale: Locale = 'en') {
   const { body } = await request(app.getHttpServer())
@@ -95,6 +96,8 @@ beforeAll(async () => {
     builder
       .overrideProvider(CHAT_MODEL_FACTORY)
       .useValue(() => model)
+      .overrideProvider(AI_CONFIG)
+      .useValue(ai)
       .overrideProvider(SPEECH_ENGINE)
       .useValue(speech)
       .overrideProvider(CHECKPOINTER)
@@ -102,9 +105,6 @@ beforeAll(async () => {
       .overrideProvider(CHAT_LIMITS)
       .useValue({ ...DEFAULT_CHAT_LIMITS, keyPrefix: `test-${runId}:ratelimit` }),
   );
-  // The dealership has a Groq key: calls can be answered.
-  keys = app.get(AIKeysService);
-  vi.spyOn(keys, 'keysFor').mockResolvedValue({ groq: 'gsk-test' });
   await app.listen(0);
   baseWs = (await app.getUrl()).replace('http', 'ws').replace('[::1]', 'localhost');
 });
@@ -159,6 +159,30 @@ describe('voice calls from the widget (integration — needs PostgreSQL and Redi
     expect(messages.map((m) => m.role)).toEqual(['USER', 'ASSISTANT']);
     phone.emit('hangup');
     expect(await phone.closed).toBe(1000);
+  });
+
+  it("doesn't answer its own voice coming back through the microphone", async () => {
+    const chat = await startChat();
+    const phone = await call(chat.sessionToken);
+    await phone.until((e) => e.event === 'ready');
+    phone.say('Hi, I need a car');
+    await phone.until((e) => e.event === 'audio.end');
+    // The speakers' sound picked up by the microphone: the reply, as heard.
+    phone.say('Happy to help. What are you looking for? We have lots of choice.');
+    expect(await phone.until((e) => e.event === 'nothing-heard')).toBeDefined();
+    const roles = async () =>
+      (
+        await prisma.message.findMany({
+          where: { conversationId: chat.conversationId },
+          orderBy: { createdAt: 'asc' },
+        })
+      ).map((m) => m.role);
+    expect(await roles()).toEqual(['USER', 'ASSISTANT']);
+    // The customer's own answer, even reusing the reply's words, is heard.
+    phone.say('I am looking for lots of choice in SUVs');
+    await phone.until((e) => e.event === 'heard' && e.data.content.includes('SUVs'));
+    expect(await roles()).toEqual(['USER', 'ASSISTANT', 'USER']);
+    phone.ws.close();
   });
 
   it('keeps listening when nothing was said, without storing anything', async () => {
@@ -239,12 +263,13 @@ describe('voice calls from the widget (integration — needs PostgreSQL and Redi
     });
     wrongType.ws.close();
 
-    vi.mocked(keys.keysFor).mockResolvedValueOnce({ anthropic: 'sk-ant' });
+    ai.apiKey = undefined;
     const noKey = await call(chat.sessionToken);
     expect(await noKey.until((e) => e.event === 'error')).toMatchObject({
       data: { code: 'VOICE_UNAVAILABLE' },
     });
     expect(await noKey.closed).toBe(4403);
+    ai.apiKey = 'gsk-test';
 
     // Audio before signing in is refused.
     const early = new WebSocket(`${baseWs}/chat/voice`);

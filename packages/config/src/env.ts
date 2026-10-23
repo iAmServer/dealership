@@ -1,10 +1,16 @@
+import type { AgentName, ResolvedAIModels } from '@dealership/types';
 import { z } from 'zod';
+import { AI_MODEL_IDS, DEFAULT_AI_SETTINGS, MODEL_AGENTS } from './ai.js';
 import { resolveFromRepoRoot } from './paths.js';
 
 const optional = z
   .string()
   .optional()
   .transform((value) => value?.trim() || undefined);
+
+/** An empty value counts as unset, so a default applies. */
+const blank = (value: unknown) => (typeof value === 'string' && value.trim()) || undefined;
+const optionalModel = z.preprocess(blank, z.enum(AI_MODEL_IDS).optional());
 
 /** Knowledge base settings, shared by the API (uploads, deletes, search) and the worker (indexing). */
 const knowledgeEnv = {
@@ -23,27 +29,46 @@ const knowledgeEnv = {
     (value) => (typeof value === 'string' && value.trim()) || undefined,
     z.enum(['openai', 'pinecone']).optional(),
   ),
-  /** Chat providers a dealership can pick (OPENAI_API_KEY above also serves chat). Each is optional. */
-  ANTHROPIC_API_KEY: optional,
-  GROQ_API_KEY: optional,
-  GOOGLE_API_KEY: optional,
-  MISTRAL_API_KEY: optional,
 };
 
-/** Dealerships' own AI keys (Stage 8.6): the API stores them, the API and worker read them. */
-const aiKeyEnv = {
+/**
+ * The assistant's models (ADR-0010): Groq is the only chat provider, and the
+ * platform sets the models for every dealership. Shared by the API (chat, voice)
+ * and the worker (follow-up drafts).
+ */
+const aiEnv = {
+  /** Without it the assistant can't answer and conversations go to staff. Also serves voice calls. */
+  GROQ_API_KEY: optional,
+  /** Every agent's model in `single` mode; in `multi` mode, the model of agents without their own. */
+  AI_MODEL: z.preprocess(blank, z.enum(AI_MODEL_IDS).default(DEFAULT_AI_SETTINGS.model)),
+  /** `single`: AI_MODEL for every agent. `multi`: each agent's AI_MODEL_<AGENT> when set. */
+  AI_MODEL_MODE: z.preprocess(blank, z.enum(['single', 'multi']).default('single')),
+  AI_MODEL_ORCHESTRATOR: optionalModel,
+  AI_MODEL_SALES: optionalModel,
+  AI_MODEL_SERVICE: optionalModel,
+  AI_MODEL_RECEPTION: optionalModel,
+  AI_MODEL_FOLLOW_UP: optionalModel,
+  /** Answers when the chosen model is rate-limited, down or times out (Stage 8.5). */
+  AI_BACKUP_MODEL: optionalModel,
+  AI_TEMPERATURE: z.preprocess(
+    blank,
+    z.coerce.number().min(0).max(1).default(DEFAULT_AI_SETTINGS.temperature),
+  ),
+  AI_MAX_OUTPUT_TOKENS: z.preprocess(
+    blank,
+    z.coerce.number().int().min(50).max(4000).default(DEFAULT_AI_SETTINGS.maxOutputTokens),
+  ),
+};
+
+/** Secrets at rest (ADR-0008): integration credentials are sealed with these. */
+const secretsEnv = {
   /**
-   * Master keys for secrets at rest (ADR-0008): `id:<32 bytes base64>`, comma-separated.
-   * Without them dealerships can't save their own AI keys. Old keys stay until rotated out.
+   * Master keys: `id:<32 bytes base64>`, comma-separated. Without them integration
+   * credentials can't be saved. Old keys stay until rotated out.
    */
   SECRETS_MASTER_KEYS: optional,
   /** The master key new secrets are sealed with; defaults to the first one. */
   SECRETS_ACTIVE_KEY_ID: optional,
-  /** Whether a dealership without its own key for a provider may use the platform's. */
-  ALLOW_PLATFORM_AI_KEYS: z
-    .enum(['true', 'false'])
-    .default('true')
-    .transform((value) => value === 'true'),
 };
 
 /** SMS (Stage 9.1): Twilio when both are set, otherwise the mock provider (nothing is sent). */
@@ -61,7 +86,8 @@ export const workerEnvSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   ...knowledgeEnv,
-  ...aiKeyEnv,
+  ...aiEnv,
+  ...secretsEnv,
   ...notificationEnv,
   /** Pause between page loads of one crawl. */
   CRAWLER_DELAY_MS: z.coerce.number().int().min(0).default(1000),
@@ -82,7 +108,8 @@ export const apiEnvSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   ...knowledgeEnv,
-  ...aiKeyEnv,
+  ...aiEnv,
+  ...secretsEnv,
   ...notificationEnv,
   /** The API's public base URL, e.g. `https://api.example.com`: Twilio signs inbound webhooks with it. */
   PUBLIC_API_URL: optional,
@@ -93,6 +120,38 @@ export const apiEnvSchema = z.object({
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
+
+export type AIEnv = Pick<ApiEnv, keyof typeof aiEnv>;
+
+/** What runs the assistant: the Groq key (none: AI replies are unavailable) and the models. */
+export interface AIConfig {
+  apiKey?: string;
+  models: ResolvedAIModels;
+}
+
+/**
+ * The models every dealership's assistant uses. In `single` mode every agent runs
+ * AI_MODEL; in `multi` mode an agent with its own AI_MODEL_<AGENT> runs that one.
+ * Creativity and reply length are the same for all, and the backup too.
+ */
+export function aiConfigFromEnv(env: AIEnv): AIConfig {
+  const settings = (model: string) => ({
+    model,
+    temperature: env.AI_TEMPERATURE,
+    maxOutputTokens: env.AI_MAX_OUTPUT_TOKENS,
+  });
+  const agentModel = (agent: AgentName) =>
+    (env.AI_MODEL_MODE === 'multi' && env[`AI_MODEL_${agent}`]) || env.AI_MODEL;
+  return {
+    apiKey: env.GROQ_API_KEY,
+    models: {
+      agents: Object.fromEntries(
+        MODEL_AGENTS.map((agent) => [agent, settings(agentModel(agent))]),
+      ) as ResolvedAIModels['agents'],
+      backup: env.AI_BACKUP_MODEL ? settings(env.AI_BACKUP_MODEL) : null,
+    },
+  };
+}
 
 /**
  * Validates environment variables against a schema and fails fast with a

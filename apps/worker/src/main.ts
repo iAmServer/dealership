@@ -80,7 +80,7 @@ async function main(): Promise<void> {
     })),
   );
   workers.push(
-    ...(await startFollowUpWorkers(prisma, redis, { draft: createFollowUpDrafter(prisma, env) })),
+    ...(await startFollowUpWorkers(prisma, redis, { draft: createFollowUpDrafter(env) })),
   );
   console.log(`[worker] connected to Redis; processing ${workers.map((w) => w.name).join(', ')}`);
 

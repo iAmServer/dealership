@@ -1,4 +1,4 @@
-import type { AgentName, AIProvider } from './agent.js';
+import type { AgentName } from './agent.js';
 
 /** One dealership's activity on one local day (SPEC §32). */
 export interface DailyMetrics {
@@ -11,7 +11,7 @@ export interface DailyMetrics {
   totalTokens: number;
   avgLatencyMs?: number;
   guardrailBlocks: number;
-  /** Model calls answered by the backup provider (Stage 8.5). */
+  /** Model calls answered by the backup model (Stage 8.5). */
   modelFallbacks: number;
   leadsCreated: number;
   leadsByAssistant: number;
@@ -31,16 +31,6 @@ export interface AnalyticsOverview {
   /** Sums over `days` (today included), and the per-day rows, oldest first. */
   period: Omit<DailyMetrics, 'date'> & { days: number };
   daily: DailyMetrics[];
-  /** Tokens per provider over the period, for billing (Stage 8.6). */
-  usageByProvider: ProviderUsage[];
-}
-
-export interface ProviderUsage {
-  provider: AIProvider;
-  runs: number;
-  totalTokens: number;
-  /** The dealership has its own key for this provider now, so usage is billed to it. */
-  dealershipKey: boolean;
 }
 
 export type AIRunStatus = 'RUNNING' | 'SUCCEEDED' | 'FAILED';

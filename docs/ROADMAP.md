@@ -524,12 +524,13 @@ stage may only prepare: no client is written against guessed endpoints.
 - The widget's Call button starts a voice call with the assistant in the browser, instead of dialing a
   phone number (the number setting is removed). Calling can only be offered with a Groq or OpenAI key.
 - The browser detects turns, sends each utterance over `/chat/voice`, plays the reply sentence by sentence,
-  and lets the visitor interrupt it. The server transcribes it (Whisper), answers it as a spoken turn of the
-  same conversation (guardrails, handoff, history), and speaks it: Groq Orpheus in English, OpenAI in
-  French, otherwise the browser's voice.
+  and never listens while it plays, so the assistant can't hear itself (an Interrupt button stops it).
+  The server transcribes each utterance (Whisper), ignores echoes of its recent replies, answers it as a
+  spoken turn of the same conversation (guardrails, handoff, history), and speaks the reply: Groq Orpheus
+  in English, OpenAI in French, otherwise the browser's voice.
 - ADR-0009. Tests: speech services with a fake provider, the voice gateway end to end with fake speech
-  (hearing, speaking, browser fallback, voice failure, interruption, refusals), and a Playwright call with a
-  fake microphone.
+  (hearing, speaking, browser fallback, voice failure, interruption, echoes, refusals), and a Playwright
+  call with a fake microphone.
 
 ---
 

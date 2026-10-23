@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apiEnvSchema, parseEnv, workerEnvSchema } from './env.js';
+import { aiConfigFromEnv, apiEnvSchema, parseEnv, workerEnvSchema } from './env.js';
 
 describe('parseEnv', () => {
   const db = 'postgresql://user:pass@localhost:5432/db';
@@ -63,5 +63,57 @@ describe('parseEnv', () => {
       parseEnv(apiEnvSchema, { ...valid, DATABASE_URL: 'mysql://localhost/db' }),
     ).toThrow(/DATABASE_URL/);
     expect(() => parseEnv(apiEnvSchema, { ...valid, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
+  });
+
+  describe('AI models', () => {
+    const base = { DATABASE_URL: db, REDIS_URL: 'redis://localhost:6379' };
+
+    it('defaults to one Groq model for every agent, with no backup', () => {
+      const env = parseEnv(workerEnvSchema, { ...base, AI_MODEL: '', AI_TEMPERATURE: '' });
+      const { apiKey, models } = aiConfigFromEnv(env);
+      expect(apiKey).toBeUndefined();
+      expect(models.backup).toBeNull();
+      for (const settings of Object.values(models.agents))
+        expect(settings).toEqual({
+          model: 'openai/gpt-oss-120b',
+          temperature: 0.2,
+          maxOutputTokens: 800,
+        });
+    });
+
+    it('uses per-agent models only in multi mode', () => {
+      const vars = {
+        ...base,
+        GROQ_API_KEY: 'gsk-test',
+        AI_MODEL_SALES: 'openai/gpt-oss-20b',
+        AI_BACKUP_MODEL: 'openai/gpt-oss-20b',
+        AI_TEMPERATURE: '0.5',
+      };
+      const single = aiConfigFromEnv(parseEnv(workerEnvSchema, vars));
+      expect(single.apiKey).toBe('gsk-test');
+      expect(single.models.agents.SALES.model).toBe('openai/gpt-oss-120b');
+      expect(single.models.backup).toEqual({
+        model: 'openai/gpt-oss-20b',
+        temperature: 0.5,
+        maxOutputTokens: 800,
+      });
+
+      const multi = aiConfigFromEnv(parseEnv(workerEnvSchema, { ...vars, AI_MODEL_MODE: 'multi' }));
+      expect(multi.models.agents.SALES).toMatchObject({
+        model: 'openai/gpt-oss-20b',
+        temperature: 0.5,
+      });
+      expect(multi.models.agents.SERVICE.model).toBe('openai/gpt-oss-120b');
+    });
+
+    it('rejects a model outside the catalog and an unknown mode', () => {
+      expect(() => parseEnv(workerEnvSchema, { ...base, AI_MODEL: 'gpt-4o' })).toThrow(/AI_MODEL/);
+      expect(() => parseEnv(workerEnvSchema, { ...base, AI_MODEL_MODE: 'many' })).toThrow(
+        /AI_MODEL_MODE/,
+      );
+      expect(() => parseEnv(workerEnvSchema, { ...base, AI_TEMPERATURE: '2' })).toThrow(
+        /AI_TEMPERATURE/,
+      );
+    });
   });
 });

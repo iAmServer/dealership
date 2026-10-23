@@ -46,7 +46,7 @@ pnpm dev                  # web, api and worker together
 
 **Pinecone (optional locally):** create the index yourself in the Pinecone console with _Custom settings_:
 Dense, metric cosine, and dimension **1536** for OpenAI embeddings or **1024** for Pinecone's own
-(`EMBEDDINGS_PROVIDER=pinecone`, no OpenAI key needed, e.g. when testing with Groq only). Its name goes in
+(`EMBEDDINGS_PROVIDER=pinecone`, no OpenAI key needed). Its name goes in
 `PINECONE_INDEX`.
 
 Uploaded knowledge files and, without Pinecone keys, local vectors are stored under `FILE_STORAGE_DIR`
@@ -55,8 +55,9 @@ install it once with `pnpm --filter @dealership/worker exec playwright-core inst
 
 Then open http://localhost:3000 and sign in with one of the [demo logins](#demo-data). You'll be redirected to `/en` or `/fr` based on your browser language.
 
-To try the customer web chat, open http://localhost:3000/en/chat-demo (or `/fr/chat-demo`). Without AI provider keys
-the assistant replies with a fixed message and hands the conversation to staff.
+To try the customer web chat, open http://localhost:3000/en/chat-demo (or `/fr/chat-demo`). The assistant runs on Groq with the
+models set in `.env` (`GROQ_API_KEY`, `AI_MODEL`, `AI_MODEL_MODE`; see `.env.example` and ADR-0010). Without
+`GROQ_API_KEY` the assistant replies with a fixed message and hands the conversation to staff.
 
 | Command                             | What it does                                                                                                    |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |

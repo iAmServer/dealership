@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AINotConfiguredError } from '../models/chat-model.js';
-import { canSpeak, speakableText, speechPieces, synthesize, transcribe } from './speech.js';
+import { canSpeak, isEcho, speakableText, speechPieces, synthesize, transcribe } from './speech.js';
 
 interface Sent {
   url: string;
@@ -23,7 +23,7 @@ const json = (value: unknown) => new Response(JSON.stringify(value), { status: 2
 const audio = (bytes: number[]) => new Response(new Uint8Array(bytes), { status: 200 });
 
 describe('speech to text', () => {
-  it('uses Groq Whisper with the dealership key, and drops what Whisper marks as noise', async () => {
+  it('uses Groq Whisper with the platform key, and drops what Whisper marks as noise', async () => {
     const { sent, fetcher } = fakeFetch(() =>
       json({
         language: 'french',
@@ -34,7 +34,7 @@ describe('speech to text', () => {
         ],
       }),
     );
-    const result = await transcribe(new Uint8Array([1, 2]), 'audio/webm', { groq: 'gk' }, fetcher);
+    const result = await transcribe(new Uint8Array([1, 2]), 'audio/webm', 'gk', fetcher);
     expect(result).toEqual({ text: 'Je cherche un VUS pas cher.', locale: 'fr-CA' });
     expect(sent[0]!.url).toBe('https://api.groq.com/openai/v1/audio/transcriptions');
     expect(sent[0]!.auth).toBe('Bearer gk');
@@ -43,22 +43,17 @@ describe('speech to text', () => {
     expect((form.get('file') as File).name).toBe('speech.webm');
   });
 
-  it('falls back to OpenAI, and needs one of the two keys', async () => {
-    const { sent, fetcher } = fakeFetch(() => json({ text: ' Hello ', language: 'english' }));
-    expect(await transcribe(new Uint8Array([1]), 'audio/ogg', { openai: 'ok' }, fetcher)).toEqual({
-      text: 'Hello',
-      locale: 'en',
-    });
-    expect(sent[0]!.url).toBe('https://api.openai.com/v1/audio/transcriptions');
+  it('needs the Groq key', async () => {
+    const { fetcher } = fakeFetch(() => json({ text: 'Hello' }));
     await expect(
-      transcribe(new Uint8Array([1]), 'audio/webm', { anthropic: 'x' }, fetcher),
+      transcribe(new Uint8Array([1]), 'audio/webm', undefined, fetcher),
     ).rejects.toBeInstanceOf(AINotConfiguredError);
   });
 
   it('fails on an HTTP error, without the key in the message', async () => {
     const { fetcher } = fakeFetch(() => new Response('nope', { status: 401 }));
     await expect(
-      transcribe(new Uint8Array([1]), 'audio/webm', { groq: 'secret-key' }, fetcher),
+      transcribe(new Uint8Array([1]), 'audio/webm', 'secret-key', fetcher),
     ).rejects.toThrow(/^groq \/audio\/transcriptions failed with HTTP 401$/);
   });
 });
@@ -96,12 +91,7 @@ describe('text to speech', () => {
   it('speaks English with Groq Orpheus, one WAV per sentence', async () => {
     const { sent, fetcher } = fakeFetch(() => audio([1, 2, 3]));
     const pieces = [];
-    for await (const piece of synthesize(
-      'Hi there. How can I help?',
-      'en',
-      { groq: 'gk' },
-      fetcher,
-    ))
+    for await (const piece of synthesize('Hi there. How can I help?', 'en', 'gk', fetcher))
       pieces.push(piece);
     expect(pieces.map((p) => [p.text, p.mimeType, [...p.audio]])).toEqual([
       ['Hi there.', 'audio/wav', [1, 2, 3]],
@@ -113,31 +103,38 @@ describe('text to speech', () => {
     });
   });
 
-  it('switches to OpenAI when Groq fails, and stays on it', async () => {
-    const { sent, fetcher } = fakeFetch((url) =>
-      url.includes('groq') ? new Response('terms not accepted', { status: 400 }) : audio([9]),
+  it('speaks English only: in French the browser reads the reply', async () => {
+    expect(canSpeak('en', 'gk')).toBe(true);
+    expect(canSpeak('en', undefined)).toBe(false);
+    expect(canSpeak('fr-CA', 'gk')).toBe(false);
+    const { fetcher } = fakeFetch(() => audio([5]));
+    await expect(synthesize('Bonjour.', 'fr-CA', 'gk', fetcher).next()).rejects.toBeInstanceOf(
+      AINotConfiguredError,
     );
-    const pieces = [];
-    for await (const piece of synthesize('One. Two.', 'en', { groq: 'gk', openai: 'ok' }, fetcher))
-      pieces.push(piece);
-    expect(pieces.map((p) => p.mimeType)).toEqual(['audio/mpeg', 'audio/mpeg']);
-    expect(sent.map((s) => new URL(s.url).host)).toEqual([
-      'api.groq.com',
-      'api.openai.com',
-      'api.openai.com',
-    ]);
+  });
+});
+
+describe('echo of the assistant', () => {
+  const spoken = [
+    'Happy to help! The 2026 Kicks SV is $151 biweekly. Would you like to book a test drive?',
+  ];
+
+  it('recognizes the reply coming back through the microphone, even partly or misheard', () => {
+    expect(isEcho('The 2026 Kicks SV is $151 biweekly. Would you like to book', spoken)).toBe(true);
+    expect(isEcho('would you like to book a test drive', spoken)).toBe(true);
+    expect(isEcho('Happy to help, the 2026 kicks SV is 151 biweekly', spoken)).toBe(true);
   });
 
-  it('speaks French only with OpenAI: with Groq alone, the browser reads it', async () => {
-    expect(canSpeak('fr-CA', { groq: 'gk' })).toBe(false);
-    expect(canSpeak('fr-CA', { openai: 'ok' })).toBe(true);
-    expect(canSpeak('en', { groq: 'gk' })).toBe(true);
-    const { sent, fetcher } = fakeFetch(() => audio([5]));
-    for await (const piece of synthesize('Bonjour.', 'fr-CA', { openai: 'ok' }, fetcher))
-      expect(piece.mimeType).toBe('audio/mpeg');
-    expect(sent[0]!.body).toMatchObject({ model: 'gpt-4o-mini-tts', input: 'Bonjour.' });
-    await expect(
-      synthesize('Bonjour.', 'fr-CA', { groq: 'gk' }, fetcher).next(),
-    ).rejects.toBeInstanceOf(AINotConfiguredError);
+  it("doesn't take the customer's own words for an echo", () => {
+    expect(isEcho('Yes, book a test drive for Saturday morning please', spoken)).toBe(false);
+    expect(isEcho('the 2026 Kicks?', spoken)).toBe(false);
+    expect(isEcho('Is that the lowest price you can do on it?', spoken)).toBe(false);
+    expect(isEcho('Yes please', spoken)).toBe(false);
+    expect(isEcho('I would like to book a test drive', spoken)).toBe(false);
+    // An answer that borrows the question's words.
+    expect(
+      isEcho('Je veux réserver un essai routier.', ['Voulez-vous réserver un essai routier?']),
+    ).toBe(false);
+    expect(isEcho('would you like to book a test drive', [])).toBe(false);
   });
 });
