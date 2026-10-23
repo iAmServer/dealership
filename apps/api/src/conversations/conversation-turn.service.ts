@@ -3,7 +3,7 @@ import {
   AINotConfiguredError,
   FallbackChatModel,
   fixedMessage,
-  type AIProviderKeys,
+  modelRef,
   type ModelCircuitBreaker,
   promptRef,
   getPrompt,
@@ -14,6 +14,7 @@ import {
   type ToolExecutor,
 } from '@dealership/ai';
 import { resolveDealRules } from '@dealership/config';
+import type { AIConfig } from '@dealership/config/node';
 import type { Prisma } from '@dealership/database';
 import type {
   AIModelSettings,
@@ -25,12 +26,10 @@ import type {
   HandoffSummary,
   Locale,
   ModelFallback,
-  ResolvedAIModels,
 } from '@dealership/types';
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import { AIKeysService } from '../ai/ai-keys.service.js';
-import { AISettingsService } from '../ai/ai-settings.service.js';
 import {
+  AI_CONFIG,
   AI_RUN_RECORDER,
   CHAT_MODEL_FACTORY,
   MODEL_BREAKER,
@@ -52,14 +51,7 @@ export interface TurnOptions {
   spoken?: boolean;
 }
 
-type ChatModelFactory = (settings: AIModelSettings, keys: AIProviderKeys) => BaseChatModel;
-
-/** What a turn's models are built from; the keys are decrypted for this turn only. */
-interface TurnModels {
-  dealershipId: string;
-  models: ResolvedAIModels;
-  keys: AIProviderKeys;
-}
+type ChatModelFactory = (settings: AIModelSettings, apiKey?: string) => BaseChatModel;
 
 const asLocale = (value: string | null | undefined): Locale => (value === 'fr-CA' ? 'fr-CA' : 'en');
 const AGENT_FOR_INTENT: Record<string, AgentName> = {
@@ -69,7 +61,6 @@ const AGENT_FOR_INTENT: Record<string, AgentName> = {
 };
 const agentFor = (intent: string | null | undefined): AgentName =>
   AGENT_FOR_INTENT[intent ?? ''] ?? 'ORCHESTRATOR';
-const modelRef = (settings: AIModelSettings) => `${settings.provider}:${settings.model}`;
 const json = (value: unknown) => value as Prisma.InputJsonValue;
 const orThrow = <T>(value: T | AINotConfiguredError): T => {
   if (value instanceof AINotConfiguredError) throw value;
@@ -87,8 +78,7 @@ export class ConversationTurnService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly settings: AISettingsService,
-    private readonly keys: AIKeysService,
+    @Inject(AI_CONFIG) private readonly ai: AIConfig,
     @Inject(ORCHESTRATOR) private readonly orchestrator: Orchestrator,
     @Inject(TOOL_EXECUTOR) private readonly executor: ToolExecutor,
     @Inject(AI_RUN_RECORDER) private readonly recorder: AIRunRecorder,
@@ -159,18 +149,12 @@ export class ConversationTurnService {
     const staffLocale = asLocale(
       conversation.assignedUser?.locale ?? conversation.dealership.defaultLocale,
     );
-    const turn: TurnModels = {
-      dealershipId,
-      models: await this.settings.resolveModels(dealershipId),
-      keys: await this.keys.keysFor(dealershipId),
-    };
-
     let state: DealershipAgentStateType;
     try {
-      // The router always runs: with no key and no backup, fail here, before a run is recorded.
-      this.modelsFor(turn)('ORCHESTRATOR');
+      // The router always runs: without the key, fail here, before a run is recorded.
+      this.modelsFor()('ORCHESTRATOR');
       onProgress?.({ stage: 'thinking' });
-      state = await this.run(conversation, turn, text, {
+      state = await this.run(conversation, text, {
         locale,
         staffLocale,
         onProgress,
@@ -185,15 +169,15 @@ export class ConversationTurnService {
   }
 
   /**
-   * Each agent's chat model, built on first use with the dealership's keys. It is
-   * wrapped so an unavailable provider or a missing or rejected key switches to the
-   * backup model (Stage 8.5), and a rejected dealership key is marked (Stage 8.6).
+   * Each agent's chat model (the platform's, ADR-0010), built on first use. It is
+   * wrapped so a rate-limited, failing or slow model switches to the backup model
+   * (Stage 8.5).
    */
   private modelsFor(
-    { dealershipId, models: { agents, backup }, keys }: TurnModels,
     onFallback?: (fallback: ModelFallback) => Promise<void>,
   ): (agent: AgentName) => BaseChatModel {
-    const build = this.modelCache(keys);
+    const { agents, backup } = this.ai.models;
+    const build = this.modelCache();
     const perAgent = new Map<AgentName, BaseChatModel>();
     return (agent) => {
       const cached = perAgent.get(agent);
@@ -208,28 +192,22 @@ export class ConversationTurnService {
         primaryRef: modelRef(settings),
         ...(useBackup && { backup: orThrow(build(useBackup)), backupRef: modelRef(useBackup) }),
         breaker: this.breaker,
-        breakerKey: `${dealershipId}:${settings.provider}`,
+        breakerKey: modelRef(settings),
         onFallback,
-        onPrimaryFailure: async (reason) => {
-          if (reason === 'KEY_REJECTED')
-            await this.keys.markRejected(dealershipId, settings.provider);
-        },
       });
       perAgent.set(agent, model);
       return model;
     };
   }
 
-  /** One chat model per provider and model; a missing key is kept as its error. */
-  private modelCache(
-    keys: AIProviderKeys,
-  ): (settings: AIModelSettings) => BaseChatModel | AINotConfiguredError {
+  /** One chat model per model; a missing key is kept as its error. */
+  private modelCache(): (settings: AIModelSettings) => BaseChatModel | AINotConfiguredError {
     const built = new Map<string, BaseChatModel | AINotConfiguredError>();
     return (settings) => {
       const key = modelRef(settings);
       if (!built.has(key)) {
         try {
-          built.set(key, this.models(settings, keys));
+          built.set(key, this.models(settings, this.ai.apiKey));
         } catch (error) {
           if (!(error instanceof AINotConfiguredError)) throw error;
           built.set(key, error);
@@ -246,7 +224,6 @@ export class ConversationTurnService {
       customerId: string | null;
       dealership: { name: string; city: string | null; province: string | null };
     },
-    turn: TurnModels,
     text: string,
     {
       locale,
@@ -273,13 +250,13 @@ export class ConversationTurnService {
         dealershipId,
         conversationId,
         agent: 'ORCHESTRATOR',
-        model: modelRef(turn.models.agents.ORCHESTRATOR),
+        model: modelRef(this.ai.models.agents.ORCHESTRATOR),
         promptVersion: promptRef(getPrompt('assistant.base')),
       },
       async (run) => {
         const fellBack = new Set<AgentName>();
-        const { models } = turn;
-        const modelFor = this.modelsFor(turn, async (fallback) => {
+        const { models } = this.ai;
+        const modelFor = this.modelsFor(async (fallback) => {
           fellBack.add(fallback.agent);
           await run.event('model.fallback', fallback);
         });

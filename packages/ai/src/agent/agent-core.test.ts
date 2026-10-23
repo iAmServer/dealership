@@ -1,13 +1,7 @@
 import { END, START, StateGraph } from '@langchain/langgraph';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import {
-  AINotConfiguredError,
-  createChatModel,
-  resolveAgentModels,
-  resolveModelSettings,
-  storedAgentOverrides,
-} from '../models/chat-model.js';
+import { AINotConfiguredError, createChatModel, modelRef } from '../models/chat-model.js';
 import { getPrompt, PROMPTS, UnknownPromptError } from '../prompts/library.js';
 import {
   languageInstruction,
@@ -167,109 +161,26 @@ describe('prompts', () => {
   });
 });
 
-describe('model settings', () => {
-  it('merges stored settings over defaults and falls back for unknown providers or models', () => {
-    expect(resolveModelSettings(null)).toEqual({
-      provider: 'openai',
-      model: 'gpt-4.1-mini',
-      temperature: 0.2,
-      maxOutputTokens: 800,
-    });
-    expect(
-      resolveModelSettings({
-        provider: 'openai',
-        model: 'gpt-4o',
-        temperature: 7,
-        maxOutputTokens: 1,
-      }),
-    ).toEqual({ provider: 'openai', model: 'gpt-4o', temperature: 1, maxOutputTokens: 50 });
-    expect(resolveModelSettings({ model: 'some-expensive-model' }).model).toBe('gpt-4.1-mini');
-    // A model from another provider isn't accepted: the provider's default is used.
-    expect(resolveModelSettings({ provider: 'anthropic', model: 'gpt-4o' }).model).toBe(
-      'claude-opus-5-5',
-    );
-    expect(resolveModelSettings({ provider: 'nope' as never }).provider).toBe('openai');
+describe('chat model', () => {
+  const settings = { model: 'openai/gpt-oss-120b', temperature: 0.3, maxOutputTokens: 800 };
+
+  it('needs the Groq key to build a model', () => {
+    expect(() => createChatModel(settings)).toThrow(AINotConfiguredError);
   });
 
-  it('gives each agent its own usable model and the default otherwise', () => {
-    const defaults = resolveModelSettings({ temperature: 0.5 });
-    const stored = {
-      SALES: { provider: 'anthropic', model: 'claude-haiku-4-5' },
-      // No key for Groq, a model of another provider, an unknown agent, junk.
-      SERVICE: { provider: 'groq', model: 'openai/gpt-oss-20b' },
-      RECEPTION: { provider: 'openai', model: 'claude-opus-5-5' },
-      BILLING: { provider: 'openai', model: 'gpt-4o' },
-      FOLLOW_UP: 'gpt-4o',
-    };
-    const agents = resolveAgentModels(defaults, stored, (p) => p !== 'groq');
-    expect(agents.SALES).toEqual({ ...defaults, provider: 'anthropic', model: 'claude-haiku-4-5' });
-    expect(agents.SERVICE).toEqual(defaults);
-    expect(agents.RECEPTION).toEqual(defaults);
-    expect(agents.ORCHESTRATOR).toEqual(defaults);
-    expect(agents.FOLLOW_UP).toEqual(defaults);
-    expect(Object.keys(agents)).not.toContain('BILLING');
-    expect(resolveAgentModels(defaults, null, () => true).SALES).toEqual(defaults);
-    // Settings show valid overrides, whether or not their provider has a key today.
-    expect(storedAgentOverrides(stored)).toEqual({
-      SALES: { provider: 'anthropic', model: 'claude-haiku-4-5' },
-      SERVICE: { provider: 'groq', model: 'openai/gpt-oss-20b' },
-    });
+  it('builds a Groq chat model with the platform settings', () => {
+    const chat = createChatModel(settings, 'k');
+    expect(chat.constructor.name).toBe('ChatGroq');
+    expect(chat).toMatchObject({ model: 'openai/gpt-oss-120b', temperature: 0.3 });
+    expect(modelRef(settings)).toBe('groq:openai/gpt-oss-120b');
   });
 
-  it("needs the provider's API key to build a model", () => {
-    const settings = resolveModelSettings({ provider: 'groq' });
-    expect(() => createChatModel(settings, { openai: 'sk-test' })).toThrow(AINotConfiguredError);
-  });
-
-  it("builds each provider's chat model with the dealership's settings", () => {
-    const keys = { openai: 'k', anthropic: 'k', groq: 'k', google: 'k', mistral: 'k' };
-    const cases = [
-      ['openai', 'gpt-4.1', 'ChatOpenAI'],
-      ['anthropic', 'claude-haiku-4-5', 'ChatAnthropic'],
-      ['groq', 'openai/gpt-oss-120b', 'ChatGroq'],
-      ['google', 'gemini-2.5-flash', 'ChatGoogleGenerativeAI'],
-      ['mistral', 'mistral-small-latest', 'ChatMistralAI'],
-    ] as const;
-    for (const [provider, model, className] of cases) {
-      const chat = createChatModel(
-        resolveModelSettings({ provider, model, temperature: 0.3 }),
-        keys,
-      );
-      expect(chat.constructor.name, provider).toBe(className);
-      expect(chat, provider).toMatchObject({ model, temperature: 0.3 });
-    }
-  });
-
-  it('gives reasoning models on Groq low effort and room to reason beyond the reply', () => {
-    const chat = createChatModel(
-      resolveModelSettings({ provider: 'groq', model: 'openai/gpt-oss-20b', maxOutputTokens: 800 }),
-      { groq: 'k' },
-    );
+  it('gives reasoning models low effort and room to reason beyond the reply', () => {
+    const chat = createChatModel({ ...settings, model: 'openai/gpt-oss-20b' }, 'k');
     const params = (
       chat as unknown as { invocationParams(): Record<string, unknown> }
     ).invocationParams();
     expect(params).toMatchObject({ model: 'openai/gpt-oss-20b', reasoning_effort: 'low' });
     expect(params.max_completion_tokens ?? params.max_tokens).toBe(4_800);
-  });
-
-  it('calls adaptive-thinking Claude models without sampling parameters, with room to think, and with refusal fallback', () => {
-    const chat = createChatModel(
-      resolveModelSettings({ provider: 'anthropic', model: 'claude-sonnet-5-5', temperature: 0.2 }),
-      {
-        anthropic: 'k',
-      },
-    );
-    const params = (
-      chat as unknown as { invocationParams(): Record<string, unknown> }
-    ).invocationParams();
-    expect(params).toMatchObject({
-      model: 'claude-sonnet-5-5',
-      max_tokens: 16_000,
-      fallbacks: 'default',
-      betas: ['server-side-fallback-2026-07-01'],
-    });
-    expect(params).not.toHaveProperty('temperature');
-    // Left unset (undefined), so the model's adaptive default applies.
-    expect(params.thinking).toBeUndefined();
   });
 });

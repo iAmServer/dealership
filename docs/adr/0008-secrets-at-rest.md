@@ -1,6 +1,7 @@
 # ADR-0008: Dealership secrets at rest
 
-**Status:** Accepted · **Stage:** 8.6
+**Status:** Accepted · **Stage:** 8.6 · Dealership AI keys removed by ADR-0010: `SecretBox` now seals
+integration credentials only.
 
 ## Context
 

@@ -102,12 +102,12 @@ describe('withAIRun', () => {
   it('attributes the run to the agent and model that answered', async () => {
     const { recorder, runs } = memoryRecorder();
     await withAIRun(recorder, { ...start, agent: 'ORCHESTRATOR' }, async ({ attribute }) =>
-      attribute('SALES', 'anthropic:claude-haiku-4-5'),
+      attribute('SALES', 'groq:openai/gpt-oss-20b'),
     );
     expect(runs[0]?.outcome).toMatchObject({
       status: 'SUCCEEDED',
       agent: 'SALES',
-      model: 'anthropic:claude-haiku-4-5',
+      model: 'groq:openai/gpt-oss-20b',
     });
   });
 });

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { addDays, isAIProvider, localDate, localMidnight } from '@dealership/config';
+import { addDays, localDate } from '@dealership/config';
 import { computeDailyMetrics } from '@dealership/database';
-import type { AIProvider, AnalyticsOverview, DailyMetrics, ProviderUsage } from '@dealership/types';
+import type { AnalyticsOverview, DailyMetrics } from '@dealership/types';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const COUNTED = [
@@ -30,45 +30,11 @@ export class AnalyticsService {
       where: { id: dealershipId },
       select: { timeZone: true },
     });
-    const today = localDate(new Date(), timeZone);
-    const since = localMidnight(addDays(today, 1 - days), timeZone);
-    const [current, daily, usageByProvider] = await Promise.all([
+    const [current, daily] = await Promise.all([
       this.current(dealershipId),
       this.daily(dealershipId, days, timeZone),
-      this.usageByProvider(dealershipId, since),
     ]);
-    return { current, period: { days, ...totals(daily) }, daily, usageByProvider };
-  }
-
-  /** Runs and tokens per provider since `since` (runs record `provider:model`), for billing. */
-  private async usageByProvider(dealershipId: string, since: Date): Promise<ProviderUsage[]> {
-    const [groups, ownKeys] = await Promise.all([
-      this.prisma.aIRun.groupBy({
-        by: ['model'],
-        where: { dealershipId, createdAt: { gte: since } },
-        _count: { _all: true },
-        _sum: { totalTokens: true },
-      }),
-      this.prisma.dealershipAIKey.findMany({
-        where: { dealershipId, status: { not: 'INVALID' } },
-        select: { provider: true },
-      }),
-    ]);
-    const usage = new Map<AIProvider, ProviderUsage>();
-    for (const group of groups) {
-      const provider = group.model.split(':')[0] ?? '';
-      if (!isAIProvider(provider)) continue;
-      const row = usage.get(provider) ?? {
-        provider,
-        runs: 0,
-        totalTokens: 0,
-        dealershipKey: ownKeys.some((key) => key.provider === provider),
-      };
-      row.runs += group._count._all;
-      row.totalTokens += group._sum.totalTokens ?? 0;
-      usage.set(provider, row);
-    }
-    return [...usage.values()].sort((a, b) => b.totalTokens - a.totalTokens);
+    return { current, period: { days, ...totals(daily) }, daily };
   }
 
   private async current(dealershipId: string): Promise<AnalyticsOverview['current']> {

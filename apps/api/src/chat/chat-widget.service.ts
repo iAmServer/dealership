@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import type { AIConfig } from '@dealership/config/node';
 import type { ChatWidget } from '@dealership/database';
 import type { ChatWidgetConfig, ChatWidgetSettings } from '@dealership/types';
 import { randomBytes } from 'node:crypto';
 import { apiError } from '../common/api-error.js';
 import { notFound } from '../common/not-found.js';
-import { AIKeysService } from '../ai/ai-keys.service.js';
+import { AI_CONFIG } from '../ai/ai.tokens.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { UpdateChatWidgetInput } from './chat.schemas.js';
 import { voiceAvailable } from './voice.js';
@@ -29,21 +30,21 @@ const toSettings = (widget: ChatWidget, voice: boolean): ChatWidgetSettings => (
 export class ChatWidgetService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly keys: AIKeysService,
+    @Inject(AI_CONFIG) private readonly ai: AIConfig,
   ) {}
 
   /** Created on first use, so every dealership has a key to embed. */
   async get(dealershipId: string): Promise<ChatWidgetSettings> {
-    return toSettings(await this.row(dealershipId), await this.voice(dealershipId));
+    return toSettings(await this.row(dealershipId), this.voice());
   }
 
   async update(dealershipId: string, input: UpdateChatWidgetInput): Promise<ChatWidgetSettings> {
     await this.row(dealershipId);
-    const voice = await this.voice(dealershipId);
+    const voice = this.voice();
     if (input.mode && input.mode !== 'CHAT' && !voice)
       throw new BadRequestException(
         apiError('VOICE_UNAVAILABLE', 'Calls need a speech-to-text key', [
-          { path: 'mode', message: 'Add a Groq or OpenAI key in Settings → AI to answer calls' },
+          { path: 'mode', message: 'The platform has no Groq key to answer calls' },
         ]),
       );
     return toSettings(
@@ -57,13 +58,13 @@ export class ChatWidgetService {
     await this.row(dealershipId);
     return toSettings(
       await this.prisma.chatWidget.update({ where: { dealershipId }, data: { key: newKey() } }),
-      await this.voice(dealershipId),
+      this.voice(),
     );
   }
 
   /**
    * What an embedded widget shows, by its public key: nothing private. When calls
-   * can't be answered (no speech-to-text key), it offers chat whatever the mode. A
+   * can't be answered (no Groq key), it offers chat whatever the mode. A
    * disabled widget is not found.
    */
   async config(key: string): Promise<ChatWidgetConfig> {
@@ -72,7 +73,7 @@ export class ChatWidgetService {
       include: { dealership: { select: { name: true } } },
     });
     if (!widget?.enabled) throw notFound('Chat widget');
-    const voice = widget.mode !== 'CHAT' && (await this.voice(widget.dealershipId));
+    const voice = widget.mode !== 'CHAT' && this.voice();
     return {
       dealershipName: widget.dealership.name,
       mode: voice ? widget.mode : 'CHAT',
@@ -81,8 +82,8 @@ export class ChatWidgetService {
     };
   }
 
-  private async voice(dealershipId: string): Promise<boolean> {
-    return voiceAvailable(await this.keys.keysFor(dealershipId));
+  private voice(): boolean {
+    return voiceAvailable(this.ai.apiKey);
   }
 
   private row(dealershipId: string): Promise<ChatWidget> {

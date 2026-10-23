@@ -232,9 +232,7 @@ model Dealership {
   messages                Message[]
   knowledgeSources        KnowledgeSource[]
   crawlRuns               CrawlRun[]
-  aiSettings              AISettings?
   dealRules               DealRules?
-  aiKeys                  DealershipAIKey[]
   consents                CustomerConsent[]
   notifications           Notification[]
   followUpRules           FollowUpRule[]
@@ -831,61 +829,6 @@ model DealRules {
   updatedAt    DateTime @updatedAt
 
   dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
-}
-
-/// A dealership's model choice (Stage 4.1). Missing row = platform defaults.
-model AISettings {
-  dealershipId    String   @id
-  /// 'openai' | 'anthropic' | 'groq' | 'google' | 'mistral' (AI_PROVIDERS, @dealership/config).
-  provider        String   @default("openai")
-  /// A model of that provider in AI_MODEL_CATALOG.
-  model           String
-  temperature     Float
-  maxOutputTokens Int
-  /// Per-agent `{ provider, model }` overrides (Stage 8.4); agents without one use the fields above.
-  agentModels     Json?
-  /// One model for every agent: `agentModels` is kept but ignored until this is off again.
-  singleModel     Boolean  @default(false)
-  /// Used when the chosen provider is down, rate-limited or has no key (Stage 8.5). Both or neither.
-  backupProvider  String?
-  backupModel     String?
-  updatedById     String?
-  updatedAt       DateTime @updatedAt
-
-  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
-}
-
-enum AIKeyStatus {
-  /// The provider accepted it when saved, and hasn't rejected it since.
-  ACTIVE
-  /// Saved while the provider couldn't be reached to check it; used like ACTIVE.
-  UNVERIFIED
-  /// The provider rejected it (revoked or wrong); not used until replaced.
-  INVALID
-}
-
-/// A dealership's own API key for one provider (Stage 8.6, ADR-0008). Used instead of the platform's.
-/// The key is envelope-encrypted (AES-256-GCM, bound to dealership and provider) and never readable back.
-model DealershipAIKey {
-  id             String      @id @default(cuid())
-  dealershipId   String
-  /// 'openai' | 'anthropic' | 'groq' | 'google' | 'mistral' (AI_PROVIDERS, @dealership/config).
-  provider       String
-  /// `SecretBox` envelope: never returned by the API, logged or audited.
-  ciphertext     String
-  /// The master key that wraps this record's data key, so keys can be rotated.
-  keyId          String
-  last4          String
-  status         AIKeyStatus
-  lastVerifiedAt DateTime?
-  updatedById    String?
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
-
-  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
-
-  @@unique([dealershipId, provider])
-  @@index([keyId])
 }
 
 enum NotificationChannel {

@@ -7,13 +7,14 @@ import {
   SubscribeMessage,
   WebSocketGateway,
 } from '@nestjs/websockets';
-import { isEcho, speechPieces, type AIProviderKeys } from '@dealership/ai';
+import { isEcho, speechPieces } from '@dealership/ai';
+import type { AIConfig } from '@dealership/config/node';
 import type { ChatSession } from '@dealership/database';
 import type { ChatMessage, Locale, VoiceServerEvent } from '@dealership/types';
 import { milliseconds } from 'date-fns';
 import type { IncomingMessage } from 'node:http';
 import type { RawData, WebSocket } from 'ws';
-import { AIKeysService } from '../ai/ai-keys.service.js';
+import { AI_CONFIG } from '../ai/ai.tokens.js';
 import { Public } from '../auth/public.decorator.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ConversationEventsService } from '../realtime/conversation-events.service.js';
@@ -48,8 +49,8 @@ const toBuffer = (data: RawData): Buffer =>
 
 /**
  * Voice calls with the assistant from the widget (`/chat/voice`, ADR-0009). Each
- * binary frame is one thing the customer said: it is transcribed (Groq Whisper,
- * else OpenAI), then answered by the same turn as a typed message (guardrails,
+ * binary frame is one thing the customer said: it is transcribed (Groq Whisper),
+ * then answered by the same turn as a typed message (guardrails,
  * history, handoff), marked as spoken. The reply goes back as text, then as audio
  * one sentence at a time; without a voice for its language, the browser reads it.
  */
@@ -63,7 +64,7 @@ export class VoiceGateway implements OnGatewayConnection, OnGatewayDisconnect {
     private readonly sessions: ChatSessionService,
     private readonly prisma: PrismaService,
     private readonly events: ConversationEventsService,
-    private readonly keys: AIKeysService,
+    @Inject(AI_CONFIG) private readonly ai: AIConfig,
     @Inject(SPEECH_ENGINE) private readonly speech: SpeechEngine,
   ) {}
 
@@ -101,7 +102,7 @@ export class VoiceGateway implements OnGatewayConnection, OnGatewayDisconnect {
         return this.send(client, { event: 'error', data: { code: 'VALIDATION_FAILED' } });
       const session = await this.sessions.authenticate(data.token);
       await this.sessions.assertSocketOrigin(session.dealershipId, call.origin);
-      if (!voiceAvailable(await this.keys.keysFor(session.dealershipId))) {
+      if (!voiceAvailable(this.ai.apiKey)) {
         this.send(client, { event: 'error', data: { code: 'VOICE_UNAVAILABLE' } });
         return client.close(4403, 'voice unavailable');
       }
@@ -159,8 +160,7 @@ export class VoiceGateway implements OnGatewayConnection, OnGatewayDisconnect {
       // Counted before transcribing: every utterance costs a transcription.
       await this.sessions.countMessage(session);
       this.send(client, { event: 'status', data: { stage: 'thinking' } });
-      const keys = await this.keys.keysFor(session.dealershipId);
-      const heard = await this.transcribe(audio, call.mimeType, keys);
+      const heard = await this.transcribe(audio, call.mimeType);
       if (heard === undefined)
         return this.send(client, { event: 'error', data: { code: 'VOICE_UNAVAILABLE' } });
       // The assistant's own voice, from the speakers: not the customer talking.
@@ -198,13 +198,9 @@ export class VoiceGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   /** The text, or undefined when speech recognition failed. Empty when nothing was said. */
-  private async transcribe(
-    audio: Buffer,
-    mimeType: string,
-    keys: AIProviderKeys,
-  ): Promise<string | undefined> {
+  private async transcribe(audio: Buffer, mimeType: string): Promise<string | undefined> {
     try {
-      return (await this.speech.transcribe(new Uint8Array(audio), mimeType, keys)).text;
+      return (await this.speech.transcribe(new Uint8Array(audio), mimeType, this.ai.apiKey)).text;
     } catch (error) {
       this.logger.warn(`Speech recognition failed: ${(error as Error).message}`);
       return undefined;
@@ -226,8 +222,8 @@ export class VoiceGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const turn = ++call.speaking;
     call.spoken = [...call.spoken.slice(-1), message.content];
     const locale = await this.localeOf(session);
-    const keys = await this.keys.keysFor(session.dealershipId);
-    if (!this.speech.canSpeak(locale, keys))
+    const apiKey = this.ai.apiKey;
+    if (!this.speech.canSpeak(locale, apiKey))
       return this.send(client, {
         event: 'reply',
         data: { message, handedOff, speech: 'browser', locale },
@@ -235,7 +231,7 @@ export class VoiceGateway implements OnGatewayConnection, OnGatewayDisconnect {
     this.send(client, { event: 'reply', data: { message, handedOff, speech: 'audio', locale } });
     let index = 0;
     try {
-      for await (const piece of this.speech.synthesize(message.content, locale, keys)) {
+      for await (const piece of this.speech.synthesize(message.content, locale, apiKey)) {
         if (call.speaking !== turn || call.closed) return;
         this.send(client, {
           event: 'audio',

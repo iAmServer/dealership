@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { MemorySaver } from '@langchain/langgraph';
-import { isAIProvider } from '@dealership/config';
-import type { AIProvider, ToolContext, Vehicle } from '@dealership/types';
+import { DEFAULT_AI_SETTINGS, findAIModel } from '@dealership/config';
+import type { ToolContext, Vehicle } from '@dealership/types';
 import { detectMessageLanguage } from '../agent/language.js';
 import { describe, expect, it } from 'vitest';
-import { createChatModel, resolveModelSettings } from '../models/chat-model.js';
+import { createChatModel } from '../models/chat-model.js';
 import { ALL_TOOLS } from '../tools/catalog.js';
 import { ToolExecutor } from '../tools/executor.js';
 import { fakeDeals, fakeInventory } from '../tools/fake-inventory.js';
@@ -16,21 +16,21 @@ import { fixedMessage } from './messages.js';
 /**
  * Live evaluation of the sales agent against a real model (Step 6 scenarios that
  * depend on the model's judgment: payday-matched quotes, negotiation order, tone).
- * Skipped unless SALES_EVAL names a provider with its key, e.g.
- *   SALES_EVAL=groq GROQ_API_KEY=… pnpm --filter @dealership/ai eval:sales
+ * Skipped unless SALES_EVAL is set, with the Groq key, e.g.
+ *   SALES_EVAL=1 GROQ_API_KEY=… pnpm --filter @dealership/ai eval:sales
  * Optional SALES_EVAL_MODEL picks a catalog model. Results vary run to run: read
  * failures as behaviour to tune in the prompt, not as flaky tests.
  */
-const provider = process.env.SALES_EVAL;
-const apiKey = provider && process.env[`${provider.toUpperCase()}_API_KEY`];
-const enabled = !!provider && isAIProvider(provider) && !!apiKey;
+const apiKey = process.env.GROQ_API_KEY;
+const enabled = !!process.env.SALES_EVAL && !!apiKey;
 
 function liveConversation(vehicles?: Vehicle[]) {
-  const settings = resolveModelSettings({
-    provider: provider as AIProvider,
-    ...(process.env.SALES_EVAL_MODEL && { model: process.env.SALES_EVAL_MODEL }),
-  });
-  const model = createChatModel(settings, { [provider as AIProvider]: apiKey });
+  const evalModel = process.env.SALES_EVAL_MODEL;
+  const settings = {
+    ...DEFAULT_AI_SETTINGS,
+    ...(evalModel && findAIModel(evalModel) && { model: evalModel }),
+  };
+  const model = createChatModel(settings, apiKey);
   const sales = fakeSales();
   const services: ToolServices = {
     dealership: {
@@ -92,7 +92,7 @@ const quotes = (state: Turn) =>
     );
 
 describe.skipIf(!enabled)(
-  `sales agent live eval (${provider ?? 'off'})`,
+  `sales agent live eval (${enabled ? 'groq' : 'off'})`,
   { timeout: 180_000 },
   () => {
     it('1. saves contact details at message 2 and keeps selling', async () => {
@@ -228,7 +228,7 @@ function checkReply(state: Turn) {
 }
 
 describe.skipIf(!enabled)(
-  `round 2 transcript, live (${provider ?? 'off'})`,
+  `round 2 transcript, live (${enabled ? 'groq' : 'off'})`,
   { timeout: 600_000 },
   () => {
     it('replays the test transcript: answers each message, in its language, then hands off with contact and a time frame', async () => {

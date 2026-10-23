@@ -1,7 +1,8 @@
 import type { RetrievedDocument, ToolCallRecord, ToolContext } from '@dealership/types';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { createChatModel, resolveModelSettings } from '../models/chat-model.js';
+import { DEFAULT_AI_SETTINGS } from '@dealership/config';
+import { createChatModel } from '../models/chat-model.js';
 import { COMMON_TOOLS } from './catalog.js';
 import { defineTool, ToolDefinitionError, ToolError, ToolUnavailableError } from './define-tool.js';
 import { ToolExecutor } from './executor.js';
@@ -88,13 +89,10 @@ describe('tool definitions', () => {
     ).toThrow(ToolDefinitionError);
   });
 
-  it("bind to every provider's chat model", () => {
+  it('bind to the Groq chat model', () => {
     const definitions = setup().executor.definitions();
-    const keys = { openai: 'k', anthropic: 'k', groq: 'k', google: 'k', mistral: 'k' };
-    for (const provider of ['openai', 'anthropic', 'groq', 'google', 'mistral'] as const) {
-      const model = createChatModel(resolveModelSettings({ provider }), keys);
-      expect(() => model.bindTools!(definitions), provider).not.toThrow();
-    }
+    const model = createChatModel(DEFAULT_AI_SETTINGS, 'k');
+    expect(() => model.bindTools!(definitions)).not.toThrow();
   });
 });
 
