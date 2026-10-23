@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Stage: 12.1
+- Amended by ADR-0010: Groq only, with the platform's key. The OpenAI fallbacks below are gone, so
+  French replies are read by the browser.
 
 ## Context
 

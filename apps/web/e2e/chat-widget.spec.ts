@@ -58,8 +58,8 @@ test.describe('web-chat widget', () => {
     await signIn(page, USERS.admin);
     await page.goto('/en/settings');
     const widget = page.getByRole('region', { name: 'Chat widget' });
-    // The e2e platform has no Groq or OpenAI key: calls can't be offered yet.
-    await expect(widget.getByText('To offer calls, add a Groq or OpenAI key')).toBeVisible();
+    // The e2e platform has no Groq key: calls can't be offered yet.
+    await expect(widget.getByText('the platform has no Groq key configured')).toBeVisible();
     await expect(widget.getByLabel('Voice call only')).toBeDisabled();
     await expect(widget.getByLabel('Number to call')).toHaveCount(0);
     await saveWidget(page, 'Chat only', 'LEFT');

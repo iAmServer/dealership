@@ -45,68 +45,19 @@ export interface DealershipAgentStateValues {
   response?: string;
 }
 
-/** LLM vendors a dealership can choose from. */
-export type AIProvider = 'openai' | 'anthropic' | 'groq' | 'google' | 'mistral';
-
-/** A model in the catalog, with what the runtime needs to call it correctly. */
+/** A Groq model in the catalog, with what the runtime needs to call it correctly. */
 export interface AIModelOption {
   id: string;
-  provider: AIProvider;
   label: string;
-  /** Rough positioning, for the settings UI. */
-  tier: 'fast' | 'balanced' | 'best';
-  /** False when the API rejects `temperature` (e.g. Claude Opus/Sonnet 5.5, which think adaptively). */
-  supportsTemperature: boolean;
-  /** False when `tool_choice` any/tool is rejected; agents must use `auto` (Stage 4.2+). */
-  supportsForcedToolChoice: boolean;
   /**
    * Reasons before answering, and the reasoning counts against the output limit
-   * (e.g. GPT-OSS on Groq), so it is called with room beyond the reply itself.
+   * (e.g. GPT-OSS), so it is called with room beyond the reply itself.
    */
   reasoning: boolean;
 }
 
-export interface AIProviderStatus {
-  id: AIProvider;
-  label: string;
-  /** A recommended provider (OpenAI, Anthropic, Groq), listed first. */
-  main: boolean;
-  /** A key is available for this dealership (its own, or the platform's when allowed). */
-  configured: boolean;
-  /** Whose key is used: the dealership's own (billed to it) or the platform's. */
-  keySource?: AIKeySource;
-}
-
-export type AIKeySource = 'DEALERSHIP' | 'PLATFORM';
-export type AIKeyStatus = 'ACTIVE' | 'UNVERIFIED' | 'INVALID';
-
-/** A dealership's own key as the API shows it (Stage 8.6): never the key itself. */
-export interface AIKeySummary {
-  provider: AIProvider;
-  last4: string;
-  status: AIKeyStatus;
-  lastVerifiedAt?: string;
-  updatedAt: string;
-}
-
-export interface AIKeysResponse {
-  keys: AIKeySummary[];
-  /** False when the platform has no master key, so keys can't be stored. */
-  canStoreKeys: boolean;
-  /** Whether providers without a dealership key fall back to the platform's. */
-  platformKeysAllowed: boolean;
-}
-
-export interface SaveAIKeyRequest {
-  apiKey: string;
-}
-
-/** Result of the cheap test call made when a key is saved. */
-export type AIKeyCheck = 'VALID' | 'INVALID' | 'UNREACHABLE';
-
-/** Per-dealership model settings. */
+/** One model's settings. The platform sets them for every dealership (environment). */
 export interface AIModelSettings {
-  provider: AIProvider;
   model: string;
   /** 0–1. Low by default: answers should be consistent and grounded. */
   temperature: number;
@@ -150,39 +101,7 @@ export interface AIRunRecorder {
   start(run: AIRunStart): Promise<AIRunHandle>;
 }
 
-/** One agent's own provider and model; creativity and reply length follow the dealership default. */
-export type AgentModelOverride = Pick<AIModelSettings, 'provider' | 'model'>;
-
-/** Overrides by agent; an agent without one uses the dealership default. */
-export type AgentModelOverrides = Partial<Record<AgentName, AgentModelOverride>>;
-
-export interface AISettingsResponse {
-  settings: AIModelSettings;
-  agentModels: AgentModelOverrides;
-  /** Used when the chosen model's provider is down, rate-limited or has no key (Stage 8.5). */
-  backup: AgentModelOverride | null;
-  /**
-   * One model for every assistant: per-agent overrides are kept but ignored, so
-   * switching back restores them. The backup model still applies.
-   */
-  singleModel: boolean;
-  /** Every provider, and whether it can be used on this platform. */
-  providers: AIProviderStatus[];
-  /** Models a dealership may choose from, across providers. */
-  models: AIModelOption[];
-  /** True when the dealership hasn't changed anything (platform defaults apply). */
-  isDefault: boolean;
-}
-
-export type UpdateAISettingsRequest = Partial<AIModelSettings> & {
-  /** `null` removes an agent's override. */
-  agentModels?: Partial<Record<AgentName, AgentModelOverride | null>>;
-  /** `null` removes the backup model. */
-  backup?: AgentModelOverride | null;
-  singleModel?: boolean;
-};
-
-/** The models a run uses: each agent's, and the backup (null when none is usable). */
+/** The models a run uses: each agent's, and the backup (null when none is set). */
 export interface ResolvedAIModels {
   agents: Record<AgentName, AIModelSettings>;
   backup: AIModelSettings | null;
@@ -195,11 +114,11 @@ export type ModelFallbackReason =
   | 'TIMEOUT'
   | 'CONNECTION'
   | 'MISSING_KEY'
-  /** The provider refused the key (401/403), e.g. a revoked dealership key. */
+  /** Groq refused the key (401/403). */
   | 'KEY_REJECTED'
   | 'CIRCUIT_OPEN';
 
-/** Payload of a `model.fallback` AgentEvent. Models are `provider:model`. */
+/** Payload of a `model.fallback` AgentEvent. Models are `provider:model` (`groq:…`). */
 export interface ModelFallback {
   agent: AgentName;
   reason: ModelFallbackReason;

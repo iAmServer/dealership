@@ -14,7 +14,6 @@ export {
   type DeliveryOutcome,
   type NotificationInput,
 } from './notifications.js';
-export { aiKeyContext, resolveAIKeys, type AIKeySettings } from './ai-keys.js';
 export {
   dueFollowUps,
   runFollowUp,

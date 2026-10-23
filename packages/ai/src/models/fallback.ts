@@ -48,7 +48,7 @@ export function fallbackReason(error: unknown): ModelFallbackReason | undefined 
   if (status === 429) return 'RATE_LIMITED';
   if (status === 408 || status === 504) return 'TIMEOUT';
   if (status !== undefined && status >= 500) return 'PROVIDER_ERROR';
-  // A revoked or wrong key (e.g. a dealership's own, Stage 8.6): the backup has its own.
+  // A revoked or wrong key.
   if (status === 401 || status === 403) return 'KEY_REJECTED';
   if (status !== undefined) return undefined;
   const name = String(e.name ?? '');
@@ -69,7 +69,7 @@ export interface CircuitBreakerOptions {
 }
 
 /**
- * Per dealership and provider (the caller's key). After `threshold` consecutive
+ * Per model (the caller's key). After `threshold` consecutive
  * failures it opens for `cooldownMs`; the next call then tries the primary again,
  * and one more failure reopens it straight away. In memory, per API process.
  */
@@ -111,22 +111,20 @@ export interface FallbackModelOptions {
   agent: AgentName;
   /** The chosen model, or the reason it can't be built (no key). */
   primary: ChatRunnable | AINotConfiguredError;
-  /** Without one, failures surface as before; `onPrimaryFailure` still hears them. */
+  /** Without one, failures surface as before. */
   backup?: ChatRunnable;
   /** `provider:model` of each, for the event. */
   primaryRef: string;
   backupRef?: string;
   breaker: ModelCircuitBreaker;
-  /** Usually `dealershipId:provider`. */
+  /** Usually the primary's `provider:model`. */
   breakerKey: string;
   onFallback?: (fallback: ModelFallback) => Promise<void> | void;
-  /** A primary call failed for a fallback reason, e.g. a revoked key to mark (Stage 8.6). */
-  onPrimaryFailure?: (reason: ModelFallbackReason) => Promise<void> | void;
 }
 
 /**
  * A chat model that answers with the primary and switches to the backup when the
- * primary's provider is unavailable (Stage 8.5). Tool binding applies to both.
+ * primary model is unavailable (Stage 8.5). Tool binding applies to both.
  * Inner calls run without the caller's callbacks, so token usage is counted once.
  */
 export class FallbackChatModel extends BaseChatModel {
@@ -170,7 +168,7 @@ export class FallbackChatModel extends BaseChatModel {
     call: { signal?: AbortSignal },
     hasBackup: boolean,
   ): Promise<{ message: AIMessage | AIMessageChunk } | { reason: ModelFallbackReason }> {
-    const { primary, breaker, breakerKey, onPrimaryFailure } = this.options;
+    const { primary, breaker, breakerKey } = this.options;
     if (primary instanceof AINotConfiguredError) {
       if (!hasBackup) throw primary;
       return { reason: 'MISSING_KEY' };
@@ -184,7 +182,6 @@ export class FallbackChatModel extends BaseChatModel {
       const reason = fallbackReason(error);
       if (!reason) throw error;
       breaker.recordFailure(breakerKey);
-      await onPrimaryFailure?.(reason);
       if (!hasBackup) throw error;
       return { reason };
     }

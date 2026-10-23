@@ -4,11 +4,10 @@ import { MemorySaver } from '@langchain/langgraph';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CHAT_MODEL_FACTORY, CHECKPOINTER } from '../src/ai/ai.tokens.js';
+import { AI_CONFIG, CHAT_MODEL_FACTORY, CHECKPOINTER } from '../src/ai/ai.tokens.js';
 import { CHAT_LIMITS, DEFAULT_CHAT_LIMITS } from '../src/chat/chat.tokens.js';
-import { apiEnvSchema, parseEnv } from '@dealership/config/node';
+import { aiConfigFromEnv, apiEnvSchema, parseEnv, type AIConfig } from '@dealership/config/node';
 import type { AIModelSettings } from '@dealership/types';
-import { API_ENV } from '../src/config/api-env.js';
 import { createTestApp } from './app.js';
 import { cleanup, createDealership, testPrisma, testRunId } from './fixtures.js';
 
@@ -74,10 +73,13 @@ const model = new ScriptedChatModel((call) => {
   return 'Happy to help.';
 });
 
-/** Which provider:model each built chat model was for. */
+/** Which model each built chat model was for. */
 const built: string[] = [];
-/** While set, every OpenAI call is rate-limited. */
-let openaiDown = false;
+/** While set, every call to this model is rate-limited. */
+let downModel: string | undefined;
+/** The platform's models as the environment sets them. */
+const modelsFrom = (vars: Record<string, string>) =>
+  aiConfigFromEnv(parseEnv(apiEnvSchema, { ...process.env, ...vars })).models;
 const rateLimited = new ScriptedChatModel(() => {
   throw Object.assign(new Error('Rate limit reached'), { status: 429 });
 });
@@ -108,12 +110,11 @@ beforeAll(async () => {
     builder
       .overrideProvider(CHAT_MODEL_FACTORY)
       .useValue((settings: AIModelSettings) => {
-        built.push(`${settings.provider}:${settings.model}`);
-        return openaiDown && settings.provider === 'openai' ? rateLimited : model;
+        built.push(settings.model);
+        return settings.model === downModel ? rateLimited : model;
       })
-      // Anthropic has a platform key, so a per-agent Claude override is usable.
-      .overrideProvider(API_ENV)
-      .useValue(parseEnv(apiEnvSchema, { ...process.env, ANTHROPIC_API_KEY: 'sk-ant-test' }))
+      .overrideProvider(AI_CONFIG)
+      .useValue({ apiKey: 'gsk-test', models: modelsFrom({ AI_MODEL_MODE: 'single' }) })
       .overrideProvider(CHECKPOINTER)
       .useValue(new MemorySaver())
       .overrideProvider(CHAT_LIMITS)
@@ -124,7 +125,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   await prisma.aIRun.deleteMany({ where: { dealershipId: A } });
-  await prisma.aISettings.deleteMany({ where: { dealershipId: A } });
   await prisma.conversation.deleteMany({ where: { dealershipId: A } });
   await cleanup(prisma, [A], []);
   await prisma.$disconnect();
@@ -152,7 +152,7 @@ describe('assistant replies through the web chat (integration — needs PostgreS
       expect.objectContaining({
         status: 'SUCCEEDED',
         agent: 'RECEPTION',
-        model: 'openai:gpt-4.1-mini',
+        model: 'groq:openai/gpt-oss-120b',
         promptVersion: 'assistant.base@v1',
         // Read back unordered: both are recorded within the same moment.
         toolCalls: expect.arrayContaining([
@@ -230,40 +230,26 @@ describe('assistant replies through the web chat (integration — needs PostgreS
     expect(run).toMatchObject({ status: 'FAILED', errorMessage: 'provider timeout' });
   });
 
-  it("uses the sales agent's own model and attributes the run to it", async () => {
-    await prisma.aISettings.create({
-      data: {
-        dealershipId: A,
-        provider: 'openai',
-        model: 'gpt-4.1-mini',
-        temperature: 0.2,
-        maxOutputTokens: 800,
-        agentModels: {
-          SALES: { provider: 'anthropic', model: 'claude-haiku-4-5' },
-          // No platform key for Groq: this override is ignored.
-          RECEPTION: { provider: 'groq', model: 'openai/gpt-oss-20b' },
-        },
-      },
-    });
+  it("uses the sales agent's own model in multi mode and attributes the run to it", async () => {
+    const ai = app.get<AIConfig>(AI_CONFIG);
+    ai.models = modelsFrom({ AI_MODEL_MODE: 'multi', AI_MODEL_SALES: 'openai/gpt-oss-20b' });
     built.length = 0;
     const conversation = await chat('en');
     await conversation.say('Is the Rogue still around?');
-    expect([...new Set(built)]).toEqual(['openai:gpt-4.1-mini', 'anthropic:claude-haiku-4-5']);
+    expect([...new Set(built)]).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
     const run = await prisma.aIRun.findFirstOrThrow({ where: { conversationId: conversation.id } });
     expect(run).toMatchObject({
       status: 'SUCCEEDED',
       agent: 'SALES',
-      model: 'anthropic:claude-haiku-4-5',
+      model: 'groq:openai/gpt-oss-20b',
     });
   });
 
-  it('answers with the backup model when the chosen provider is rate-limited, and records the switch', async () => {
-    await prisma.aISettings.update({
-      where: { dealershipId: A },
-      data: { agentModels: {}, backupProvider: 'anthropic', backupModel: 'claude-haiku-4-5' },
-    });
+  it('answers with the backup model when the chosen model is rate-limited, and records the switch', async () => {
+    const ai = app.get<AIConfig>(AI_CONFIG);
+    ai.models = modelsFrom({ AI_BACKUP_MODEL: 'openai/gpt-oss-20b' });
     const conversation = await chat('fr-CA');
-    openaiDown = true;
+    downModel = 'openai/gpt-oss-120b';
     try {
       const { body } = await conversation.say('À quelle heure fermez-vous samedi?');
       expect(body).toMatchObject({
@@ -271,7 +257,7 @@ describe('assistant replies through the web chat (integration — needs PostgreS
         handedOff: false,
       });
     } finally {
-      openaiDown = false;
+      downModel = undefined;
     }
     const run = await prisma.aIRun.findFirstOrThrow({
       where: { conversationId: conversation.id },
@@ -280,14 +266,14 @@ describe('assistant replies through the web chat (integration — needs PostgreS
     expect(run).toMatchObject({
       status: 'SUCCEEDED',
       agent: 'RECEPTION',
-      model: 'anthropic:claude-haiku-4-5',
+      model: 'groq:openai/gpt-oss-20b',
     });
     // Events written in the same instant have no order: look for each, not at a position.
     expect(run.events.map((e) => e.payload)).toContainEqual({
       agent: 'ORCHESTRATOR',
       reason: 'RATE_LIMITED',
-      from: 'openai:gpt-4.1-mini',
-      to: 'anthropic:claude-haiku-4-5',
+      from: 'groq:openai/gpt-oss-120b',
+      to: 'groq:openai/gpt-oss-20b',
     });
     expect(run.events.map((e) => (e.payload as { agent: string }).agent)).toContain('RECEPTION');
   });

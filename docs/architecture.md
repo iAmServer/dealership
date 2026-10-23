@@ -179,44 +179,27 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
   tables. Thread ids are `dealershipId:conversationId` (`threadIdFor`), so tenants never share a thread.
 - **Language** (ADR-0007): the conversation language is detected on the first message and follows the customer.
   Prompts are written in English with an explicit reply-language instruction, and are versioned and immutable.
-- **Models**: each dealership picks an LLM provider and model in _Settings → AI assistant_
-  (`GET`/`PATCH /ai/settings`, `dealership:manage`). Providers are OpenAI, Anthropic (Claude), Groq, Google
-  (Gemini) and Mistral, all through LangChain's chat-model interface. Models come from a fixed catalog
-  (`AI_MODEL_CATALOG`, `@dealership/config`) that records what each one supports. OpenAI, Anthropic and
-  Groq are the main providers (`main: true`), listed first; Groq defaults to GPT-OSS 120B (GPT-OSS 20B is
-  the fast option). Embeddings don't depend on the chat provider (see below).
-  - API keys are platform-level env vars (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`,
-    `GOOGLE_API_KEY`, `MISTRAL_API_KEY`). A provider without a key is listed as unavailable and can't be
-    selected.
-  - Claude Opus 5.5 and Sonnet 5.5 think adaptively. They are called without sampling parameters
-    (`temperature` is rejected) and with room for thinking in `max_tokens`. They use server-side refusal
-    fallback (`fallbacks: "default"`), and agents must not force `tool_choice` with them
-    (`supportsForcedToolChoice: false`).
-  - Model per agent (Stage 8.4): `AISettings.agentModels` can give the router (`ORCHESTRATOR`), `SALES`,
-    `SERVICE`, `RECEPTION` and `FOLLOW_UP` their own provider and model (`PATCH /ai/settings` with
-    `agentModels`; `null` clears one). Creativity and reply length still come from the default.
-    `resolveAgentModels` falls back to the default for an override whose provider has no key or whose model
-    left the catalog. The turn passes `runtime.modelFor(agent)` and each node calls `modelOf(runtime, agent)`.
-    The AIRun is attributed to the agent that answered and its model (`run.attribute`).
-  - One model for everything: with `AISettings.singleModel` (`PATCH /ai/settings` with `singleModel`), every
-    agent uses the default model. `activeAgentOverrides` drops the overrides for the API and the worker's
-    follow-up drafter; they stay stored, so turning it off restores them. The backup model still applies.
-  - Backup model (Stage 8.5): `AISettings.backupProvider`/`backupModel`, from another provider than the
-    default. The turn wraps each agent's model in `FallbackChatModel`, which switches to the backup on 429,
-    5xx, timeouts, connection errors or a missing key (`fallbackReason`), never on 4xx validation errors or
-    a refusal. `ModelCircuitBreaker` (per dealership and provider, in memory per API process) opens after 3
-    consecutive failures and sends calls straight to the backup for 60 s; then the primary is tried again.
-    Each switch is a `model.fallback` AgentEvent (`{ agent, reason, from, to }`), counted in
+- **Models** (ADR-0010): Groq is the only chat provider (`ChatGroq`), and the platform sets the models for
+  every dealership through the environment; dealerships have no AI settings or keys of their own.
+  `aiConfigFromEnv` (`@dealership/config/node`) reads `GROQ_API_KEY` and the models into an `AIConfig`,
+  which the API provides as `AI_CONFIG` and the worker's follow-up drafter reads directly. Models come from
+  a fixed catalog (`AI_MODEL_CATALOG`, `@dealership/config`): GPT-OSS 120B (default) and GPT-OSS 20B, both
+  reasoning models called with low effort and room to reason beyond the reply.
+  - Without `GROQ_API_KEY` the assistant can't answer (`AINotConfiguredError`): the customer gets a fixed
+    reply and the conversation goes to staff. Voice calls are off.
+  - Single or multi model (`AI_MODEL_MODE`): `single` runs `AI_MODEL` for every agent; `multi` gives the
+    router (`ORCHESTRATOR`), `SALES`, `SERVICE`, `RECEPTION` and `FOLLOW_UP` their own `AI_MODEL_<AGENT>`
+    when set, else `AI_MODEL`. `AI_TEMPERATURE` and `AI_MAX_OUTPUT_TOKENS` apply to all. The turn passes
+    `runtime.modelFor(agent)` and each node calls `modelOf(runtime, agent)`. The AIRun is attributed to the
+    agent that answered and its model (`run.attribute`), recorded as `groq:<model>`.
+  - Backup model (Stage 8.5): `AI_BACKUP_MODEL`. The turn wraps each agent's model in `FallbackChatModel`,
+    which switches to the backup on 429, 5xx, timeouts or connection errors (`fallbackReason`), never on
+    4xx validation errors or a refusal. `ModelCircuitBreaker` (per model, in memory per API process) opens
+    after 3 consecutive failures and sends calls straight to the backup for 60 s; then the primary is tried
+    again. Each switch is a `model.fallback` AgentEvent (`{ agent, reason, from, to }`), counted in
     `DailyMetric.modelFallbacks` and shown on AI Activity. A run that answered on the backup is attributed
     to the backup model.
-  - Dealership keys (Stage 8.6, ADR-0008): `DealershipAIKey` holds a dealership's own provider key,
-    sealed with `SecretBox` (AES-256-GCM envelope, bound to dealership and provider, `keyId` for
-    rotation). `/ai/keys` (`dealership:manage`, audited without the secret) lists, saves (after a cheap
-    check call) and removes keys; responses show only the last 4 characters and the status. A turn uses
-    `AIKeysService.keysFor`: the dealership's key over the platform's, and the platform's only when
-    `ALLOW_PLATFORM_AI_KEYS` is true. A 401/403 marks the key `INVALID` and falls back (`KEY_REJECTED`).
-    AI Activity reports runs and tokens per provider (`usageByProvider`) for billing.
-  - Embeddings are platform-wide, whichever chat model a dealership picks, so vectors stay compatible:
+  - Embeddings don't depend on the chat model, so vectors stay compatible:
     OpenAI `text-embedding-3-small` (1536 dimensions) or Pinecone's hosted `multilingual-e5-large`
     (1024), chosen by `EMBEDDINGS_PROVIDER` (default: OpenAI when it has a key, otherwise Pinecone).
     With Pinecone set up, the offline stand-in is never used. Switching provider means a new index.

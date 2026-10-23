@@ -30,10 +30,10 @@ function setup(options: { error: () => Error | undefined; breaker?: ModelCircuit
     agent: 'SALES',
     primary,
     backup,
-    primaryRef: 'openai:gpt-4.1-mini',
-    backupRef: 'anthropic:claude-haiku-4-5',
+    primaryRef: 'groq:openai/gpt-oss-120b',
+    backupRef: 'groq:openai/gpt-oss-20b',
     breaker: options.breaker ?? new ModelCircuitBreaker(),
-    breakerKey: 'dealer-a:openai',
+    breakerKey: 'groq:openai/gpt-oss-120b',
     onFallback: (fallback) => void fallbacks.push(fallback),
   });
   const ask = async () => String((await model.invoke('Hi')).content);
@@ -55,7 +55,7 @@ describe('fallbackReason', () => {
       'CONNECTION',
     );
     expect(fallbackReason(new Error('fetch failed'))).toBe('CONNECTION');
-    expect(fallbackReason(new AINotConfiguredError('openai'))).toBe('MISSING_KEY');
+    expect(fallbackReason(new AINotConfiguredError())).toBe('MISSING_KEY');
     expect(fallbackReason(httpError(401, 'invalid x-api-key'))).toBe('KEY_REJECTED');
     expect(fallbackReason(httpError(403))).toBe('KEY_REJECTED');
   });
@@ -76,8 +76,8 @@ describe('FallbackChatModel', () => {
       {
         agent: 'SALES',
         reason: 'RATE_LIMITED',
-        from: 'openai:gpt-4.1-mini',
-        to: 'anthropic:claude-haiku-4-5',
+        from: 'groq:openai/gpt-oss-120b',
+        to: 'groq:openai/gpt-oss-20b',
       },
     ]);
   });
@@ -93,37 +93,34 @@ describe('FallbackChatModel', () => {
     const fallbacks: ModelFallback[] = [];
     const model = new FallbackChatModel({
       agent: 'ORCHESTRATOR',
-      primary: new AINotConfiguredError('groq'),
+      primary: new AINotConfiguredError(),
       backup: new ScriptedChatModel(() => 'From the backup.'),
       primaryRef: 'groq:openai/gpt-oss-20b',
-      backupRef: 'openai:gpt-4.1-mini',
+      backupRef: 'groq:openai/gpt-oss-120b',
       breaker: new ModelCircuitBreaker(),
-      breakerKey: 'dealer-a:groq',
+      breakerKey: 'groq:openai/gpt-oss-20b',
       onFallback: (fallback) => void fallbacks.push(fallback),
     });
     expect((await model.invoke('Hi')).content).toBe('From the backup.');
     expect(fallbacks[0]?.reason).toBe('MISSING_KEY');
   });
 
-  it('reports a rejected key even without a backup, then fails as before', async () => {
-    const failures: string[] = [];
+  it('fails as before without a backup', async () => {
     const model = new FallbackChatModel({
       agent: 'SALES',
-      primary: primaryModel(() => httpError(401, 'Incorrect API key')),
-      primaryRef: 'openai:gpt-4.1-mini',
+      primary: primaryModel(() => httpError(401, 'Invalid API Key')),
+      primaryRef: 'groq:openai/gpt-oss-120b',
       breaker: new ModelCircuitBreaker(),
-      breakerKey: 'dealer-a:openai',
-      onPrimaryFailure: (reason) => void failures.push(reason),
+      breakerKey: 'groq:openai/gpt-oss-120b',
     });
-    await expect(model.invoke('Hi')).rejects.toThrow('Incorrect API key');
-    expect(failures).toEqual(['KEY_REJECTED']);
+    await expect(model.invoke('Hi')).rejects.toThrow('Invalid API Key');
     // No backup: a missing key is the same error as before.
     const unconfigured = new FallbackChatModel({
       agent: 'SALES',
-      primary: new AINotConfiguredError('openai'),
-      primaryRef: 'openai:gpt-4.1-mini',
+      primary: new AINotConfiguredError(),
+      primaryRef: 'groq:openai/gpt-oss-120b',
       breaker: new ModelCircuitBreaker(),
-      breakerKey: 'dealer-a:openai',
+      breakerKey: 'groq:openai/gpt-oss-120b',
     });
     await expect(unconfigured.invoke('Hi')).rejects.toBeInstanceOf(AINotConfiguredError);
   });
@@ -159,22 +156,21 @@ describe('FallbackChatModel', () => {
     clock = 1_000;
     await ask();
     expect(primary.calls).toHaveLength(3);
-    expect(breaker.isOpen('dealer-a:openai')).toBe(true);
+    expect(breaker.isOpen('groq:openai/gpt-oss-120b')).toBe(true);
     // ...and once the provider is back, a success closes it.
     clock = 2_000;
     down = false;
     expect(await ask()).toBe('From the primary.');
-    expect(breaker.isOpen('dealer-a:openai')).toBe(false);
+    expect(breaker.isOpen('groq:openai/gpt-oss-120b')).toBe(false);
     expect(await ask()).toBe('From the primary.');
     expect(primary.calls).toHaveLength(5);
   });
 
-  it('keeps breakers apart per dealership and provider', () => {
+  it('keeps breakers apart per model', () => {
     const breaker = new ModelCircuitBreaker({ threshold: 1 });
-    breaker.recordFailure('dealer-a:openai');
-    expect(breaker.isOpen('dealer-a:openai')).toBe(true);
-    expect(breaker.isOpen('dealer-b:openai')).toBe(false);
-    expect(breaker.isOpen('dealer-a:anthropic')).toBe(false);
+    breaker.recordFailure('groq:openai/gpt-oss-120b');
+    expect(breaker.isOpen('groq:openai/gpt-oss-120b')).toBe(true);
+    expect(breaker.isOpen('groq:openai/gpt-oss-20b')).toBe(false);
   });
 });
 
@@ -192,10 +188,10 @@ describe('a conversation on the backup model', () => {
         agent,
         primary: primaryModel(() => httpError(429)),
         backup,
-        primaryRef: 'openai:gpt-4.1-mini',
-        backupRef: 'anthropic:claude-haiku-4-5',
+        primaryRef: 'groq:openai/gpt-oss-120b',
+        backupRef: 'groq:openai/gpt-oss-20b',
         breaker,
-        breakerKey: 'dealer-a:openai',
+        breakerKey: 'groq:openai/gpt-oss-120b',
         onFallback: (fallback) => void fallbacks.push(fallback),
       });
     const services = {

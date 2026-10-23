@@ -19,14 +19,10 @@ export type ApiErrorCode =
   | 'UNSUPPORTED_FILE'
   /** The vector store (Pinecone) couldn't be reached. */
   | 'KNOWLEDGE_UNAVAILABLE'
-  /** The chosen AI provider has no API key on this platform. */
-  | 'AI_PROVIDER_UNAVAILABLE'
   /** Voice calls can't be answered: no speech-to-text key, or speech recognition failed. */
   | 'VOICE_UNAVAILABLE'
   /** The integration can't be used yet (gated on partner access, or switched off). */
   | 'INTEGRATION_UNAVAILABLE'
-  /** The provider rejected a dealership's API key when it was saved. */
-  | 'AI_KEY_INVALID'
   /** Secrets can't be stored: the platform has no master key configured. */
   | 'SECRETS_UNAVAILABLE'
   /** The request conflicts with existing data, e.g. a duplicate VIN or a booked slot. */

@@ -1,7 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AIKeysService } from '../src/ai/ai-keys.service.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { AIConfig } from '@dealership/config/node';
+import { AI_CONFIG } from '../src/ai/ai.tokens.js';
 import { CHAT_LIMITS, DEFAULT_CHAT_LIMITS } from '../src/chat/chat.tokens.js';
 import { createTestApp } from './app.js';
 import {
@@ -172,8 +173,10 @@ describe('web chat sessions (integration — needs PostgreSQL and Redis)', () =>
     expect((await config()).headers['access-control-allow-origin']).toBe(
       'https://dealer.example.com',
     );
-    // No speech-to-text key: chat only, and calling can't be turned on.
-    const keys = vi.spyOn(app.get(AIKeysService), 'keysFor').mockResolvedValue({});
+    // No Groq key on the platform: chat only, and calling can't be turned on.
+    const ai = app.get<AIConfig>(AI_CONFIG);
+    const platformKey = ai.apiKey;
+    ai.apiKey = undefined;
     try {
       expect((await config().expect(200)).body).toEqual({
         dealershipName: `Test ${A}`,
@@ -194,7 +197,7 @@ describe('web chat sessions (integration — needs PostgreSQL and Redis)', () =>
       await staff('patch', '/chat/widget').send({ color: 'red' }).expect(400);
 
       // With a Groq key, calls can be answered.
-      keys.mockResolvedValue({ groq: 'gsk-test' });
+      ai.apiKey = 'gsk-test';
       const saved = await staff('patch', '/chat/widget')
         .send({ mode: 'ASK', color: '#0055AA', position: 'LEFT' })
         .expect(200);
@@ -213,7 +216,7 @@ describe('web chat sessions (integration — needs PostgreSQL and Redis)', () =>
       await staff('patch', '/chat/widget').send({ mode: 'CALL' }).expect(200);
       expect((await config()).body).toMatchObject({ mode: 'CALL' });
       // The key removed later: the widget falls back to chat.
-      keys.mockResolvedValue({});
+      ai.apiKey = undefined;
       expect((await config()).body).toMatchObject({ mode: 'CHAT' });
 
       // A disabled widget shows nothing; unknown keys neither.
@@ -221,7 +224,7 @@ describe('web chat sessions (integration — needs PostgreSQL and Redis)', () =>
       await config().expect(404);
       await http().get('/chat/widget-config?key=wk_unknown_key').expect(404);
     } finally {
-      keys.mockRestore();
+      ai.apiKey = platformKey;
       await prisma.chatWidget.update({
         where: { dealershipId: A },
         data: { mode: 'CHAT', color: '#b4142d', position: 'RIGHT', enabled: true },

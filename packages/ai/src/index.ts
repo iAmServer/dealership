@@ -79,15 +79,7 @@ export {
 } from './prompts/prompt.js';
 export { getPrompt, PROMPTS, UnknownPromptError } from './prompts/library.js';
 export { draftFollowUp, isSafeDraft, type FollowUpDraftRequest } from './follow-up/draft.js';
-export {
-  AINotConfiguredError,
-  createChatModel,
-  activeAgentOverrides,
-  resolveAgentModels,
-  resolveModelSettings,
-  storedAgentOverrides,
-  type AIProviderKeys,
-} from './models/chat-model.js';
+export { AINotConfiguredError, createChatModel, modelRef } from './models/chat-model.js';
 export {
   fallbackReason,
   FallbackChatModel,

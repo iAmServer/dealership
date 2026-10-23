@@ -10,14 +10,11 @@ export const CHECKPOINTER = Symbol('CHECKPOINTER');
 /** The compiled orchestrator graph (Stage 4.3). */
 export const ORCHESTRATOR = Symbol('ORCHESTRATOR');
 
-/** Circuit breaker per dealership and provider for the backup model (Stage 8.5). */
+/** Circuit breaker per model for the backup model (Stage 8.5). */
 export const MODEL_BREAKER = Symbol('MODEL_BREAKER');
 
-/** Seals dealerships' own API keys (ADR-0008); null when no master key is configured. */
-export const SECRET_BOX = Symbol('SECRET_BOX');
+/** The Groq key and the models, from the environment (`AIConfig`, ADR-0010); tests replace it. */
+export const AI_CONFIG = Symbol('AI_CONFIG');
 
-/** Checks a dealership's API key with a cheap call when it's saved (Stage 8.6). */
-export const AI_KEY_VERIFIER = Symbol('AI_KEY_VERIFIER');
-
-/** Builds a dealership's chat model from its settings; tests replace it with a scripted model. */
+/** Builds a chat model from its settings; tests replace it with a scripted model. */
 export const CHAT_MODEL_FACTORY = Symbol('CHAT_MODEL_FACTORY');
