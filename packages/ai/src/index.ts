@@ -170,6 +170,7 @@ export {
 } from './orchestrator/scripted-model.js';
 export {
   canSpeak,
+  isEcho,
   MAX_SPEECH_CHARS,
   speakableText,
   speechPieces,

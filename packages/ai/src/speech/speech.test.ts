@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AINotConfiguredError } from '../models/chat-model.js';
-import { canSpeak, speakableText, speechPieces, synthesize, transcribe } from './speech.js';
+import { canSpeak, isEcho, speakableText, speechPieces, synthesize, transcribe } from './speech.js';
 
 interface Sent {
   url: string;
@@ -111,5 +111,30 @@ describe('text to speech', () => {
     await expect(synthesize('Bonjour.', 'fr-CA', 'gk', fetcher).next()).rejects.toBeInstanceOf(
       AINotConfiguredError,
     );
+  });
+});
+
+describe('echo of the assistant', () => {
+  const spoken = [
+    'Happy to help! The 2026 Kicks SV is $151 biweekly. Would you like to book a test drive?',
+  ];
+
+  it('recognizes the reply coming back through the microphone, even partly or misheard', () => {
+    expect(isEcho('The 2026 Kicks SV is $151 biweekly. Would you like to book', spoken)).toBe(true);
+    expect(isEcho('would you like to book a test drive', spoken)).toBe(true);
+    expect(isEcho('Happy to help, the 2026 kicks SV is 151 biweekly', spoken)).toBe(true);
+  });
+
+  it("doesn't take the customer's own words for an echo", () => {
+    expect(isEcho('Yes, book a test drive for Saturday morning please', spoken)).toBe(false);
+    expect(isEcho('the 2026 Kicks?', spoken)).toBe(false);
+    expect(isEcho('Is that the lowest price you can do on it?', spoken)).toBe(false);
+    expect(isEcho('Yes please', spoken)).toBe(false);
+    expect(isEcho('I would like to book a test drive', spoken)).toBe(false);
+    // An answer that borrows the question's words.
+    expect(
+      isEcho('Je veux réserver un essai routier.', ['Voulez-vous réserver un essai routier?']),
+    ).toBe(false);
+    expect(isEcho('would you like to book a test drive', [])).toBe(false);
   });
 });

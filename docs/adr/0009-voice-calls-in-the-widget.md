@@ -43,9 +43,13 @@ We use option 3.
    - **French:** OpenAI only, since Groq's voices are English (and Saudi Arabic) only. Without an OpenAI
      key, or when every voice fails, the browser's own `speechSynthesis` reads the reply (or what's
      left of it) in the conversation's language. A call is never silent.
-6. **Talking over the reply interrupts it.** The widget stops playing and tells the server, which stops
-   sending that reply's audio. Audio already on its way for that reply is dropped. What the visitor says
-   becomes the next utterance.
+6. **The microphone is not listened to while a reply plays** (amended, see below). An Interrupt button
+   stops the reply. The widget stops playing and tells the server, which stops sending that reply's
+   audio, and audio already on its way for that reply is dropped. Listening resumes 0.6 s after a reply
+   ends, once the room's echo has died down. As a backstop, the server ignores a transcript that is
+   nearly word for word one of the last two replies (most of its three-word runs), so the assistant
+   never answers itself. A customer reusing the question's words ("I would like to book a test drive")
+   stays below that bar.
 7. **Limits:** 2 MB per utterance, 20 minutes per call, the chat's message rate limit (counted before
    transcribing), and audio types from a fixed list.
 8. **Staff takeover:** staff replies in the conversation are spoken on the call. A handoff reply is
@@ -63,3 +67,14 @@ We use option 3.
   browser voices.
 - Phone calls (a Twilio number calling into the same pipeline) remain a later, separate stage. They can
   reuse the speech services and spoken turns, with Twilio Media Streams in place of the widget.
+
+## Amendment: no voice interruption
+
+The first version let the visitor interrupt a reply by talking over it, and kept listening while the
+reply played. On laptops and phones with speakers, the reply came back through the microphone. The
+browser's echo cancellation doesn't reliably remove a page's `<audio>` playback, and never the
+browser's own voice (`speechSynthesis`, played by the operating system). So the reply's echo counted
+as the visitor talking: it cut the reply short, was transcribed, and the assistant answered its own
+words. Turn-taking is now half-duplex: the visitor talks when the assistant is done, or presses
+Interrupt. Interrupting by voice could come back with audio routed through WebRTC (whose echo
+canceller does see it) or with headphone detection.

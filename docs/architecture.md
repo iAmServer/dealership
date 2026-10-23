@@ -248,8 +248,10 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
   - The reply comes back as text, then as audio one sentence at a time: Groq Orpheus for English, OpenAI
     `gpt-4o-mini-tts` for French or as English backup.
   - Without a voice for the language, or when one fails, the browser reads the reply (`speechSynthesis`).
-  - Talking over a reply stops it. Staff replies are spoken too, and a handoff ends the call after its
-    reply.
+  - The microphone isn't listened to while a reply plays, since the speakers' echo would make the
+    assistant answer itself. Listening resumes 0.6 s after a reply. An Interrupt button stops a reply,
+    and the server also ignores a transcript that repeats a recent reply. Staff replies are spoken too,
+    and a handoff ends the call after its reply.
   - Limits: 2 MB per utterance, 20 minutes per call, and the chat's message rate limit per utterance.
 - **Streaming** (`/chat/ws`, WebSocket): the visitor authenticates with its session token, under the same
   origin rules as `POST /chat/sessions`. Each message then gets `accepted`, live `status` events

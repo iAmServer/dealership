@@ -161,6 +161,30 @@ describe('voice calls from the widget (integration — needs PostgreSQL and Redi
     expect(await phone.closed).toBe(1000);
   });
 
+  it("doesn't answer its own voice coming back through the microphone", async () => {
+    const chat = await startChat();
+    const phone = await call(chat.sessionToken);
+    await phone.until((e) => e.event === 'ready');
+    phone.say('Hi, I need a car');
+    await phone.until((e) => e.event === 'audio.end');
+    // The speakers' sound picked up by the microphone: the reply, as heard.
+    phone.say('Happy to help. What are you looking for? We have lots of choice.');
+    expect(await phone.until((e) => e.event === 'nothing-heard')).toBeDefined();
+    const roles = async () =>
+      (
+        await prisma.message.findMany({
+          where: { conversationId: chat.conversationId },
+          orderBy: { createdAt: 'asc' },
+        })
+      ).map((m) => m.role);
+    expect(await roles()).toEqual(['USER', 'ASSISTANT']);
+    // The customer's own answer, even reusing the reply's words, is heard.
+    phone.say('I am looking for lots of choice in SUVs');
+    await phone.until((e) => e.event === 'heard' && e.data.content.includes('SUVs'));
+    expect(await roles()).toEqual(['USER', 'ASSISTANT', 'USER']);
+    phone.ws.close();
+  });
+
   it('keeps listening when nothing was said, without storing anything', async () => {
     const chat = await startChat();
     const phone = await call(chat.sessionToken);

@@ -7,7 +7,7 @@ import {
   SubscribeMessage,
   WebSocketGateway,
 } from '@nestjs/websockets';
-import { speechPieces } from '@dealership/ai';
+import { isEcho, speechPieces } from '@dealership/ai';
 import type { AIConfig } from '@dealership/config/node';
 import type { ChatSession } from '@dealership/database';
 import type { ChatMessage, Locale, VoiceServerEvent } from '@dealership/types';
@@ -36,6 +36,8 @@ interface Call {
   busy: boolean;
   /** Bumped by each reply, interruption or hang-up: audio of an older reply stops. */
   speaking: number;
+  /** The last replies read to the customer, to recognize them coming back through the microphone. */
+  spoken: string[];
   closed: boolean;
   unsubscribe?: () => void;
   timer?: NodeJS.Timeout;
@@ -71,6 +73,7 @@ export class VoiceGateway implements OnGatewayConnection, OnGatewayDisconnect {
       origin: request.headers.origin,
       busy: false,
       speaking: 0,
+      spoken: [],
       closed: false,
     });
     // JSON events go to the handlers below; audio arrives as binary frames.
@@ -160,6 +163,13 @@ export class VoiceGateway implements OnGatewayConnection, OnGatewayDisconnect {
       const heard = await this.transcribe(audio, call.mimeType);
       if (heard === undefined)
         return this.send(client, { event: 'error', data: { code: 'VOICE_UNAVAILABLE' } });
+      // The assistant's own voice, from the speakers: not the customer talking.
+      if (isEcho(heard, call.spoken)) {
+        this.logger.debug(
+          `Ignored an echo of the assistant in conversation ${session.conversationId}`,
+        );
+        return this.send(client, { event: 'nothing-heard' });
+      }
       const parsed = sendChatMessageSchema.safeParse({ content: heard });
       if (!parsed.success) return this.send(client, { event: 'nothing-heard' });
       const result = await this.sessions.send(
@@ -210,6 +220,7 @@ export class VoiceGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ): Promise<void> {
     const session = call.session!;
     const turn = ++call.speaking;
+    call.spoken = [...call.spoken.slice(-1), message.content];
     const locale = await this.localeOf(session);
     const apiKey = this.ai.apiKey;
     if (!this.speech.canSpeak(locale, apiKey))
