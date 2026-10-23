@@ -259,5 +259,5 @@ cat "/home/$DEPLOY_USER/.ssh/id_ed25519.pub"
 echo
 echo "Next:"
 echo "  1. Fill in API keys in $ENV_FILE (Pinecone and Groq at least)."
-echo "  2. As $DEPLOY_USER: bash $APP_DIR/infrastructure/scripts/deploy.sh"
+echo "  2. As $DEPLOY_USER: bash $APP_DIR/infra/scripts/deploy.sh"
 echo "  3. Check https://$DOMAIN"

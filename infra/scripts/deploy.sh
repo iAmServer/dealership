@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs ON the VM as the deploy user (over SSH from CI, or manually).
-#   REF=<branch, tag or sha> bash /opt/dealership/app/infrastructure/scripts/deploy.sh
+#   REF=<branch, tag or sha> bash /opt/dealership/app/infra/scripts/deploy.sh
 # Expects bootstrap-vm.sh to have run: checkout in /opt/dealership/app, secrets in
 # /opt/dealership/shared/.env, PostgreSQL + Redis up, systemd units installed.
 set -euo pipefail
