@@ -30,8 +30,15 @@ export const searchKnowledge = defineTool({
       .optional()
       .describe('How many passages to return (default 4)'),
   }),
-  handler: async ({ query, topK }, { context, services }) => {
+  handler: async ({ query, topK }, { context, services, trace }) => {
     const matches = await services.knowledge.search(context, query, { topK: topK ?? 4 });
+    trace({
+      chunks: matches.map((match) => ({
+        documentId: match.metadata.documentId,
+        chunkIndex: match.metadata.chunkIndex,
+        score: Math.round(match.score * 100) / 100,
+      })),
+    });
     if (!matches.length) throw new ToolError('NO_RELEVANT_KNOWLEDGE');
     return matches.map((match) => ({
       title: match.metadata.title,

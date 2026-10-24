@@ -38,6 +38,8 @@ export interface ToolCallRecord {
   status: 'SUCCEEDED' | 'FAILED';
   durationMs: number;
   errorMessage?: string;
+  /** What the tool used that the model is not shown, e.g. the chunks a search returned (Stage 13.1). */
+  trace?: unknown;
 }
 
 /** Port for recording ToolCalls (SPEC §31); `@dealership/database` implements it with Prisma. */

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ConversationDetail } from '@dealership/types';
+import type { ConversationDetail, MessageFeedback } from '@dealership/types';
 import { useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui/Badge';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -26,6 +26,8 @@ export function ConversationDetailView({ id }: { id: string }) {
   const query = useApiQuery<ConversationDetail>(path, undefined, {
     refetchInterval: live ? false : FALLBACK_POLL_MS,
   });
+  // The signed-in person's own ratings of the assistant's replies (Stage 13.1).
+  const feedback = useApiQuery<Record<string, MessageFeedback>>(`${path}/feedback`);
 
   return (
     <QueryState query={query}>
@@ -39,7 +41,7 @@ export function ConversationDetailView({ id }: { id: string }) {
           <p className={styles.state}>{t(`state${c.status}`)}</p>
           <div className={styles.layout}>
             <div className={styles.main}>
-              <Transcript messages={c.messages} />
+              <Transcript messages={c.messages} path={path} feedback={feedback.data} />
               {c.status !== 'CLOSED' && <ReplyForm path={path} />}
             </div>
             <aside className={styles.side}>

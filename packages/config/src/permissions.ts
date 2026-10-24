@@ -26,6 +26,8 @@ export const ALL_PERMISSIONS = [
   'analytics:read',
   'integrations:manage',
   'audit:read',
+  /** Review learning signals (Stage 13.1). Platform staff only: no dealership role has it. */
+  'learning:review',
 ] as const satisfies readonly Permission[];
 
 /**
@@ -35,7 +37,7 @@ export const ALL_PERMISSIONS = [
  */
 export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   SUPER_ADMIN: ALL_PERMISSIONS,
-  DEALERSHIP_ADMIN: ALL_PERMISSIONS,
+  DEALERSHIP_ADMIN: ALL_PERMISSIONS.filter((permission) => permission !== 'learning:review'),
   SALES_MANAGER: [
     'dealership:read',
     'users:read',

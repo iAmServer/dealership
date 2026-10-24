@@ -53,6 +53,13 @@ describe('ROLE_PERMISSIONS (SPEC §6)', () => {
     );
   });
 
+  it('only the super admin reviews learning signals', () => {
+    expect(can('SUPER_ADMIN', 'learning:review')).toBe(true);
+    for (const role of Object.keys(ROLE_PERMISSIONS) as UserRole[]) {
+      if (role !== 'SUPER_ADMIN') expect(cannot(role, 'learning:review'), role).toBe(true);
+    }
+  });
+
   it('only admins manage users, knowledge, AI, analytics access and integrations', () => {
     const adminOnly: Permission[] = [
       'users:manage',

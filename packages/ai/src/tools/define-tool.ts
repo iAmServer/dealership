@@ -30,6 +30,8 @@ export interface ToolInvocation {
   remember(
     update: Pick<ToolContext, 'customerId' | 'leadId' | 'serviceRequestId' | 'appliedDiscounts'>,
   ): void;
+  /** Adds details to the recorded ToolCall only (`trace`), never to what the model sees. */
+  trace(details: Record<string, unknown>): void;
 }
 
 export interface Tool<Input extends z.ZodObject = z.ZodObject, Output = unknown> {

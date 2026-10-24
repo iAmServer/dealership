@@ -228,7 +228,14 @@
     "roleTOOL": "Outil",
     "roleSYSTEM": "Système",
     "toolUsed": "A utilisé {tool}",
-    "toolFailed": "Échec de {tool}"
+    "toolFailed": "Échec de {tool}",
+    "feedbackLabel": "Évaluer cette réponse",
+    "helpful": "Utile",
+    "notHelpful": "Pas utile",
+    "feedbackReasons": "Qu’est-ce qui n’allait pas? (facultatif)",
+    "feedbackComment": "Commentaire (facultatif, sans renseignements sur le client)",
+    "feedbackSave": "Enregistrer l’évaluation",
+    "feedbackCancel": "Annuler"
   },
   "Appointments": {
     "title": "Rendez-vous",
@@ -647,6 +654,16 @@
       "CONSENT_EXPIRED": "(consentement expiré)",
       "RATE_LIMITED": "(limite quotidienne atteinte)",
       "NO_ADDRESS": "(aucun téléphone ni courriel)"
+    },
+    "LearningCategory": {
+      "KNOWLEDGE_RETRIEVAL": "Information manquante ou erronée tirée de nos documents",
+      "GROUNDING": "A affirmé quelque chose que nos données n’appuient pas",
+      "TOOL_SELECTION": "A utilisé le mauvais outil, ou aucun",
+      "TOOL_EXECUTION": "Une recherche ou une action a échoué",
+      "SALES_CONVERSATION": "Ton ou approche de vente",
+      "LEAD_QUALIFICATION": "A mal cerné les besoins du client",
+      "BOOKING_FOLLOW_UP": "Rendez-vous ou suivi",
+      "HUMAN_HANDOFF": "Aurait dû (ou n’aurait pas dû) transférer à l’équipe"
     }
   }
 }
