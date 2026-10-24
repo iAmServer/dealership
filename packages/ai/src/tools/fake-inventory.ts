@@ -85,7 +85,11 @@ const FIELDS: ComparedField[] = ['trim', 'status', 'price', 'msrp', 'mileage'];
  * through the API's provider. Only `dealer-a` has vehicles, so a lookup from another
  * dealership finds nothing.
  */
-export function fakeInventory(vehicles: Vehicle[] = SCENARIO_VEHICLES): ToolServices['inventory'] {
+export function fakeInventory(
+  vehicles: Vehicle[] = SCENARIO_VEHICLES,
+  /** Floor prices by VIN. */
+  floors: Record<string, number> = {},
+): ToolServices['inventory'] {
   const own = (dealershipId: string) => vehicles.filter((v) => v.dealershipId === dealershipId);
   const get = (dealershipId: string, id: string) =>
     own(dealershipId).find((v) => v.id === id) ?? null;
@@ -95,6 +99,8 @@ export function fakeInventory(vehicles: Vehicle[] = SCENARIO_VEHICLES): ToolServ
         .filter((v) => matches(v, filters))
         .slice(0, filters.limit ?? 20),
     get: async ({ dealershipId }, id) => get(dealershipId, id),
+    floorPrice: async ({ dealershipId }, vin) =>
+      own(dealershipId).some((v) => v.vin === vin) ? (floors[vin] ?? null) : null,
     compare: async ({ dealershipId }, ids) => {
       const found = ids.map((id) => get(dealershipId, id));
       if (found.some((v) => !v)) return null;

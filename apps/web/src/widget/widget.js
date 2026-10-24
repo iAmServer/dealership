@@ -7,7 +7,6 @@
   const KEY = script.dataset.widgetKey;
   const API = (script.dataset.apiUrl || new URL(script.src).origin + '/api').replace(/\/$/, '');
   const WS_URL = script.dataset.wsUrl || API.replace(/^http/, 'ws') + '/chat/ws';
-  const VOICE_URL = script.dataset.voiceUrl || API.replace(/^http/, 'ws') + '/chat/voice';
   const STORE = 'dealership-chat:' + KEY;
   /** The web app serving this script: its fonts and the demo vehicle photos live there too. */
   const ORIGIN = new URL(script.src).origin;
@@ -43,8 +42,6 @@
       connecting: 'Connecting…',
       listening: 'Listening… go ahead.',
       speaking: 'Speaking…',
-      interrupt: 'Interrupt',
-      notHeard: "Sorry, I didn't catch that. Go ahead.",
       mute: 'Mute',
       unmute: 'Unmute',
       hangUp: 'Hang up',
@@ -94,8 +91,6 @@
       connecting: 'Connexion…',
       listening: 'À l’écoute… allez-y.',
       speaking: 'Réponse en cours…',
-      interrupt: 'Interrompre',
-      notHeard: 'Désolé, je n’ai pas bien compris. Allez-y.',
       mute: 'Couper le micro',
       unmute: 'Activer le micro',
       hangUp: 'Raccrocher',
@@ -306,8 +301,9 @@
     icon('close') +
     '</button></header>' +
     '<div class="log" role="log" aria-live="polite"></div>' +
-    '<div class="callbar" hidden><span class="level" aria-hidden="true"></span><span class="callstate" aria-live="polite"></span><button class="tool interrupt" type="button" hidden></button><button class="tool mute" type="button" aria-pressed="false"></button><button class="tool hangup" type="button"></button></div>' +
+    '<div class="callbar" hidden><span class="level" aria-hidden="true"></span><span class="callstate" aria-live="polite"></span><button class="tool mute" type="button" aria-pressed="false"></button><button class="tool hangup" type="button"></button></div>' +
     '<div class="status" aria-live="polite"></div>' +
+    '<div class="audio" hidden></div>' +
     '<form><input name="message" autocomplete="off" maxlength="2000" required><button class="send" type="submit"></button></form>' +
     '</section>' +
     '<div class="lightbox" role="dialog" aria-modal="true" hidden>' +
@@ -338,12 +334,12 @@
   const callState = $('.callstate');
   const level = $('.level');
   const muteButton = $('.mute');
-  const interruptButton = $('.interrupt');
+  const audioSink = $('.audio');
 
   const LAUNCHER_LABEL = { CHAT: 'open', CALL: 'callUs', ASK: 'contactUs' };
 
   function renderLabels() {
-    $('.launcher-label').textContent = t(LAUNCHER_LABEL[config.mode]);
+    $('.launcher-label').textContent = t(LAUNCHER_LABEL[callOffered() ? config.mode : 'CHAT']);
     $('.choices p').textContent = t('choose');
     choices.setAttribute('aria-label', t('contactUs'));
     $('.choose-chat').textContent = t('open');
@@ -352,7 +348,6 @@
     callButton.setAttribute('aria-label', t('callLabel'));
     muteButton.textContent = t(voice && voice.muted ? 'unmute' : 'mute');
     $('.hangup').textContent = t('hangUp');
-    interruptButton.textContent = t('interrupt');
     if (voice) callState.textContent = t(voice.state);
     $('h2').textContent = t('title');
     panel.setAttribute('aria-label', t('title'));
@@ -831,7 +826,8 @@
     host.classList.toggle('left', config.position === 'LEFT');
     $('.eyebrow').textContent = config.dealershipName || '';
     $('.eyebrow').hidden = !config.dealershipName;
-    callButton.hidden = config.mode === 'CHAT';
+    callButton.hidden = !callOffered();
+    if (callOffered()) loadLiveKit().catch(() => undefined);
     renderLabels();
   }
 
@@ -868,312 +864,171 @@
   }
 
   // ---- Voice call ---------------------------------------------------------------
-  // The visitor talks to the assistant in the browser (ADR-0009). The microphone level
-  // decides when they start and stop talking; each utterance goes to /chat/voice as one
-  // recording. Replies come back as text (shown in the log) and as audio, one sentence
-  // at a time, or are read by the browser when the server has no voice for the language.
-  // The microphone is not listened to while a reply plays: echo cancellation doesn't
-  // reliably remove the page's audio (and never the browser's own voice) from it, and
-  // the assistant would hear, and answer, itself. The visitor interrupts with a button.
-  const AUDIO_TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
-  const TICK_MS = 50;
-  /** Talking this long starts an utterance; this much silence ends it. */
-  const SPEECH_MS = 150;
-  const SILENCE_MS = 900;
-  const MAX_UTTERANCE_MS = 45000;
-  /** Without speech, the recording restarts so it never grows. */
-  const IDLE_RESTART_MS = 8000;
-  /** After a reply, the room's echo of it dies down before listening again. */
-  const ECHO_TAIL_MS = 600;
-  /** A dip this short (between syllables) doesn't count as the visitor stopping. */
-  const DIP_MS = 200;
+  // The visitor talks to the assistant over WebRTC (LiveKit, ADR-0011). The API opens a
+  // room for the call and the voice agent joins it; turn-taking, interruptions and echo
+  // cancellation happen there. The agent's captions arrive as text streams and show in
+  // the log; when the call ends, the log shows the saved conversation instead.
+  // English only until a French voice exists.
+  const AGENT_STATE = { listening: 'listening', thinking: 'thinking', speaking: 'speaking' };
+  const END_REASON = {
+    HANDOFF: 'callHandedOff',
+    STAFF_TOOK_OVER: 'callHandedOff',
+    TIME_LIMIT: 'callTimeLimit',
+  };
+  const TAG = /\[[^\]\n]{1,40}\]\s*/g;
+
+  /** Calls are offered when the dealership allows them and the widget speaks English. */
+  const callOffered = () => config.mode !== 'CHAT' && locale === 'en';
+
+  /** The LiveKit bundle, next to this script, loaded once. */
+  let liveKit = null;
+  function loadLiveKit() {
+    if (!liveKit)
+      liveKit = new Promise((resolve, reject) => {
+        const tag = document.createElement('script');
+        tag.src = script.dataset.livekitUrl || new URL('widget-livekit.min.js', script.src).href;
+        tag.async = true;
+        tag.onload = () =>
+          window.__dealershipLiveKit
+            ? resolve(window.__dealershipLiveKit)
+            : reject(new Error('livekit'));
+        tag.onerror = () => {
+          liveKit = null;
+          reject(new Error('livekit'));
+        };
+        document.head.append(tag);
+      });
+    return liveKit;
+  }
 
   async function startCall() {
-    if (voice) return;
-    const mimeType =
-      window.MediaRecorder && AUDIO_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
-    if (!navigator.mediaDevices || !mimeType) return setStatus('callUnsupported');
-    // Created on the click itself: made later (after the microphone prompt), browsers may
-    // start it suspended, and the call would never hear the visitor.
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
-    } catch (_error) {
-      ctx.close();
-      return setStatus('micDenied');
-    }
-    try {
-      if (!session) await startSession();
-    } catch (error) {
-      ctx.close();
-      stream.getTracks().forEach((track) => track.stop());
-      return handle({ event: 'error', data: { code: error.code } });
-    }
-    ctx.resume().catch(() => undefined);
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 1024;
-    ctx.createMediaStreamSource(stream).connect(analyser);
-    const ws = new WebSocket(VOICE_URL);
-    ws.binaryType = 'arraybuffer';
+    if (voice || !callOffered()) return;
+    if (!navigator.mediaDevices || !window.RTCPeerConnection) return setStatus('callUnsupported');
     voice = {
-      ws,
-      stream,
-      mimeType,
-      ctx,
-      analyser,
-      samples: new Float32Array(analyser.fftSize),
+      room: null,
       state: 'connecting',
       muted: false,
-      floor: 0.01,
-      loud: 0,
-      quiet: 0,
-      talking: false,
-      recording: null,
-      queue: [],
-      player: null,
-      pending: null,
-      audioDone: true,
-      handedOff: false,
-      replyId: null,
-      interrupted: null,
-      timer: null,
+      callId: null,
+      endReason: null,
+      segments: {},
     };
+    const call = voice;
     setStatus(null);
     callbar.hidden = false;
     callButton.hidden = true;
     form.hidden = true;
     setCallState('connecting');
-    ws.onopen = () =>
-      ws.send(JSON.stringify({ event: 'auth', data: { token: session.token, mimeType } }));
-    ws.onmessage = (raw) => {
-      if (typeof raw.data !== 'string') return queueAudio(raw.data);
-      onVoiceEvent(JSON.parse(raw.data));
-    };
-    ws.onclose = (event) => {
-      if (event.code === 4401) expire();
-      if (voice && voice.ws === ws)
-        endCall(
-          event.code === 4403 ? 'callUnavailable' : voice.handedOff ? 'callHandedOff' : 'callEnded',
-        );
-    };
-    voice.timer = setInterval(listen, TICK_MS);
+    try {
+      // Ask for the microphone before the call exists: a refusal costs nothing.
+      const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
+      probe.getTracks().forEach((track) => track.stop());
+    } catch (_error) {
+      return endCall('micDenied');
+    }
+    let lk;
+    try {
+      lk = await loadLiveKit();
+    } catch (_error) {
+      return endCall('callUnavailable');
+    }
+    if (voice !== call) return;
+    const room = new lk.Room({ adaptiveStream: false, dynacast: false });
+    call.room = room;
+    let joined;
+    try {
+      if (!session) await startSession();
+      const response = await fetch(API + '/chat/call', {
+        method: 'POST',
+        headers: { 'x-chat-session': session.token },
+      });
+      const body = await safeJson(response);
+      if (!response.ok) {
+        if (body.code === 'CHAT_SESSION_INVALID') expire();
+        return endCall(ERROR_STRING[body.code] || 'callUnavailable');
+      }
+      joined = body;
+    } catch (error) {
+      return endCall(ERROR_STRING[error.code] || 'callUnavailable');
+    }
+    if (voice !== call) return;
+    call.callId = joined.callId;
+    listenTo(lk, room);
+    try {
+      await room.connect(joined.url, joined.token);
+      room.startAudio().catch(() => undefined);
+      await room.localParticipant.setMicrophoneEnabled(true, {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      });
+    } catch (_error) {
+      return endCall('callUnavailable');
+    }
+  }
+
+  function listenTo({ RoomEvent, Track }, room) {
+    room.on(RoomEvent.TrackSubscribed, (track) => {
+      if (track.kind !== Track.Kind.Audio) return;
+      audioSink.append(track.attach());
+    });
+    room.on(RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((el) => el.remove()));
+    room.on(RoomEvent.ParticipantAttributesChanged, (changed, participant) => {
+      if (!voice || participant.isLocal) return;
+      if (changed['call.end_reason']) voice.endReason = changed['call.end_reason'];
+      const state = AGENT_STATE[changed['lk.agent.state']];
+      if (state) setCallState(state);
+    });
+    room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+      const talking = speakers.some((speaker) => speaker.isLocal);
+      level.style.transform = talking ? 'scale(1.8)' : 'scale(1)';
+    });
+    room.on(RoomEvent.Disconnected, () => {
+      if (voice && voice.room === room) endCall(END_REASON[voice.endReason] || 'callEnded');
+    });
+    room.registerTextStreamHandler('lk.transcription', (reader, participant) =>
+      caption(reader, participant.identity === room.localParticipant.identity),
+    );
+  }
+
+  /** A live caption: the visitor's words or the assistant's, as they're said, without vocal tags. */
+  async function caption(reader, fromVisitor) {
+    if (!voice) return;
+    const segments = voice.segments;
+    const id = (reader.info.attributes || {})['lk.segment_id'] || reader.info.id;
+    let text = '';
+    for await (const delta of reader) {
+      text += delta;
+      const before = segments[id] ? segments[id].text : '';
+      // A later stream of a segment repeats it in full, or carries the rest of it.
+      const full = text.startsWith(before) ? text : before + text;
+      if (!segments[id])
+        segments[id] = { body: addMessage(fromVisitor ? 'USER' : 'ASSISTANT', ''), text: '' };
+      segments[id].body.parentElement.classList.add('caption');
+      segments[id].body.textContent = full.replace(TAG, '');
+      segments[id].latest = full;
+      log.scrollTop = log.scrollHeight;
+    }
+    if (segments[id]) segments[id].text = segments[id].latest || '';
   }
 
   function setCallState(key) {
     voice.state = key;
     callState.textContent = t(key);
-    interruptButton.hidden = key !== 'speaking';
   }
 
-  function onVoiceEvent({ event, data }) {
-    if (event === 'ready') {
-      setCallState('listening');
-      record();
-    } else if (event === 'heard') addMessage('USER', data.content, data.id);
-    else if (event === 'nothing-heard') {
-      setCallState('notHeard');
-      record();
-    } else if (event === 'status') setCallState(data.stage === 'tool' ? 'tool' : 'thinking');
-    else if (event === 'reply') {
-      if (data.message)
-        addMessage(data.message.role, data.message.content, data.message.id, data.message.vehicles);
-      voice.handedOff = voice.handedOff || data.handedOff;
-      voice.locale = data.locale;
-      voice.replyId = data.message && data.message.id;
-      if (!data.message) return afterReply();
-      setCallState('speaking');
-      stopRecording();
-      if (data.speech === 'browser') {
-        voice.audioDone = true;
-        voice.queue.push({ text: data.message.content });
-        playNext();
-      } else voice.audioDone = false;
-    } else if (event === 'audio') voice.pending = data;
-    else if (event === 'audio.end') {
-      // What was already on its way when the visitor interrupted is not played.
-      if (data.replyId === voice.interrupted) return;
-      voice.audioDone = true;
-      if (data.rest) voice.queue.push({ text: data.rest });
-      if (!voice.player) playNext();
-    } else if (event === 'ended') endCall('callTimeLimit');
-    else if (event === 'error') {
-      if (data.code === 'VOICE_UNAVAILABLE' || data.code === 'CHAT_SESSION_INVALID')
-        return endCall(ERROR_STRING[data.code]);
-      setStatus(ERROR_STRING[data.code] || 'error');
-      setCallState('listening');
-      record();
-    }
-  }
-
-  function queueAudio(buffer) {
-    const pending = voice.pending;
-    voice.pending = null;
-    if (!pending || pending.replyId === voice.interrupted) return;
-    voice.queue.push({ blob: new Blob([buffer], { type: pending.mimeType }), text: pending.text });
-    if (!voice.player) playNext();
-  }
-
-  /** Plays the queued sentences in order; then the visitor's turn again. */
-  function playNext() {
-    if (!voice) return;
-    const next = voice.queue.shift();
-    if (!next) {
-      voice.player = null;
-      if (voice.audioDone && voice.state === 'speaking') afterReply();
-      return;
-    }
-    if (next.blob) {
-      const url = URL.createObjectURL(next.blob);
-      const audio = new Audio(url);
-      const done = () => {
-        URL.revokeObjectURL(url);
-        if (voice && voice.player === audio) playNext();
-      };
-      // Audio the browser won't play is read by its own voice instead, never skipped.
-      const failed = () => {
-        URL.revokeObjectURL(url);
-        if (voice && voice.player === audio) voice.player = browserSay(next.text, playNext);
-      };
-      audio.onended = done;
-      audio.onerror = failed;
-      voice.player = audio;
-      audio.play().catch(failed);
-    } else voice.player = browserSay(next.text, playNext);
-  }
-
-  /** The browser's own voice, in the conversation's language. */
-  function browserSay(text, then) {
-    if (!window.speechSynthesis) {
-      setTimeout(then, 0);
-      return { stop: () => undefined };
-    }
-    const utterance = new SpeechSynthesisUtterance(plainText(text));
-    const lang = voice.locale === 'fr-CA' ? 'fr-CA' : 'en-US';
-    utterance.lang = lang;
-    const voices = speechSynthesis.getVoices();
-    utterance.voice =
-      voices.find((v) => v.lang === lang) ||
-      voices.find((v) => v.lang.startsWith(lang.slice(0, 2))) ||
-      null;
-    const handle = {
-      stopped: false,
-      stop: () => ((handle.stopped = true), speechSynthesis.cancel()),
-    };
-    utterance.onend = utterance.onerror = () => {
-      if (!handle.stopped && voice && voice.player === handle) then();
-    };
-    speechSynthesis.speak(utterance);
-    return handle;
-  }
-
-  /** Markdown marks and table rules are not read aloud. */
-  function plainText(text) {
-    return String(text)
-      .split('\n')
-      .filter((line) => !/^\s*\|?\s*:?-{3,}/.test(line))
-      .map((line) =>
-        line
-          .replace(
-            /^\s*\|(.*)\|\s*$/,
-            (_m, cells) =>
-              cells
-                .split('|')
-                .map((c) => c.trim())
-                .join(', ') + '.',
-          )
-          .replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '')
-          .replace(/\*\*|__|`/g, ''),
-      )
-      .join(' ');
-  }
-
-  function afterReply() {
-    if (voice.handedOff) return endCall('callHandedOff');
-    setCallState('listening');
-    const call = voice;
-    setTimeout(() => {
-      if (voice === call && call.state === 'listening' && !call.recording) record();
-    }, ECHO_TAIL_MS);
-  }
-
-  /** The visitor stops the reply (the Interrupt button) and talks. */
-  function interrupt() {
-    if (!voice || voice.state !== 'speaking') return;
-    stopPlayback();
-    voice.interrupted = voice.replyId;
-    voice.ws.send(JSON.stringify({ event: 'interrupt' }));
-    afterReply();
-  }
-
-  /** Drops the recording in progress, unsent. */
-  function stopRecording() {
-    if (!voice.recording) return;
-    voice.recording.recorder.stop();
-    voice.recording = null;
-    voice.talking = false;
-  }
-
-  function stopPlayback() {
-    voice.queue = [];
-    const player = voice.player;
-    voice.player = null;
-    if (player && player.pause) player.pause();
-    if (player && player.stop) player.stop();
-  }
-
-  /** A fresh recording, so an utterance starts a little before the visitor was heard. */
-  function record() {
-    const previous = voice.recording;
-    if (previous) previous.recorder.stop();
-    const recorder = new MediaRecorder(voice.stream, { mimeType: voice.mimeType });
-    const recording = { recorder, chunks: [], startedAt: Date.now(), speechAt: 0, send: false };
-    recorder.ondataavailable = (event) => event.data.size && recording.chunks.push(event.data);
-    recorder.onstop = () => {
-      if (!recording.send || !voice || voice.ws.readyState !== WebSocket.OPEN) return;
-      new Blob(recording.chunks, { type: voice.mimeType })
-        .arrayBuffer()
-        .then((buffer) => voice && voice.ws.send(buffer));
-    };
-    recorder.start();
-    voice.recording = recording;
-    voice.talking = false;
-    voice.loud = voice.quiet = 0;
-  }
-
-  /** Every tick: the microphone level decides when the visitor starts and stops talking. */
-  function listen() {
-    if (!voice || voice.muted || !voice.recording) return;
-    // Only while it's the visitor's turn: never while a reply plays (see above).
-    if (voice.state !== 'listening' && voice.state !== 'notHeard') return;
-    voice.analyser.getFloatTimeDomainData(voice.samples);
-    let sum = 0;
-    for (let i = 0; i < voice.samples.length; i++) sum += voice.samples[i] * voice.samples[i];
-    const rms = Math.sqrt(sum / voice.samples.length);
-    level.style.transform = 'scale(' + Math.min(2.2, 1 + rms * 25).toFixed(2) + ')';
-    const loud = rms > Math.max(0.015, voice.floor * 3);
-    // The noise floor follows the room while nobody talks.
-    if (!loud && !voice.talking) voice.floor = voice.floor * 0.95 + rms * 0.05;
-    voice.quiet = loud ? 0 : voice.quiet + TICK_MS;
-    voice.loud = loud ? voice.loud + TICK_MS : voice.quiet >= DIP_MS ? 0 : voice.loud;
-    const recording = voice.recording;
-    if (!voice.talking && voice.loud >= SPEECH_MS) {
-      voice.talking = true;
-      recording.speechAt = Date.now() - voice.loud;
-    }
-    const now = Date.now();
-    if (!voice.talking) {
-      if (now - recording.startedAt > IDLE_RESTART_MS) record();
-      return;
-    }
-    if (voice.quiet >= SILENCE_MS || now - recording.speechAt > MAX_UTTERANCE_MS) {
-      recording.send = true;
-      recording.recorder.stop();
-      voice.recording = null;
-      voice.talking = false;
-      setCallState('thinking');
+  /** The saved conversation replaces the live captions once the call is over. */
+  async function showTranscript() {
+    if (!session) return;
+    try {
+      const response = await fetch(API + '/chat/messages', {
+        headers: { 'x-chat-session': session.token },
+      });
+      if (!response.ok) return;
+      const messages = await response.json();
+      log.textContent = '';
+      messages.forEach((m) => addMessage(m.role, m.content, m.id, m.vehicles));
+    } catch (_error) {
+      /* the captions stay */
     }
   }
 
@@ -1181,25 +1036,25 @@
     if (!voice) return;
     const call = voice;
     voice = null;
-    clearInterval(call.timer);
-    call.queue = [];
-    if (call.player && call.player.pause) call.player.pause();
-    if (call.player && call.player.stop) call.player.stop();
-    if (call.recording) call.recording.recorder.stop();
-    call.stream.getTracks().forEach((track) => track.stop());
-    call.ctx.close().catch(() => undefined);
-    if (call.ws.readyState === WebSocket.OPEN) {
-      call.ws.send(JSON.stringify({ event: 'hangup' }));
-      call.ws.close(1000);
-    }
+    if (call.callId && session && call.room && call.room.state !== 'disconnected')
+      fetch(API + '/chat/call/' + encodeURIComponent(call.callId), {
+        method: 'DELETE',
+        headers: { 'x-chat-session': session.token },
+        keepalive: true,
+      }).catch(() => undefined);
+    if (call.room) call.room.disconnect().catch(() => undefined);
+    audioSink.textContent = '';
+    level.style.transform = 'scale(1)';
     callbar.hidden = true;
     form.hidden = false;
-    callButton.hidden = config.mode === 'CHAT';
+    callButton.hidden = !callOffered();
     setStatus(reason);
+    if (call.callId) showTranscript();
   }
 
   // ---- Events -----------------------------------------------------------------
   launcher.addEventListener('click', () => {
+    if (!callOffered()) return openChat();
     if (config.mode === 'CALL') {
       openChat();
       startCall();
@@ -1219,11 +1074,10 @@
   });
   callButton.addEventListener('click', startCall);
   $('.hangup').addEventListener('click', () => endCall('callEnded'));
-  interruptButton.addEventListener('click', interrupt);
   muteButton.addEventListener('click', () => {
     if (!voice) return;
     voice.muted = !voice.muted;
-    voice.stream.getAudioTracks().forEach((track) => (track.enabled = !voice.muted));
+    voice.room.localParticipant.setMicrophoneEnabled(!voice.muted).catch(() => undefined);
     muteButton.setAttribute('aria-pressed', String(voice.muted));
     renderLabels();
   });
@@ -1243,6 +1097,8 @@
   $('.lang').addEventListener('click', () => {
     locale = locale === 'en' ? 'fr-CA' : 'en';
     if (session) save();
+    if (voice) endCall('callEnded');
+    callButton.hidden = !callOffered();
     renderLabels();
   });
   form.addEventListener('submit', (event) => {

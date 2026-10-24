@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import type { Page, Vehicle } from '@dealership/types';
+import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import type { Page, Vehicle, VehicleFloorPrice } from '@dealership/types';
 import { Audited } from '../audit/audited.decorator.js';
 import { RequirePermissions } from '../auth/permissions.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
@@ -7,9 +7,11 @@ import { CurrentTenant } from '../tenancy/current-tenant.decorator.js';
 import type { TenantContext } from '../tenancy/tenant-context.js';
 import {
   createVehicleSchema,
+  floorPriceSchema,
   updateVehicleSchema,
   vehicleListSchema,
   type CreateVehicleInput,
+  type FloorPriceInput,
   type UpdateVehicleInput,
   type VehicleListParams,
 } from './vehicles.schemas.js';
@@ -53,5 +55,25 @@ export class VehiclesController {
     @Body(new ZodValidationPipe(updateVehicleSchema)) body: UpdateVehicleInput,
   ): Promise<Vehicle> {
     return this.vehicles.update(tenant.dealershipId, id, body);
+  }
+
+  @Get(':id/floor-price')
+  @RequirePermissions('inventory:manage')
+  floorPrice(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id') id: string,
+  ): Promise<VehicleFloorPrice> {
+    return this.vehicles.floorPrice(tenant.dealershipId, id);
+  }
+
+  @Put(':id/floor-price')
+  @RequirePermissions('inventory:manage')
+  @Audited('vehicle.floor_price_updated', 'Vehicle')
+  setFloorPrice(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(floorPriceSchema)) body: FloorPriceInput,
+  ): Promise<VehicleFloorPrice> {
+    return this.vehicles.setFloorPrice(tenant.dealershipId, id, body);
   }
 }

@@ -10,6 +10,7 @@ import {
 import type { AgreedProduct, CreditTier, DealRules, PaymentRequest } from '@dealership/types';
 import { z } from 'zod';
 import { defineTool, ToolError, type ToolInvocation } from './define-tool.js';
+import { lowestAgentPrice } from './offers.js';
 
 const stockId = z.string().trim().min(1).max(64).describe('The vehicle id from searchInventory');
 const money = z.number().nonnegative().max(10_000_000);
@@ -241,7 +242,7 @@ export const estimateTrade = defineTool({
 export const applyDiscount = defineTool({
   name: 'applyDiscount',
   description:
-    "Take an amount off a vehicle's price, only after frequency, term, down payment and other vehicles did not reach the customer's target. The amount is the total discount on that vehicle. Within your limit it is applied and later quotes use it; above it, the result is needs_approval: tell the customer you will get the manager to approve it, then call requestHumanHandoff with reason MANAGER_APPROVAL.",
+    "Take an amount off a vehicle's price, only after frequency, term, down payment and other vehicles did not reach the customer's target. The amount is the total discount on that vehicle. Within your limit it is applied and later quotes use it; above it, the result is needs_approval: tell the customer you will get the manager to approve it, then call requestHumanHandoff with reason MANAGER_APPROVAL. below_floor means the dealership can't go that low: offer lowestPrice instead. When the customer names a price, use checkOffer instead.",
   input: z.object({
     stockId,
     amount: z.number().positive().max(1_000_000).describe('Total discount on this vehicle, in CAD'),
@@ -254,8 +255,15 @@ export const applyDiscount = defineTool({
     ]);
     if (!vehicle) throw new ToolError('VEHICLE_NOT_FOUND');
     if (vehicle.price == null) throw new ToolError('VEHICLE_HAS_NO_PRICE');
-    if (amount > maxDiscountWithoutApproval(rules, vehicle.price))
-      return { status: 'needs_approval' as const, requested: amount };
+    const floor = await services.inventory.floorPrice(context, vehicle.vin);
+    const maxDiscount = maxDiscountWithoutApproval(rules, vehicle.price);
+    // The unit's floor is never revealed: the agent learns only what it may offer instead.
+    if (floor != null && vehicle.price - amount < floor)
+      return {
+        status: 'below_floor' as const,
+        lowestPrice: lowestAgentPrice(vehicle.price, maxDiscount, floor),
+      };
+    if (amount > maxDiscount) return { status: 'needs_approval' as const, requested: amount };
     remember({ appliedDiscounts: { ...context.appliedDiscounts, [vehicle.id]: amount } });
     return {
       status: 'applied' as const,

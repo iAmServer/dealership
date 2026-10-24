@@ -11,18 +11,14 @@ import { ChatWidgetService } from './chat-widget.service.js';
 import { ChatController } from './chat.controller.js';
 import { ChatGateway } from './chat.gateway.js';
 import { CHAT_LIMITS, CHAT_REDIS, DEFAULT_CHAT_LIMITS } from './chat.tokens.js';
-import { DEFAULT_SPEECH_ENGINE, SPEECH_ENGINE } from './voice.js';
-import { VoiceGateway } from './voice.gateway.js';
 
-/** Public web chat (widget sessions, messages and voice calls) and its admin settings. */
+/** Public web chat (widget sessions and messages) and its admin settings. Calls: VoiceModule. */
 @Module({
   imports: [ConversationsModule, AIModule],
   controllers: [ChatController, ChatWidgetController],
   providers: [
     ChatSessionService,
     ChatGateway,
-    VoiceGateway,
-    { provide: SPEECH_ENGINE, useValue: DEFAULT_SPEECH_ENGINE },
     ChatWidgetService,
     ChatRateLimiter,
     {
