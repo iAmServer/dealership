@@ -44,7 +44,8 @@
       speaking: 'Speaking…',
       mute: 'Mute',
       unmute: 'Unmute',
-      hangUp: 'Hang up',
+      endCall: 'End call',
+      voiceCall: 'Voice call',
       callEnded: 'Call ended.',
       callHandedOff: 'A member of our team will follow up with you.',
       callTimeLimit: 'The call reached its time limit. You can call again.',
@@ -93,7 +94,8 @@
       speaking: 'Réponse en cours…',
       mute: 'Couper le micro',
       unmute: 'Activer le micro',
-      hangUp: 'Raccrocher',
+      endCall: 'Terminer l’appel',
+      voiceCall: 'Appel vocal',
       callEnded: 'Appel terminé.',
       callHandedOff: 'Un membre de notre équipe fera le suivi avec vous.',
       callTimeLimit: 'L’appel a atteint sa durée maximale. Vous pouvez rappeler.',
@@ -166,6 +168,11 @@
     next: '<path d="M6 3l5 5-5 5" stroke-linecap="round" stroke-linejoin="round"/>',
     plus: '<path d="M8 3v10M3 8h10" stroke-linecap="round"/>',
     minus: '<path d="M3 8h10" stroke-linecap="round"/>',
+    mic: '<rect x="6" y="1.75" width="4" height="8" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 009 0M8 12v2.25" stroke-linecap="round"/>',
+    micOff:
+      '<rect x="6" y="1.75" width="4" height="8" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 009 0M8 12v2.25M2.5 2.5l11 11" stroke-linecap="round"/>',
+    phoneDown:
+      '<path d="M1.75 9.5c3.5-3.4 9-3.4 12.5 0l-1.5 2-2.5-1V8.6a7.5 7.5 0 00-4.5 0V10.5l-2.5 1z" stroke-linejoin="round"/>',
   };
   const icon = (name) =>
     '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
@@ -195,9 +202,9 @@
   }
 
   const STYLE = [
-    ':host{all:initial;--paper:#fff;--bg:#fff;--grid:rgb(21 21 21/.035);--panel:#f0f8f9;--fg:#151515;--body:#424242;--muted:#706f6f;--label:#7b5953;--rule:#dcdcdc;--edge:#cbcac8;--mark:#29735c;--negative:#a3352a;--accent:#151515;--accent-fg:#fff;--outline:#151515;--shadow:0 20px 25px -5px rgb(0 0 0/.04),0 8px 10px -6px rgb(0 0 0/.04);--sans:"Dealership Chat Sans",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--display:"Dealership Chat Display",Manrope,ui-sans-serif,system-ui,sans-serif;--mono:"Dealership Chat Mono","IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace}',
+    ':host{all:initial;--paper:#fff;--bg:#fff;--grid:rgb(21 21 21/.035);--panel:#f0f8f9;--fg:#151515;--body:#424242;--muted:#706f6f;--label:#7b5953;--rule:#dcdcdc;--edge:#cbcac8;--mark:#29735c;--orb-hi:#6fb59b;--glow:rgb(41 115 92/.3);--negative:#a3352a;--accent:#151515;--accent-fg:#fff;--outline:#151515;--shadow:0 20px 25px -5px rgb(0 0 0/.04),0 8px 10px -6px rgb(0 0 0/.04);--sans:"Dealership Chat Sans",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--display:"Dealership Chat Display",Manrope,ui-sans-serif,system-ui,sans-serif;--mono:"Dealership Chat Mono","IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace}',
     // Dark mode: the Forest Ledger surface, Mint as the one pale action (as on the dashboard).
-    '@media (prefers-color-scheme:dark){:host{--paper:#102b25;--bg:#0c221d;--grid:rgb(255 255 255/.035);--panel:#15362f;--fg:#f2f4f3;--body:rgb(255 255 255/.8);--muted:rgb(255 255 255/.6);--label:#d2b5ae;--rule:rgb(255 255 255/.12);--edge:rgb(255 255 255/.2);--mark:#bae0cf;--negative:#f0a197;--accent:#bae0cf;--accent-fg:#151515;--outline:rgb(255 255 255/.6);--shadow:0 20px 25px -5px rgb(0 0 0/.3),0 8px 10px -6px rgb(0 0 0/.3)}}',
+    '@media (prefers-color-scheme:dark){:host{--paper:#102b25;--bg:#0c221d;--grid:rgb(255 255 255/.035);--panel:#15362f;--fg:#f2f4f3;--body:rgb(255 255 255/.8);--muted:rgb(255 255 255/.6);--label:#d2b5ae;--rule:rgb(255 255 255/.12);--edge:rgb(255 255 255/.2);--mark:#bae0cf;--orb-hi:#effaf5;--glow:rgb(186 224 207/.28);--negative:#f0a197;--accent:#bae0cf;--accent-fg:#151515;--outline:rgb(255 255 255/.6);--shadow:0 20px 25px -5px rgb(0 0 0/.3),0 8px 10px -6px rgb(0 0 0/.3)}}',
     '*{box-sizing:border-box;font-family:var(--sans);font-feature-settings:"cv10" 1,"ss07" 1,"ss08" 1;-webkit-font-smoothing:antialiased}',
     'button{font:inherit;cursor:pointer;margin:0}',
     'svg{display:block;width:16px;height:16px;flex:none}',
@@ -235,10 +242,26 @@
     'input:focus{border-color:var(--fg)}',
     '.send{padding:8px 16px;border:1px solid var(--accent);border-radius:2px;background:var(--accent);color:var(--accent-fg);font-size:14px;font-weight:600;line-height:1.5}',
     '.send:disabled{opacity:.5;cursor:not-allowed}',
-    '.callbar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--rule);background:var(--paper)}',
-    '.level{flex:none;width:12px;height:12px;border-radius:50%;background:var(--mark);transition:transform 80ms linear}',
-    '.callstate{flex:1;font-family:var(--mono);font-size:12px;font-weight:500;color:var(--body)}',
-    '.callbar .hangup{border-radius:2px;background:var(--negative);color:var(--paper);box-shadow:none}',
+    // The voice call: a circle that moves with whoever is talking, over the graph paper.
+    '.call-stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;padding:24px 16px 20px;background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:32px 32px}',
+    '.orb-area{flex:1;min-height:200px;width:100%;display:grid;place-items:center}',
+    '.orb{width:160px;height:160px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--orb-hi),var(--mark) 72%);box-shadow:0 0 calc(24px + var(--level,0) * 56px) var(--glow);transform:scale(calc(1 + var(--level,0) * .28));transition:transform 90ms linear,box-shadow 90ms linear,opacity .3s}',
+    '.orb.connecting{opacity:.45;animation:breathe 2.4s ease-in-out infinite alternate}',
+    '.orb.thinking{animation:breathe 1.6s ease-in-out infinite alternate}',
+    '.orb.muted{opacity:.4}',
+    '@keyframes breathe{from{transform:scale(.94)}to{transform:scale(1.04)}}',
+    '.call-state{margin:16px 0 0;font-family:var(--mono);font-size:14px;font-weight:500;line-height:1.2;color:var(--label)}',
+    // The latest words, bottom-aligned: older lines scroll off the top.
+    '.captions{display:flex;flex-direction:column;justify-content:flex-end;width:100%;max-width:320px;height:4.5em;margin:12px 0 0;overflow:hidden;text-align:center;font-size:16px;font-weight:360;line-height:1.5;color:var(--body);-webkit-mask-image:linear-gradient(transparent,#000 1.5em);mask-image:linear-gradient(transparent,#000 1.5em)}',
+    '.captions.visitor{color:var(--muted)}',
+    '.controls{display:flex;align-items:center;justify-content:center;gap:16px;width:100%;padding-top:20px}',
+    '.controls svg{width:20px;height:20px}',
+    '.round{display:grid;place-items:center;width:52px;height:52px;padding:0;border:1px solid var(--outline);border-radius:50%;background:var(--paper);color:var(--fg)}',
+    '.round:hover{background:var(--panel)}',
+    '.round[aria-pressed="true"]{border-color:var(--fg);background:var(--fg);color:var(--paper)}',
+    '.end-call{display:inline-flex;align-items:center;gap:8px;height:52px;padding:0 20px;border:1px solid var(--negative);border-radius:2px;background:var(--negative);color:var(--paper);font-size:14px;font-weight:600;line-height:1.5}',
+    '.end-call:hover{filter:brightness(1.08)}',
+    '@media (prefers-reduced-motion:reduce){.orb{transition:none;transform:none!important;animation:none!important}}',
     '.choices{position:fixed;right:20px;bottom:80px;z-index:2147483001;display:flex;flex-direction:column;gap:8px;min-width:240px;padding:16px;border:1px solid var(--rule);border-radius:8px;background:var(--paper);color:var(--fg);box-shadow:var(--shadow)}',
     '.choices p{margin:0 0 4px;font-family:var(--display);font-size:16px;font-weight:450;line-height:1.3}',
     '.choices button{padding:8px 16px;border:1px solid var(--accent);border-radius:2px;font-size:14px;font-weight:600;line-height:1.5}',
@@ -279,6 +302,8 @@
       '.panel,:host(.left) .panel{inset:0;width:100%;height:100%;height:100dvh;border:0;border-radius:0;box-shadow:none}' +
       'header{padding-top:max(12px,env(safe-area-inset-top))}' +
       'form{padding-bottom:max(12px,env(safe-area-inset-bottom))}' +
+      // In a call the status line is last: it keeps the controls above the home indicator.
+      '.panel.calling .status{padding-bottom:max(4px,env(safe-area-inset-bottom))}' +
       '.launcher{right:16px;bottom:16px}:host(.left) .launcher{left:16px}' +
       '.choices,:host(.left) .choices{left:16px;right:16px;bottom:76px;min-width:0}' +
       '.msg{max-width:92%}.vehicles{width:100%}' +
@@ -301,7 +326,9 @@
     icon('close') +
     '</button></header>' +
     '<div class="log" role="log" aria-live="polite"></div>' +
-    '<div class="callbar" hidden><span class="level" aria-hidden="true"></span><span class="callstate" aria-live="polite"></span><button class="tool mute" type="button" aria-pressed="false"></button><button class="tool hangup" type="button"></button></div>' +
+    '<div class="call-stage" role="group" hidden><div class="orb-area"><span class="orb" aria-hidden="true"></span></div><p class="call-state" aria-live="polite"></p><p class="captions"><span></span></p><div class="controls"><button class="round mute" type="button" aria-pressed="false"></button><button class="end-call" type="button">' +
+    icon('phoneDown') +
+    '<span></span></button></div></div>' +
     '<div class="status" aria-live="polite"></div>' +
     '<div class="audio" hidden></div>' +
     '<form><input name="message" autocomplete="off" maxlength="2000" required><button class="send" type="submit"></button></form>' +
@@ -330,9 +357,11 @@
   const choices = $('.choices');
   const callButton = $('.call');
   const chooseCall = $('.choose-call');
-  const callbar = $('.callbar');
-  const callState = $('.callstate');
-  const level = $('.level');
+  const callStage = $('.call-stage');
+  const callState = $('.call-state');
+  const orb = $('.orb');
+  const captions = $('.captions');
+  const endCallButton = $('.end-call');
   const muteButton = $('.mute');
   const audioSink = $('.audio');
 
@@ -346,8 +375,11 @@
     chooseCall.textContent = t('callAssistant');
     callButton.textContent = t('call');
     callButton.setAttribute('aria-label', t('callLabel'));
-    muteButton.textContent = t(voice && voice.muted ? 'unmute' : 'mute');
-    $('.hangup').textContent = t('hangUp');
+    const muted = Boolean(voice && voice.muted);
+    muteButton.innerHTML = icon(muted ? 'micOff' : 'mic');
+    muteButton.setAttribute('aria-label', t(muted ? 'unmute' : 'mute'));
+    $('.end-call span').textContent = t('endCall');
+    callStage.setAttribute('aria-label', t('voiceCall'));
     if (voice) callState.textContent = t(voice.state);
     $('h2').textContent = t('title');
     panel.setAttribute('aria-label', t('title'));
@@ -866,8 +898,9 @@
   // ---- Voice call ---------------------------------------------------------------
   // The visitor talks to the assistant over WebRTC (LiveKit, ADR-0011). The API opens a
   // room for the call and the voice agent joins it; turn-taking, interruptions and echo
-  // cancellation happen there. The agent's captions arrive as text streams and show in
-  // the log; when the call ends, the log shows the saved conversation instead.
+  // cancellation happen there. During the call a stage replaces the log: a circle that
+  // moves with whoever is talking and the latest caption (captions arrive as text streams).
+  // When the call ends, the log comes back with the saved conversation.
   // English only until a French voice exists.
   const AGENT_STATE = { listening: 'listening', thinking: 'thinking', speaking: 'speaking' };
   const END_REASON = {
@@ -911,13 +944,22 @@
       callId: null,
       endReason: null,
       segments: {},
+      /** How loud the visitor's microphone and the assistant's voice are, 0–1. */
+      micVolume: null,
+      agentVolume: null,
+      analysers: [],
+      level: 0,
+      frame: 0,
     };
     const call = voice;
     setStatus(null);
-    callbar.hidden = false;
+    captions.classList.remove('visitor');
+    captions.firstChild.textContent = '';
+    showStage(true);
     callButton.hidden = true;
-    form.hidden = true;
     setCallState('connecting');
+    animateOrb();
+    endCallButton.focus();
     try {
       // Ask for the microphone before the call exists: a refusal costs nothing.
       const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -966,10 +1008,16 @@
     }
   }
 
-  function listenTo({ RoomEvent, Track }, room) {
-    room.on(RoomEvent.TrackSubscribed, (track) => {
+  function listenTo(lk, room) {
+    const { RoomEvent, Track } = lk;
+    room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
       if (track.kind !== Track.Kind.Audio) return;
       audioSink.append(track.attach());
+      if (voice) voice.agentVolume = volumeOf(lk, track, participant);
+    });
+    room.on(RoomEvent.LocalTrackPublished, (publication, participant) => {
+      if (voice && publication.track && publication.track.kind === Track.Kind.Audio)
+        voice.micVolume = volumeOf(lk, publication.track, participant);
     });
     room.on(RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((el) => el.remove()));
     room.on(RoomEvent.ParticipantAttributesChanged, (changed, participant) => {
@@ -977,10 +1025,6 @@
       if (changed['call.end_reason']) voice.endReason = changed['call.end_reason'];
       const state = AGENT_STATE[changed['lk.agent.state']];
       if (state) setCallState(state);
-    });
-    room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
-      const talking = speakers.some((speaker) => speaker.isLocal);
-      level.style.transform = talking ? 'scale(1.8)' : 'scale(1)';
     });
     room.on(RoomEvent.Disconnected, () => {
       if (voice && voice.room === room) endCall(END_REASON[voice.endReason] || 'callEnded');
@@ -1006,6 +1050,8 @@
       segments[id].body.parentElement.classList.add('caption');
       segments[id].body.textContent = full.replace(TAG, '');
       segments[id].latest = full;
+      captions.firstChild.textContent = segments[id].body.textContent;
+      captions.classList.toggle('visitor', fromVisitor);
       log.scrollTop = log.scrollHeight;
     }
     if (segments[id]) segments[id].text = segments[id].latest || '';
@@ -1014,6 +1060,42 @@
   function setCallState(key) {
     voice.state = key;
     callState.textContent = t(key);
+    orb.className = 'orb ' + key + (voice.muted ? ' muted' : '');
+  }
+
+  /** A track's loudness, from LiveKit's analyser (or the coarser level the server reports). */
+  function volumeOf(lk, track, participant) {
+    try {
+      const analyser = lk.createAudioAnalyser(track);
+      voice.analysers.push(analyser);
+      return analyser.calculateVolume;
+    } catch (_error) {
+      return () => participant.audioLevel || 0;
+    }
+  }
+
+  /** The circle grows with the visitor's voice while listening and the assistant's while it speaks. */
+  function animateOrb() {
+    const call = voice;
+    if (!call) return;
+    const source =
+      call.state === 'speaking'
+        ? call.agentVolume
+        : call.state === 'listening' && !call.muted
+          ? call.micVolume
+          : null;
+    const target = source ? Math.min(1, source() * 2.5) : 0;
+    call.level += (target - call.level) * 0.3;
+    orb.style.setProperty('--level', call.level.toFixed(3));
+    call.frame = requestAnimationFrame(animateOrb);
+  }
+
+  /** The stage replaces the log and the message box while a call is on. */
+  function showStage(on) {
+    callStage.hidden = !on;
+    log.hidden = on;
+    form.hidden = on;
+    panel.classList.toggle('calling', on);
   }
 
   /** The saved conversation replaces the live captions once the call is over. */
@@ -1043,12 +1125,15 @@
         keepalive: true,
       }).catch(() => undefined);
     if (call.room) call.room.disconnect().catch(() => undefined);
+    cancelAnimationFrame(call.frame);
+    call.analysers.forEach((analyser) => analyser.cleanup().catch(() => undefined));
     audioSink.textContent = '';
-    level.style.transform = 'scale(1)';
-    callbar.hidden = true;
-    form.hidden = false;
+    orb.style.removeProperty('--level');
+    showStage(false);
+    log.scrollTop = log.scrollHeight;
     callButton.hidden = !callOffered();
     setStatus(reason);
+    if (!panel.hidden) input.focus();
     if (call.callId) showTranscript();
   }
 
@@ -1073,12 +1158,13 @@
     startCall();
   });
   callButton.addEventListener('click', startCall);
-  $('.hangup').addEventListener('click', () => endCall('callEnded'));
+  endCallButton.addEventListener('click', () => endCall('callEnded'));
   muteButton.addEventListener('click', () => {
     if (!voice) return;
     voice.muted = !voice.muted;
     voice.room.localParticipant.setMicrophoneEnabled(!voice.muted).catch(() => undefined);
     muteButton.setAttribute('aria-pressed', String(voice.muted));
+    orb.classList.toggle('muted', voice.muted);
     renderLabels();
   });
   choices.addEventListener('keydown', (event) => {

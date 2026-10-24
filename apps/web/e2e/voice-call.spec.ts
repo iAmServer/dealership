@@ -62,7 +62,36 @@ test.describe('voice calls from the widget', () => {
     ).toBeVisible();
     expect(asked).toBe(1);
     await expect(dialog.getByRole('textbox')).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Hang up' })).toBeHidden();
+    await expect(dialog.getByRole('group', { name: 'Voice call' })).toBeHidden();
+    await expect(dialog.getByRole('button', { name: 'End call' })).toBeHidden();
+  });
+
+  test('a call shows the voice stage until End call, then the chat comes back', async ({
+    page,
+  }) => {
+    await offerCalls(page);
+    // The call stays connecting: the platform hasn't answered yet.
+    let release: () => void = () => undefined;
+    await page.route('**/chat/call', (route) => {
+      release = () => void route.abort().catch(() => undefined);
+    });
+    await page.goto('/en/chat-demo');
+    await page.getByRole('button', { name: 'Contact us' }).click();
+    await page.getByRole('button', { name: 'Talk to our assistant' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Chat with us' });
+    const stage = dialog.getByRole('group', { name: 'Voice call' });
+    await expect(stage).toBeVisible();
+    await expect(stage.getByText('Connecting…')).toBeVisible();
+    await expect(stage.getByRole('button', { name: 'Mute' })).toBeVisible();
+    await expect(dialog.getByRole('log')).toBeHidden();
+    await expect(dialog.getByRole('textbox')).toBeHidden();
+
+    await stage.getByRole('button', { name: 'End call' }).click();
+    await expect(stage).toBeHidden();
+    await expect(dialog.getByText('Call ended.')).toBeVisible();
+    await expect(dialog.getByRole('log')).toBeVisible();
+    await expect(dialog.getByRole('textbox')).toBeVisible();
+    release();
   });
 });
 
