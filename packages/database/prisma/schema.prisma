@@ -1032,8 +1032,8 @@ model ChatWidget {
   enabled        Boolean        @default(true)
   /// What the launcher offers: chat, a voice call with the assistant in the browser, or a choice.
   mode           WidgetMode     @default(CHAT)
-  /// Brand colour (#rrggbb) of the launcher, the header and the visitor's messages.
-  color          String         @default("#b4142d")
+  /// Dealership colour (#rrggbb) of the launcher, the buttons and the visitor's messages; Ink by default.
+  color          String         @default("#151515")
   position       WidgetPosition @default(RIGHT)
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt

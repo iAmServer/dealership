@@ -1,37 +1,69 @@
+// Tokens follow docs/DESIGN.md ("treasury ledger on graph paper").
 :root {
   color-scheme: light;
-  --color-bg: #f5f6f8;
+  --color-bg: #ffffff;
+  --color-grid: rgb(21 21 21 / 0.035);
   --color-surface: #ffffff;
-  --color-fg: #111827;
-  --color-muted: #5b6474;
-  --color-border: #dfe3ea;
-  --color-accent: #b4142d;
+  --color-surface-alt: #f0f8f9;
+  --color-fg: #151515;
+  --color-body: #424242;
+  --color-muted: #706f6f;
+  --color-label: #7b5953;
+  --color-border: #dcdcdc;
+  --color-border-strong: #cbcac8;
+  --color-accent: #151515;
   --color-accent-fg: #ffffff;
-  --color-negative: #b42318;
-  --color-badge-neutral: #e9ecf1;
-  --color-badge-positive: #d8f2e0;
-  --color-badge-warning: #fdefc8;
-  --color-badge-negative: #fbdcd9;
-  --color-badge-info: #dbe8fb;
+  --color-mark: #29735c;
+  --color-negative: #a3352a;
+  --color-badge-neutral: #efefed;
+  --color-badge-neutral-fg: #424242;
+  --color-badge-positive: #dcefe6;
+  --color-badge-positive-fg: #1f5a48;
+  --color-badge-warning: #f5ecdc;
+  --color-badge-warning-fg: #6b4c1e;
+  --color-badge-negative: #f6e3e0;
+  --color-badge-negative-fg: #8a2c22;
+  --color-badge-info: #e1f0f3;
+  --color-badge-info-fg: #23525c;
+  --shadow-nav: 0 20px 25px -5px rgb(0 0 0 / 0.04), 0 8px 10px -6px rgb(0 0 0 / 0.04);
   --radius: 8px;
+  --radius-control: 2px;
+  --radius-nav: 4px;
+  --radius-input: 0;
+  --font-display: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+// Dark mode moves the sheet onto the Forest Ledger closing surface; Mint becomes the one pale action.
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --color-bg: #0e1116;
-    --color-surface: #161b22;
-    --color-fg: #e6e9ef;
-    --color-muted: #9aa4b2;
-    --color-border: #2a313c;
-    --color-accent: #ff6b7f;
-    --color-accent-fg: #0e1116;
-    --color-negative: #ff8a80;
-    --color-badge-neutral: #2a313c;
-    --color-badge-positive: #1d3b2a;
-    --color-badge-warning: #463a13;
-    --color-badge-negative: #4a1f1c;
-    --color-badge-info: #1c2f4a;
+    --color-bg: #0c221d;
+    --color-grid: rgb(255 255 255 / 0.035);
+    --color-surface: #102b25;
+    --color-surface-alt: #15362f;
+    --color-fg: #f2f4f3;
+    --color-body: rgb(255 255 255 / 0.8);
+    --color-muted: rgb(255 255 255 / 0.6);
+    --color-label: #d2b5ae;
+    --color-border: rgb(255 255 255 / 0.12);
+    --color-border-strong: rgb(255 255 255 / 0.2);
+    --color-accent: #bae0cf;
+    --color-accent-fg: #151515;
+    --color-mark: #bae0cf;
+    --color-negative: #f0a197;
+    --color-badge-neutral: rgb(255 255 255 / 0.08);
+    --color-badge-neutral-fg: rgb(255 255 255 / 0.85);
+    --color-badge-positive: #1d4a3c;
+    --color-badge-positive-fg: #bae0cf;
+    --color-badge-warning: #4a3b20;
+    --color-badge-warning-fg: #f0d9a8;
+    --color-badge-negative: #4d2520;
+    --color-badge-negative-fg: #f6c1b9;
+    --color-badge-info: #183f47;
+    --color-badge-info-fg: #bfe3ea;
+    --shadow-nav: 0 1px 0 rgb(255 255 255 / 0.06);
   }
 }
 
@@ -41,15 +73,53 @@
 
 body {
   margin: 0;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
-  background: var(--color-bg);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.5;
+  font-feature-settings:
+    'cv10' 1,
+    'ss07' 1,
+    'ss08' 1;
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--color-bg);
+  // Faint graph-paper rules behind everything.
+  background-image:
+    linear-gradient(var(--color-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+  color: var(--color-fg);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 450;
+  letter-spacing: normal;
   color: var(--color-fg);
 }
 
 a {
   color: inherit;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-mark);
+  outline-offset: 2px;
+}
+
+pre {
+  overflow-x: auto;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  font-size: 0.8125rem;
 }

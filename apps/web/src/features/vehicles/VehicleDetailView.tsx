@@ -27,6 +27,24 @@ export function VehicleDetailView({ id }: { id: string }) {
           <PageHeader title={vehicleName(v)}>
             <Link href="/vehicles">{tCommon('backToList')}</Link>
           </PageHeader>
+          {!!v.images?.length && (
+            <section className={uiStyles.card} aria-labelledby="vehicle-photos">
+              <h2 id="vehicle-photos">{t('photos')}</h2>
+              <div className={uiStyles.photoStrip}>
+                {v.images.map((src, index) => (
+                  <a key={src} href={src} target="_blank" rel="noreferrer">
+                    {/* Photos come from the dealership's inventory feed: any host, no Next image optimisation. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={src}
+                      alt={t('photo', { n: index + 1, total: v.images!.length })}
+                      loading="lazy"
+                    />
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
           <section className={uiStyles.card}>
             <DetailList
               items={[

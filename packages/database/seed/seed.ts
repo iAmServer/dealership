@@ -105,6 +105,9 @@ async function seedDealership(db: Db, seed: DealershipSeed, passwordHash: string
     (args) => db.user.upsert(args),
   );
   await insertMissing(seed.vehicles, (args) => db.vehicle.upsert(args));
+  // Vehicles seeded before they had photos get them; photos set since are kept.
+  for (const { id, images } of seed.vehicles)
+    await db.vehicle.updateMany({ where: { id, images: { isEmpty: true } }, data: { images } });
   await insertMissing(seed.customers, (args) => db.customer.upsert(args));
   await insertMissing(seed.customerVehicles, (args) => db.customerVehicle.upsert(args));
   await insertMissing(seed.serviceRecords, (args) => db.serviceRecord.upsert(args));

@@ -56,7 +56,7 @@ test.describe('web-chat widget', () => {
 
   test('an admin sees calls need a speech key; the widget look still saves', async ({ page }) => {
     await signIn(page, USERS.admin);
-    await page.goto('/en/settings');
+    await page.goto('/en/settings?tab=chat-widget');
     const widget = page.getByRole('region', { name: 'Chat widget' });
     // The e2e platform has no Groq key: calls can't be offered yet.
     await expect(widget.getByText('the platform has no Groq key configured')).toBeVisible();
@@ -71,7 +71,7 @@ test.describe('web-chat widget', () => {
 });
 
 async function saveWidget(page: Page, mode: string, position: 'LEFT' | 'RIGHT') {
-  await page.goto('/en/settings');
+  await page.goto('/en/settings?tab=chat-widget');
   const widget = page.getByRole('region', { name: 'Chat widget' });
   await widget.getByLabel(mode).check();
   await widget.getByLabel('Position').selectOption(position);

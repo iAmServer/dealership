@@ -123,7 +123,7 @@ test.describe('voice call from the widget', () => {
     // The dealership offers a choice of chat or call (the e2e platform has no speech key).
     await page.route('**/chat/widget-config*', (route) =>
       route.fulfill({
-        json: { dealershipName: 'Rallye Nissan', mode: 'ASK', color: '#b4142d', position: 'RIGHT' },
+        json: { dealershipName: 'Rallye Nissan', mode: 'ASK', color: '#151515', position: 'RIGHT' },
         headers: { 'access-control-allow-origin': '*' },
       }),
     );

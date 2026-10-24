@@ -26,7 +26,7 @@ export const updateChatWidgetSchema = z
     mode: z.enum(['CHAT', 'CALL', 'ASK']),
     color: z
       .string()
-      .regex(/^#[0-9a-f]{6}$/i, 'A colour like #b4142d')
+      .regex(/^#[0-9a-f]{6}$/i, 'A colour like #151515')
       .transform((c) => c.toLowerCase()),
     position: z.enum(['RIGHT', 'LEFT']),
   })

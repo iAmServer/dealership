@@ -119,7 +119,9 @@
     "exterior": "Extérieur",
     "interior": "Intérieur",
     "features": "Caractéristiques",
-    "noFeatures": "Aucune caractéristique indiquée."
+    "noFeatures": "Aucune caractéristique indiquée.",
+    "photos": "Photos",
+    "photo": "Photo {n} sur {total}"
   },
   "Customers": {
     "title": "Clients",
@@ -377,6 +379,12 @@
   },
   "Settings": {
     "title": "Paramètres",
+    "tabs": {
+      "team": "Équipe",
+      "followUp": "Escalade et suivis",
+      "chatWidget": "Module de clavardage",
+      "integrations": "Intégrations"
+    },
     "save": "Enregistrer",
     "saved": "Enregistré.",
     "usersTitle": "Utilisateurs",
@@ -461,6 +469,7 @@
     "widgetVoiceHint": "Les appels se font dans le navigateur du visiteur, avec l’assistant : ses paroles sont transcrites par Groq et la réponse est lue à voix haute. L’anglais utilise une voix Groq; en français, le navigateur du visiteur lit la réponse.",
     "widgetVoiceUnavailable": "Les appels ne sont pas offerts : aucune clé Groq n’est configurée sur la plateforme.",
     "widgetColor": "Couleur",
+    "widgetColorHint": "Utilisée pour le bouton d’ouverture, les boutons et les messages du visiteur. Le reste suit l’apparence standard.",
     "widgetPosition": "Position",
     "widgetPositions": {
       "RIGHT": "En bas à droite",
