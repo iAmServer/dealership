@@ -24,6 +24,7 @@ import { LeadsModule } from './leads/leads.module.js';
 import { LearningModule } from './learning/learning.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { AnalyticsModule } from './analytics/analytics.module.js';
+import { ClosingModule } from './closing/closing.module.js';
 import { EscalationModule } from './escalation/escalation.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -58,6 +59,7 @@ import { VehiclesModule } from './vehicles/vehicles.module.js';
     ConversationsModule,
     AnalyticsModule,
     EscalationModule,
+    ClosingModule,
     NotificationsModule,
     FollowUpsModule,
   ],

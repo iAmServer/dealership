@@ -30,6 +30,7 @@ export const LEAD_STATUS_TONE: Record<LeadStatus, BadgeTone> = {
   CONTACTED: 'neutral',
   QUALIFIED: 'warning',
   APPOINTMENT_SET: 'warning',
+  DEAL_AGREED: 'positive',
   WON: 'positive',
   LOST: 'negative',
 };

@@ -8,6 +8,7 @@ export const ACTION_TOOLS = new Set([
   'createLead',
   'updateLead',
   'createServiceRequest',
+  'recordDeal',
 ]);
 const BOOKING_TOOLS = new Set(['createAppointment']);
 
@@ -104,6 +105,24 @@ const CLAIMS_ACTION = [
   /\bj(’|')ai (confirmé|créé)/i,
   /\bvotre (demande|dossier) (est|a été) (confirmée?|créée?|confirmé|créé)/i,
 ];
+
+/** "I sent you the credit application link": only after the customer's recorded yes (Stage 5.3). */
+const CLAIMS_LINK_SENT = [
+  /\b(i(’|')?ve|i have|i just|just) (sent|texted|emailed)\b/i,
+  /\b(link|application) (is|has been) (sent|on its way)\b/i,
+  /\bj(’|')ai (envoyé|transmis)/i,
+  /\b(lien|demande) (est|a été) (envoyée?|transmise?)/i,
+];
+
+const LINK_WORDS = /\b(link|lien|application|credit|crédit)/i;
+
+const linkSent = (results: ToolResult[]) =>
+  results.some(
+    (result) =>
+      result.ok &&
+      result.tool === 'confirmCreditConsent' &&
+      (result.data as { status?: string } | undefined)?.status === 'sent',
+  );
 
 /** The integer part of an amount, whatever the format: "$24,999.00", "24 999,00 $" → "24999". */
 export function amountKey(text: string): string {
@@ -345,6 +364,13 @@ export function findViolation(
   const booking = CLAIMS_BOOKING.find((pattern) => pattern.test(reply));
   if (booking && !succeeded(turnResults, BOOKING_TOOLS))
     return found('UNCONFIRMED_ACTION', 'says it is booked without a booking');
+  const claimsLink = reply
+    .split(/(?<=[.!?;])\s+|\n+/)
+    .some(
+      (sentence) => LINK_WORDS.test(sentence) && CLAIMS_LINK_SENT.some((p) => p.test(sentence)),
+    );
+  if (claimsLink && !linkSent(turnResults))
+    return found('UNCONFIRMED_ACTION', 'says the credit link was sent without a recorded yes');
   const action = CLAIMS_ACTION.find((pattern) => pattern.test(reply));
   if (action && !succeeded(turnResults, ACTION_TOOLS))
     return found('UNCONFIRMED_ACTION', 'says it is done without the tool succeeding');

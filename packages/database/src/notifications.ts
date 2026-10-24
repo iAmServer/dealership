@@ -29,6 +29,11 @@ export interface NotificationInput {
    * customer consent, quiet hours or limits apply (Stage 11.6).
    */
   internal?: { to: string };
+  /**
+   * The customer asked for it in the conversation (e.g. their credit application
+   * link): only an opt-out stops it (Stage 5.3).
+   */
+  requested?: boolean;
   attachments?: { filename: string; contentType: string; content: string }[];
 }
 
@@ -117,7 +122,14 @@ export async function deliverNotification(
   ]);
   const decision: DeliveryDecision = notification.internal
     ? { action: 'SEND' }
-    : decideDelivery({ channel, consent, now, timeZone: dealership.timeZone, sentLastDay });
+    : decideDelivery({
+        channel,
+        consent,
+        now,
+        timeZone: dealership.timeZone,
+        sentLastDay,
+        requested: notification.requested,
+      });
   if (decision.action === 'BLOCK') {
     await settle(db, notificationId, { status: 'BLOCKED', blockReason: decision.reason });
     return { status: 'BLOCKED' };

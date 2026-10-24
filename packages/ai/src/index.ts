@@ -103,8 +103,12 @@ export type {
   BookedAppointment,
   BookingRequest,
   CapturedLead,
+  CreditCheckOffer,
+  CreditConsentOutcome,
   CustomerContact,
+  DealDraft,
   DealershipProfile,
+  RecordedDeal,
   LeadCapture,
   LeadChange,
   LocalSlot,
@@ -149,6 +153,13 @@ export {
 export { requestHumanHandoff } from './tools/handoff.js';
 export { checkOffer, OFFER_TOOLS_LIST } from './tools/offers.js';
 export * from './voice/index.js';
+export {
+  CLOSING_TOOLS_LIST,
+  confirmCreditConsent,
+  getClosingOptions,
+  recordDeal,
+  requestCreditCheck,
+} from './tools/closing.js';
 export {
   buildOrchestrator,
   continuesConversation,

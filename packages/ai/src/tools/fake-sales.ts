@@ -2,15 +2,27 @@ import {
   addDays,
   appointmentSetPath,
   canTransitionLead,
+  classifyConsentReply,
+  creditConsentStatement,
+  dealAgreedPath,
+  maskDestination,
   zonedParts,
   zonedTime,
 } from '@dealership/config';
-import type { LeadStatus, ToolContext } from '@dealership/types';
+import type {
+  ClosingSettings,
+  CreditCheckChannel,
+  CreditCheckStatus,
+  LeadStatus,
+  ProtectionProduct,
+  ToolContext,
+} from '@dealership/types';
 import { ToolError } from './define-tool.js';
 import { SCENARIO_VEHICLES } from './fake-inventory.js';
 import type {
   BookedAppointment,
   CapturedLead,
+  DealDraft,
   LocalSlot,
   ServiceHistoryEntry,
   ServiceRequestCapture,
@@ -67,7 +79,37 @@ export interface FakeSalesStore {
     conversationId?: string;
     status: 'OPEN';
   })[];
+  closingSettings: ClosingSettings;
+  products: ProtectionProduct[];
+  deals: (DealDraft & { id: string; leadId: string; status: 'AGREED' | 'CANCELLED' })[];
+  creditChecks: {
+    id: string;
+    conversationId?: string;
+    channel: CreditCheckChannel;
+    statement: string;
+    status: CreditCheckStatus;
+    customerReply?: string;
+    sent: boolean;
+  }[];
 }
+
+/** The scenarios' dealership: paint protection and delivery, and an online credit application. */
+export const DIAMOND_KOTE: ProtectionProduct = {
+  id: 'prod-kote',
+  name: 'Diamond Kote paint protection',
+  description: 'Lifetime paint and interior protection',
+  price: 899,
+  active: true,
+  sortOrder: 0,
+};
+export const SOUND_SHIELD: ProtectionProduct = {
+  id: 'prod-shield',
+  name: 'Sound Shield',
+  description: 'Cabin noise reduction',
+  price: 499,
+  active: true,
+  sortOrder: 1,
+};
 
 const OPEN = (lead: FakeLead) => lead.status !== 'WON' && lead.status !== 'LOST';
 /** The scenarios' dealership is in Moncton. */
@@ -90,7 +132,7 @@ function localSlots(date: string, days: number): LocalSlot[] {
  */
 export function fakeSales(): Pick<
   ToolServices,
-  'customers' | 'leads' | 'appointments' | 'service'
+  'customers' | 'leads' | 'appointments' | 'service' | 'closing'
 > & {
   store: FakeSalesStore;
 } {
@@ -108,6 +150,15 @@ export function fakeSales(): Pick<
     leads: [],
     appointments: [],
     serviceRequests: [],
+    closingSettings: {
+      creditApplicationUrl: 'https://apply.example/rallye',
+      deliveryEnabled: true,
+      deliveryFee: 299,
+      deliveryArea: 'Within 100 km of Moncton',
+    },
+    products: [DIAMOND_KOTE, SOUND_SHIELD, { ...SOUND_SHIELD, id: 'prod-retired', active: false }],
+    deals: [],
+    creditChecks: [],
   };
   const byContact = (dealershipId: string, contact: { email?: string; phone?: string }) =>
     store.customers.find(
@@ -224,6 +275,59 @@ export function fakeSales(): Pick<
         store.appointments.push(appointment);
         const { customerId: _c, leadId: _l, serviceRequestId: _s, ...booked } = appointment;
         return booked;
+      },
+    },
+    closing: {
+      options: async () => ({
+        settings: store.closingSettings,
+        products: store.products.filter((p) => p.active),
+      }),
+      recordDeal: async (context, deal) => {
+        const lead = openLead(context);
+        if (!lead) throw new ToolError('NO_LEAD');
+        const path = dealAgreedPath(lead.status);
+        if (!path) throw new ToolError('LEAD_INVALID_TRANSITION');
+        for (const step of path) setStatus(lead, step);
+        for (const earlier of store.deals.filter((d) => d.leadId === lead.id))
+          earlier.status = 'CANCELLED';
+        const id = `deal-${store.deals.length + 1}`;
+        store.deals.push({ ...deal, id, leadId: lead.id, status: 'AGREED' });
+        return { dealId: id, leadId: lead.id, leadStatus: lead.status };
+      },
+      requestCreditCheck: async (context, channel) => {
+        if (!store.closingSettings.creditApplicationUrl)
+          throw new ToolError('CREDIT_APPLICATION_NOT_CONFIGURED');
+        const lead = openLead(context);
+        if (!lead) throw new ToolError('NO_LEAD');
+        const customer = store.customers.find((c) => c.id === lead.customerId)!;
+        const address = channel === 'EMAIL' ? customer.email : customer.phone;
+        if (!address) throw new ToolError('CONTACT_REQUIRED');
+        const destination = maskDestination(channel, address);
+        const statement = creditConsentStatement(context.locale, {
+          dealership: 'Rallye Demo Nissan',
+          destination,
+        });
+        store.creditChecks.push({
+          id: `credit-${store.creditChecks.length + 1}`,
+          conversationId: context.conversationId,
+          channel,
+          statement,
+          status: 'PENDING',
+          sent: false,
+        });
+        return { statement, destination };
+      },
+      confirmCreditConsent: async (context) => {
+        const request = store.creditChecks
+          .filter((c) => c.conversationId === context.conversationId && c.status === 'PENDING')
+          .at(-1);
+        if (!request) throw new ToolError('NO_PENDING_REQUEST');
+        const reply = classifyConsentReply(context.customerSaid ?? '');
+        if (reply === 'unclear') return { status: 'unclear', channel: request.channel };
+        request.customerReply = context.customerSaid;
+        request.status = reply === 'yes' ? 'CONSENTED' : 'DECLINED';
+        request.sent = reply === 'yes';
+        return { status: reply === 'yes' ? 'sent' : 'declined', channel: request.channel };
       },
     },
     service: {

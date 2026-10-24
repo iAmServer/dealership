@@ -55,6 +55,11 @@ export interface DeliveryContext {
   timeZone: string;
   /** Messages already sent to this customer on this channel in the last day. */
   sentLastDay: number;
+  /**
+   * The customer asked for this message in the conversation (e.g. their credit
+   * application link): only an opt-out stops it (Stage 5.3).
+   */
+  requested?: boolean;
 }
 
 /**
@@ -63,6 +68,10 @@ export interface DeliveryContext {
  */
 export function decideDelivery(context: DeliveryContext): DeliveryDecision {
   const { consent, now } = context;
+  if (context.requested)
+    return consent?.status === 'REVOKED'
+      ? { action: 'BLOCK', reason: 'OPTED_OUT' }
+      : { action: 'SEND' };
   if (!consent) return { action: 'BLOCK', reason: 'NO_CONSENT' };
   if (consent.status === 'REVOKED') return { action: 'BLOCK', reason: 'OPTED_OUT' };
   if (consent.status === 'IMPLIED' && consent.expiresAt && !isAfter(consent.expiresAt, now))
