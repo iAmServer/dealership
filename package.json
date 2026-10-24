@@ -23,6 +23,7 @@
     "knowledge:seed": "pnpm build:packages && pnpm --filter @dealership/worker knowledge:seed",
     "db:deploy": "pnpm --filter @dealership/database migrate:deploy",
     "db:reset": "pnpm --filter @dealership/database migrate:reset",
+    "db:status": "pnpm --filter @dealership/database migrate:status",
     "db:studio": "pnpm --filter @dealership/database studio",
     "build:widget": "pnpm --filter @dealership/web build:widget"
   },

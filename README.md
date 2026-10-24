@@ -72,6 +72,7 @@ models set in `.env` (`GROQ_API_KEY`, `AI_MODEL`, `AI_MODEL_MODE`; see `.env.exa
 | `pnpm db:seed`                      | Build shared packages, then load fictional demo data. Safe to re-run: it only inserts missing records           |
 | `pnpm knowledge:seed`               | Give the demo knowledge documents their content and index them. Safe to re-run                                  |
 | `pnpm db:deploy`                    | Apply existing migrations only (CI / production)                                                                |
+| `pnpm db:status`                    | Show which migrations the database has applied and which are pending                                            |
 | `pnpm db:reset`                     | Drop and recreate the local database                                                                            |
 | `pnpm db:studio`                    | Browse the database in Prisma Studio                                                                            |
 
