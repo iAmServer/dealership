@@ -125,6 +125,7 @@ describe('prompts', () => {
     'agent.reception@v2': '675dc654e8d30526',
     'handoff.summary@v1': '3ee57c26b4c69ca2',
     'follow-up.draft@v1': '44f11471e3d43371',
+    'agent.voice@v1': '02db1b3c8f7f90df',
   };
 
   it('never changes a published version', () => {

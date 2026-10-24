@@ -552,6 +552,29 @@ stage may only prepare: no client is written against guessed endpoints.
   (hearing, speaking, browser fallback, voice failure, interruption, echoes, refusals), and a Playwright
   call with a fake microphone.
 
+### Stage 12.2 — Voice calls over LiveKit, an agent that sells
+
+**Depends on:** 12.1, 5.2
+
+- Replaces Stage 12.1's WebSocket call. The widget's Call button joins a LiveKit room over WebRTC; a LiveKit
+  Agents worker (`apps/voice-agent`, LiveKit Cloud first, self-hostable) talks with Groq Whisper v3 Turbo,
+  the Groq LLM and Orpheus. Voice interruption works. English only; no Call button in French yet.
+- The backend is the brain: the worker runs the chat agent's tools through an internal API bound to a
+  `VoiceCall` row (the dealership comes from the call, never the model). Tool results carry a short spoken
+  summary; voice views give at most 3 vehicles and no VINs or URLs.
+- Payments: every number comes from a tool, every spoken quote ends with "That's an estimate, subject to
+  credit approval", and each sentence is checked before it is spoken (numbers must match tool results).
+- Offers: a new `checkOffer` tool (chat and voice) works out the discount itself; within the agent's limit it
+  applies, above it a manager approves (handoff), and below the vehicle's new optional floor price
+  (`Vehicle.floorPrice`, set by staff, never shown to the model or the customer) it is refused.
+- Orpheus vocal tags: an allowlist of six, at most one per reply, never on numbers or disclosures, stripped
+  from captions and transcripts; speech chunks under 200 characters.
+- Live captions in the widget; the call's transcript is saved to the same conversation.
+- ADR-0011. Design: `docs/superpowers/specs/2026-10-23-voice-agent-livekit-design.md`. Tests: payment and
+  offer tools, spoken summaries, tag and number checks, the call and internal API (tenant isolation),
+  Orpheus TTS with a fake fetch, Playwright for the Call button and floor price; noisy-room, interruption,
+  counter-offer and rate-limit checks in `docs/voice-testing.md`.
+
 ---
 
 ## Phase 13 — Self-improving sales agent
@@ -625,7 +648,7 @@ training is out of scope. Later stages:
 8.3 → 8.6; 8.3 → 8.5; (8.3 + 5.2 + 6.2 + 7.1) → 8.4
 (gated) → 10.x
 (8.6 + 6.2) → 11.1 → (gated) 11.2, 11.3, 11.4, 11.5; 11.1 → 11.6, 11.7
-(4.3 + 8.6) → 12.1
+(4.3 + 8.6) → 12.1 → 12.2
 (8.3 + 9.2) → 13.1 → 13.2 … 13.6
 ```
 

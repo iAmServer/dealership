@@ -66,7 +66,7 @@
 
 **Files:**
 
-- Modify: `packages/database/prisma/schema.prisma`; Create migration `packages/database/prisma/migrations/20261023130000_closing_the_deal/migration.sql` (via `prisma migrate dev --create-only`, or hand-written if Postgres is unavailable)
+- Modify: `packages/database/prisma/schema.prisma`; Create migration `packages/database/prisma/migrations/20261023180000_closing_the_deal/migration.sql` (via `prisma migrate dev --create-only`, or hand-written if Postgres is unavailable)
 - Modify: `packages/database/src/notifications.ts` (pass `requested` into `decideDelivery`; `NotificationInput.requested?: boolean`)
 - Modify: `apps/api/test/fixtures.ts` `cleanup()` (delete `creditCheckRequest`, `deal`, `protectionProduct`, `closingSettings`, `notification` for the dealerships before leads)
 

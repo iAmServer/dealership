@@ -1,14 +1,14 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
-import type { AIConfig } from '@dealership/config/node';
+import { livekitConfigured, type AIConfig, type ApiEnv } from '@dealership/config/node';
 import type { ChatWidget } from '@dealership/database';
 import type { ChatWidgetConfig, ChatWidgetSettings } from '@dealership/types';
 import { randomBytes } from 'node:crypto';
 import { apiError } from '../common/api-error.js';
 import { notFound } from '../common/not-found.js';
 import { AI_CONFIG } from '../ai/ai.tokens.js';
+import { API_ENV } from '../config/api-env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { UpdateChatWidgetInput } from './chat.schemas.js';
-import { voiceAvailable } from './voice.js';
 
 const newKey = () => `wk_${randomBytes(18).toString('base64url')}`;
 
@@ -31,6 +31,7 @@ export class ChatWidgetService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(AI_CONFIG) private readonly ai: AIConfig,
+    @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
   /** Created on first use, so every dealership has a key to embed. */
@@ -43,8 +44,8 @@ export class ChatWidgetService {
     const voice = this.voice();
     if (input.mode && input.mode !== 'CHAT' && !voice)
       throw new BadRequestException(
-        apiError('VOICE_UNAVAILABLE', 'Calls need a speech-to-text key', [
-          { path: 'mode', message: 'The platform has no Groq key to answer calls' },
+        apiError('VOICE_UNAVAILABLE', 'Calls need LiveKit and a Groq key', [
+          { path: 'mode', message: 'The platform has no LiveKit or Groq key to answer calls' },
         ]),
       );
     return toSettings(
@@ -64,7 +65,7 @@ export class ChatWidgetService {
 
   /**
    * What an embedded widget shows, by its public key: nothing private. When calls
-   * can't be answered (no Groq key), it offers chat whatever the mode. A
+   * can't be answered (no LiveKit or Groq key), it offers chat whatever the mode. A
    * disabled widget is not found.
    */
   async config(key: string): Promise<ChatWidgetConfig> {
@@ -82,8 +83,9 @@ export class ChatWidgetService {
     };
   }
 
+  /** Calls over LiveKit (ADR-0011) need LiveKit, the voice agent's secret and the Groq key. */
   private voice(): boolean {
-    return voiceAvailable(this.ai.apiKey);
+    return livekitConfigured(this.env) && Boolean(this.ai.apiKey);
   }
 
   private row(dealershipId: string): Promise<ChatWidget> {

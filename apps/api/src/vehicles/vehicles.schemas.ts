@@ -80,5 +80,9 @@ export const updateVehicleSchema = z
   .strict()
   .refine((value) => Object.keys(value).length > 0, 'Nothing to update');
 
+/** `null` removes the floor. */
+export const floorPriceSchema = z.object({ floorPrice: price.positive().nullable() }).strict();
+
+export type FloorPriceInput = z.infer<typeof floorPriceSchema>;
 export type CreateVehicleInput = z.infer<typeof createVehicleSchema>;
 export type UpdateVehicleInput = z.infer<typeof updateVehicleSchema>;

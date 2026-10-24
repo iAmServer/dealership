@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ApiToolServices } from '../src/ai/tool-services.js';
 import { createTestApp } from './app.js';
 import {
   accessTokenFor,
@@ -24,7 +25,7 @@ const vin = (n: number) =>
 
 let app: INestApplication;
 const tokens = new Map<string, string>();
-const call = (method: 'get' | 'post' | 'patch', path: string, who = 'admin') =>
+const call = (method: 'get' | 'post' | 'patch' | 'put', path: string, who = 'admin') =>
   request(app.getHttpServer())
     [method](path)
     .set('Authorization', `Bearer ${tokens.get(who)}`);
@@ -238,5 +239,67 @@ describe('POST/PATCH /vehicles (integration — needs PostgreSQL)', () => {
       .send({ ...newVehicle(), vin: vin(11) })
       .expect(409);
     expect(response.body.code).toBe('INVENTORY_MANAGED_EXTERNALLY');
+  });
+});
+
+describe('/vehicles/:id/floor-price (integration — needs PostgreSQL)', () => {
+  const path = `/vehicles/${id('rogue-sv')}/floor-price`;
+
+  it('is set, read and cleared by inventory managers, and audited', async () => {
+    expect((await call('put', path).send({ floorPrice: 36_500 }).expect(200)).body).toEqual({
+      floorPrice: 36_500,
+    });
+    expect((await call('get', path).expect(200)).body).toEqual({ floorPrice: 36_500 });
+    const audit = await prisma.auditLog.findFirst({
+      where: { dealershipId: A, action: 'vehicle.floor_price_updated', entityId: id('rogue-sv') },
+    });
+    expect(audit).not.toBeNull();
+    await call('put', path).send({ floorPrice: null }).expect(200);
+    expect((await call('get', path).expect(200)).body).toEqual({ floorPrice: null });
+  });
+
+  it('reaches the tools by VIN, and never appears in vehicle or inventory responses', async () => {
+    await call('put', path).send({ floorPrice: 36_500 }).expect(200);
+    const tools = app.get(ApiToolServices);
+    expect(await tools.inventory.floorPrice({ dealershipId: A, locale: 'en' }, vin(1))).toBe(
+      36_500,
+    );
+    // Another dealership's tools never see it.
+    expect(await tools.inventory.floorPrice({ dealershipId: B, locale: 'en' }, vin(1))).toBeNull();
+    for (const response of [
+      await call('get', `/vehicles/${id('rogue-sv')}`).expect(200),
+      await call('get', '/vehicles').expect(200),
+      await call('get', '/inventory/search?model=Rogue').expect(200),
+    ])
+      expect(JSON.stringify(response.body)).not.toContain('floorPrice');
+  });
+
+  it('is for inventory managers of the dealership only', async () => {
+    await call('get', path, 'sales').expect(403);
+    await call('put', path, 'sales').send({ floorPrice: 1 }).expect(403);
+    await call('put', `/vehicles/${id('b-rogue')}/floor-price`)
+      .send({ floorPrice: 1 })
+      .expect(404);
+    await call('put', path).send({ floorPrice: -5 }).expect(400);
+    await call('put', path).send({ floorPrice: 1, price: 2 }).expect(400);
+  });
+
+  it('can be set when the DMS manages the inventory', async () => {
+    const dmsVehicle = await prisma.vehicle.create({
+      data: {
+        id: id('dms-rogue'),
+        dealershipId: DMS,
+        vin: vin(50),
+        year: 2026,
+        make: 'Nissan',
+        model: 'Rogue',
+        condition: 'NEW',
+        price: 37_998,
+        source: 'KEYLOOP',
+      },
+    });
+    await call('put', `/vehicles/${dmsVehicle.id}/floor-price`, 'dms')
+      .send({ floorPrice: 36_000 })
+      .expect(200);
   });
 });

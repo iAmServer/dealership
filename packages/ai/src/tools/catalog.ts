@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { defineTool, ToolError } from './define-tool.js';
 import { CLOSING_TOOLS_LIST } from './closing.js';
 import { DEAL_TOOLS_LIST } from './deals.js';
+import { OFFER_TOOLS_LIST } from './offers.js';
 import { requestHumanHandoff } from './handoff.js';
 import { INVENTORY_TOOLS_LIST } from './inventory.js';
 import { SALES_ACTION_TOOLS_LIST } from './sales.js';
@@ -61,6 +62,7 @@ export const ALL_TOOLS = [
     ...INVENTORY_TOOLS_LIST,
     ...SALES_ACTION_TOOLS_LIST,
     ...DEAL_TOOLS_LIST,
+    ...OFFER_TOOLS_LIST,
     ...CLOSING_TOOLS_LIST,
     ...SERVICE_TOOLS_LIST,
   ]),

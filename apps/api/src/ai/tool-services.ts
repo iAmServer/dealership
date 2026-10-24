@@ -50,6 +50,14 @@ export class ApiToolServices implements ToolServices {
         throw error;
       }
     },
+    // The local row's floor, whichever provider serves the vehicle: a DMS sync never sets it.
+    floorPrice: async (context: ToolContext, vin: string) => {
+      const row = await this.prisma.vehicle.findFirst({
+        where: { dealershipId: context.dealershipId, vin },
+        select: { floorPrice: true },
+      });
+      return row?.floorPrice == null ? null : Number(row.floorPrice);
+    },
   };
 
   readonly deals: ToolServices['deals'] = {
