@@ -71,6 +71,8 @@ enum LeadStatus {
   CONTACTED
   QUALIFIED
   APPOINTMENT_SET
+  /// The customer agreed a deal with the assistant (Stage 5.3); staff make it WON.
+  DEAL_AGREED
   WON
   LOST
 }
@@ -254,6 +256,10 @@ model Dealership {
   messageFeedback         MessageFeedback[]
   conversationOutcomes    ConversationOutcome[]
   learningSignals         LearningSignal[]
+  closingSettings         ClosingSettings?
+  protectionProducts      ProtectionProduct[]
+  deals                   Deal[]
+  creditCheckRequests     CreditCheckRequest[]
 }
 
 model User {
@@ -321,7 +327,7 @@ model Customer {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  dealership      Dealership        @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  dealership      Dealership           @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
   vehicles        CustomerVehicle[]
   leads           Lead[]
   appointments    Appointment[]
@@ -331,6 +337,8 @@ model Customer {
   consents        CustomerConsent[]
   notifications   Notification[]
   followUps       FollowUp[]
+  deals           Deal[]
+  creditChecks    CreditCheckRequest[]
 
   @@unique([dealershipId, id])
   @@unique([dealershipId, email])
@@ -425,12 +433,14 @@ model Lead {
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
-  dealership   Dealership     @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
-  customer     Customer       @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Restrict)
-  vehicle      Vehicle?       @relation(fields: [dealershipId, vehicleId], references: [dealershipId, id], onDelete: Restrict)
-  assignedUser User?          @relation(fields: [dealershipId, assignedUserId], references: [dealershipId, id], onDelete: Restrict)
+  dealership   Dealership           @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  customer     Customer             @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Restrict)
+  vehicle      Vehicle?             @relation(fields: [dealershipId, vehicleId], references: [dealershipId, id], onDelete: Restrict)
+  assignedUser User?                @relation(fields: [dealershipId, assignedUserId], references: [dealershipId, id], onDelete: Restrict)
   appointments Appointment[]
   activities   LeadActivity[]
+  deals        Deal[]
+  creditChecks CreditCheckRequest[]
 
   @@unique([dealershipId, id])
   @@index([dealershipId, status])
@@ -921,6 +931,9 @@ model Notification {
   /// To the dealership's own systems (e.g. an ADF/XML lead to its CRM), not a customer: consent,
   /// quiet hours and customer limits don't apply.
   internal          Boolean             @default(false)
+  /// The customer asked for it in the conversation (e.g. a credit application link): only an
+  /// opt-out stops it; consent, quiet hours and limits don't apply (Stage 5.3).
+  requested         Boolean             @default(false)
   /// `[{ filename, contentType, content }]` for email.
   attachments       Json?
   status            NotificationStatus  @default(QUEUED)
@@ -1316,4 +1329,140 @@ model LearningSignal {
   @@index([dealershipId, category, signalType, observedAt])
   @@index([dealershipId, status, observedAt])
   @@index([dealershipId, conversationId])
+}
+
+// ─── Closing the deal (Stage 5.3) ───────────────────────────────────────────
+
+/// What a dealership offers at the close. No row means the defaults: no credit link, no delivery.
+model ClosingSettings {
+  dealershipId         String   @id
+  /// The dealership's own credit application (https). Never shown to the model.
+  creditApplicationUrl String?
+  deliveryEnabled      Boolean  @default(false)
+  deliveryFee          Decimal? @db.Decimal(12, 2)
+  /// Shown to the customer, e.g. "Within 100 km of Moncton".
+  deliveryArea         String?
+  updatedById          String?
+  updatedAt            DateTime @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+}
+
+/// A protection product the assistant may offer, e.g. paint protection.
+model ProtectionProduct {
+  dealershipId String
+  id           String   @id @default(cuid())
+  name         String
+  description  String?
+  price        Decimal  @db.Decimal(12, 2)
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+
+  @@unique([dealershipId, id])
+  @@index([dealershipId, active, sortOrder])
+}
+
+enum DealStructure {
+  CASH
+  FINANCE
+  LEASE
+}
+
+enum Fulfilment {
+  PICKUP
+  DELIVERY
+}
+
+enum DealStatus {
+  AGREED
+  /// Replaced by a later agreement, or the customer changed their mind.
+  CANCELLED
+}
+
+/// The deal a customer agreed with the assistant: a snapshot of the server's quote, so it
+/// reads the same after prices or products change. One AGREED deal per lead.
+model Deal {
+  dealershipId    String
+  id              String        @id @default(cuid())
+  leadId          String
+  customerId      String
+  conversationId  String?
+  vehicleId       String
+  vehicleLabel    String
+  structure       DealStructure
+  listPrice       Decimal       @db.Decimal(12, 2)
+  discount        Decimal       @default(0) @db.Decimal(12, 2)
+  /// `[{ productId, name, price }]` as agreed.
+  products        Json
+  fulfilment      Fulfilment
+  deliveryFee     Decimal       @default(0) @db.Decimal(12, 2)
+  deliveryAddress String?
+  tradeValue      Decimal       @default(0) @db.Decimal(12, 2)
+  down            Decimal       @default(0) @db.Decimal(12, 2)
+  termMonths      Int?
+  frequency       String?
+  apr             Decimal?      @db.Decimal(5, 2)
+  payment         Decimal?      @db.Decimal(12, 2)
+  /// The quote the tool returned when the deal was recorded.
+  totals          Json
+  preferredTiming String?
+  status          DealStatus    @default(AGREED)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+  lead       Lead       @relation(fields: [dealershipId, leadId], references: [dealershipId, id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Cascade)
+
+  @@unique([dealershipId, id])
+  @@index([dealershipId, leadId, status])
+}
+
+enum CreditCheckStatus {
+  /// The statement was given; waiting for the customer's answer.
+  PENDING
+  CONSENTED
+  DECLINED
+}
+
+enum ConsentVia {
+  CHAT
+  VOICE
+}
+
+/// A credit application link the assistant offered, and the customer's recorded consent:
+/// the exact statement they were asked and their exact reply.
+model CreditCheckRequest {
+  dealershipId     String
+  id               String              @id @default(cuid())
+  customerId       String
+  leadId           String
+  conversationId   String
+  channel          NotificationChannel
+  /// Masked, as said to the customer.
+  destination      String
+  statement        String
+  statementVersion Int
+  locale           String
+  status           CreditCheckStatus   @default(PENDING)
+  customerReply    String?
+  /// The run (turn) that heard the reply.
+  aiRunId          String?
+  consentVia       ConsentVia?
+  consentedAt      DateTime?
+  notificationId   String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+  lead       Lead       @relation(fields: [dealershipId, leadId], references: [dealershipId, id], onDelete: Cascade)
+  customer   Customer   @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Cascade)
+
+  @@unique([dealershipId, id])
+  @@index([dealershipId, conversationId, createdAt])
+  @@index([dealershipId, leadId])
 }

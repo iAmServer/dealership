@@ -282,6 +282,26 @@ Goal: the whole app works without Keyloop, including writes.
 - Trade-in pre-screen (collect info only, no valuation unless a tool provides one). Financing info comes from RAG.
 - Handoff to sales or finance with a summary.
 
+### Stage 5.3 — Closing the deal: credit link, pickup or delivery, protection products
+
+**Depends on:** 5.2, 9.1, 12.1
+
+- The sales agent takes a customer from a quote to an agreed deal: vehicle, price (with any approved discount),
+  cash, finance or lease, trade, protection products, pickup at the dealership or delivery for a fee.
+  `recordDeal` recomputes the quote server-side, stores a `Deal` snapshot and moves the lead to a new
+  `DEAL_AGREED` status through `LeadWorkflowService`. Staff move it to `WON` (or back) after paperwork.
+- Quotes take protection products and delivery (taxed like the vehicle); cash deals get an all-in total.
+- Credit application link: the dealership's own URL (Settings), sent by email or SMS only after the customer
+  answers a clear yes to a fixed bilingual consent statement, by text or voice. The server checks the
+  statement was said and classifies the reply itself; the statement, the verbatim reply, channel and time are
+  stored (`CreditCheckRequest`) and audited. The message is a requested one: an opt-out still blocks it.
+- Protection products are offered once, with their effect on the payment, and never again after a no.
+- Settings → Closing: credit application URL, delivery offered / fee / area, protection products. The lead
+  page shows the agreed deal and the consent record. Out of scope: e-signing, credit bureau integrations.
+- Design: `docs/superpowers/specs/2026-10-23-closing-the-deal-design.md`. Tests: consent matcher and
+  transitions, closing tools with fake services, API integration (deal, consent, opt-out, tenant isolation),
+  a scripted closing scenario, Playwright for Settings → Closing.
+
 ---
 
 ## Phase 6 — Service Agent
@@ -622,6 +642,7 @@ training is out of scope. Later stages:
 1.8 → 3.1 → 3.2 → 3.3, 3.4
 (2.3 + 3.4) → 4.1 → 4.2 → 4.3
 4.3 → 5.1 → 5.2
+(5.2 + 9.1 + 12.1) → 5.3
 4.3 → 6.1 → 6.2
 4.3 + 3.4 → 7.1 → 8.1 → 8.2, 8.3 → 9.1 → 9.2
 8.3 → 8.6; 8.3 → 8.5; (8.3 + 5.2 + 6.2 + 7.1) → 8.4

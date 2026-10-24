@@ -15,7 +15,7 @@ export const crmFieldMappingSchema = z
   .object({
     leadStatus: z
       .partialRecord(
-        z.enum(['NEW', 'CONTACTED', 'QUALIFIED', 'APPOINTMENT_SET', 'WON', 'LOST']),
+        z.enum(['NEW', 'CONTACTED', 'QUALIFIED', 'APPOINTMENT_SET', 'DEAL_AGREED', 'WON', 'LOST']),
         crmName,
       )
       .optional(),

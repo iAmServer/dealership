@@ -1,5 +1,11 @@
 import type {
+  AgreedProduct,
+  ClosingSettings,
+  CreditCheckChannel,
   DealRules,
+  DealStructure,
+  Fulfilment,
+  ProtectionProduct,
   AppointmentStatus,
   AppointmentType,
   Department,
@@ -86,6 +92,31 @@ export interface ToolServices {
     availability(context: ToolContext, search: SlotSearch): Promise<LocalSlot[]>;
     /** Books for the conversation's customer. Resolves only once the provider confirmed it. */
     book(context: ToolContext, request: BookingRequest): Promise<BookedAppointment>;
+  };
+  /** Closing the deal (Stage 5.3): add-ons, the agreed deal and the credit application link. */
+  closing: {
+    /** The dealership's closing settings and its active protection products, in order. */
+    options(
+      context: ToolContext,
+    ): Promise<{ settings: ClosingSettings; products: ProtectionProduct[] }>;
+    /**
+     * Records the conversation lead's agreed deal (replacing an earlier one) and moves
+     * the lead to DEAL_AGREED. `NO_LEAD` or `LEAD_INVALID_TRANSITION` otherwise.
+     */
+    recordDeal(context: ToolContext, deal: DealDraft): Promise<RecordedDeal>;
+    /**
+     * Starts a credit application link request: returns the consent statement the
+     * assistant must say word for word. Nothing is sent yet.
+     */
+    requestCreditCheck(
+      context: ToolContext,
+      channel: CreditCheckChannel,
+    ): Promise<CreditCheckOffer>;
+    /**
+     * Checks the customer's reply this turn (`context.customerSaid`) against the
+     * pending request and sends the link only on a clear yes.
+     */
+    confirmCreditConsent(context: ToolContext): Promise<CreditConsentOutcome>;
   };
   service: {
     /** Completed work on the conversation customer's vehicles, newest first. Callers check verification. */
@@ -187,4 +218,44 @@ export interface BookedAppointment extends LocalSlot {
   type: AgentAppointmentType;
   status: AppointmentStatus;
   vehicleId?: string;
+}
+
+/** An agreed deal, built by recordDeal from the server's quote, never from the model's numbers. */
+export interface DealDraft {
+  stockId: string;
+  vehicleLabel: string;
+  structure: DealStructure;
+  listPrice: number;
+  discount: number;
+  products: AgreedProduct[];
+  fulfilment: Fulfilment;
+  deliveryFee: number;
+  deliveryAddress?: string;
+  tradeValue: number;
+  down: number;
+  termMonths?: number;
+  frequency?: string;
+  apr?: number;
+  payment?: number;
+  /** The quote, as the tool returned it. */
+  totals: Record<string, unknown>;
+  preferredTiming?: string;
+}
+
+export interface RecordedDeal {
+  dealId: string;
+  leadId: string;
+  leadStatus: LeadStatus;
+}
+
+export interface CreditCheckOffer {
+  /** Say it word for word, then wait for the customer's answer. */
+  statement: string;
+  /** Masked, e.g. "j•••@gmail.com". */
+  destination: string;
+}
+
+export interface CreditConsentOutcome {
+  status: 'sent' | 'declined' | 'unclear';
+  channel: CreditCheckChannel;
 }

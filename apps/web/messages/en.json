@@ -189,7 +189,18 @@
     "create": "Create lead",
     "mine": "Assigned to me",
     "noLeads": "No leads yet.",
-    "finalStatus": "This lead is closed."
+    "finalStatus": "This lead is closed.",
+    "dealTitle": "Agreed deal",
+    "dealStructure": "Structure",
+    "dealPrice": "Price",
+    "dealPayment": "Payment",
+    "dealPaymentValue": "{payment} {frequency}, {term} months",
+    "dealProducts": "Protection products",
+    "dealNoProducts": "None",
+    "dealFulfilment": "Pickup or delivery",
+    "dealTiming": "Preferred timing",
+    "creditTitle": "Credit application",
+    "creditReply": "Customer replied: “{reply}”"
   },
   "Conversations": {
     "title": "Conversations",
@@ -396,6 +407,7 @@
     "tabs": {
       "team": "Team",
       "followUp": "Escalation & follow-ups",
+      "closing": "Closing the deal",
       "chatWidget": "Chat widget",
       "integrations": "Integrations"
     },
@@ -490,7 +502,23 @@
       "LEFT": "Bottom left"
     },
     "widgetOrigins": "Websites allowed to use it (one per line, e.g. https://www.example.com; empty = any)",
-    "widgetEmbed": "Embed code"
+    "widgetEmbed": "Embed code",
+    "closingTitle": "Closing the deal",
+    "closingHint": "What the assistant can offer once a customer is ready to buy: your credit application, delivery, and protection products.",
+    "creditApplicationUrl": "Credit application link",
+    "creditApplicationHint": "Your own secure credit application (https). The assistant sends it by email or text only after the customer says yes to a fixed consent statement; the link is never shown in the chat.",
+    "deliveryEnabled": "Offer delivery",
+    "deliveryFee": "Delivery fee",
+    "deliveryArea": "Delivery area",
+    "deliveryAreaPlaceholder": "e.g. Within 100 km of Moncton",
+    "productsTitle": "Protection products",
+    "productsHint": "Offered once, after the payment is settled. The assistant never insists or adds one the customer did not accept.",
+    "productName": "Name",
+    "productDescription": "Description",
+    "productPrice": "Price",
+    "addProduct": "Add product",
+    "remove": "Remove",
+    "noProducts": "No protection products yet."
   },
   "ChatDemo": {
     "badge": "Demo data",
@@ -516,6 +544,7 @@
       "CONTACTED": "Contacted",
       "QUALIFIED": "Qualified",
       "APPOINTMENT_SET": "Appointment set",
+      "DEAL_AGREED": "Deal agreed",
       "WON": "Won",
       "LOST": "Lost"
     },
@@ -680,6 +709,25 @@
       "LEAD_QUALIFICATION": "Missed or misjudged what the customer needs",
       "BOOKING_FOLLOW_UP": "Booking or follow-up",
       "HUMAN_HANDOFF": "Should (or shouldn’t) have handed off to staff"
+    },
+    "DealStructure": {
+      "cash": "Cash",
+      "finance": "Finance",
+      "lease": "Lease"
+    },
+    "Fulfilment": {
+      "PICKUP": "Pickup at the dealership",
+      "DELIVERY": "Delivery"
+    },
+    "CreditCheckStatus": {
+      "PENDING": "Awaiting answer",
+      "CONSENTED": "Consented, link sent",
+      "DECLINED": "Declined"
+    },
+    "PaymentFrequency": {
+      "weekly": "weekly",
+      "biweekly": "every two weeks",
+      "monthly": "monthly"
     }
   }
 }

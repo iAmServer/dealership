@@ -1,6 +1,11 @@
 import type { LeadStatus } from '@dealership/types';
 import { describe, expect, it } from 'vitest';
-import { canTransitionLead, LEAD_STATUS_TRANSITIONS, appointmentSetPath } from './leads.js';
+import {
+  appointmentSetPath,
+  canTransitionLead,
+  dealAgreedPath,
+  LEAD_STATUS_TRANSITIONS,
+} from './leads.js';
 
 describe('lead status transitions', () => {
   it('follows the sales funnel', () => {
@@ -29,6 +34,27 @@ describe('lead status transitions', () => {
       let status = from;
       for (const step of appointmentSetPath(from) ?? []) {
         expect(canTransitionLead(status, step), `${status} → ${step}`).toBe(true);
+        status = step;
+      }
+    }
+  });
+
+  it('lets the assistant agree a deal, which only staff turn into WON', () => {
+    expect(canTransitionLead('QUALIFIED', 'DEAL_AGREED')).toBe(true);
+    expect(canTransitionLead('NEW', 'DEAL_AGREED')).toBe(false);
+    expect(LEAD_STATUS_TRANSITIONS.DEAL_AGREED).toEqual(['WON', 'LOST', 'QUALIFIED']);
+  });
+
+  it('moves a lead to DEAL_AGREED through valid steps only', () => {
+    expect(dealAgreedPath('NEW')).toEqual(['QUALIFIED', 'DEAL_AGREED']);
+    expect(dealAgreedPath('APPOINTMENT_SET')).toEqual(['DEAL_AGREED']);
+    expect(dealAgreedPath('LOST')).toEqual(['CONTACTED', 'QUALIFIED', 'DEAL_AGREED']);
+    expect(dealAgreedPath('DEAL_AGREED')).toEqual([]);
+    expect(dealAgreedPath('WON')).toBeNull();
+    for (const from of Object.keys(LEAD_STATUS_TRANSITIONS) as LeadStatus[]) {
+      let status = from;
+      for (const step of dealAgreedPath(from) ?? []) {
+        expect(canTransitionLead(status, step)).toBe(true);
         status = step;
       }
     }

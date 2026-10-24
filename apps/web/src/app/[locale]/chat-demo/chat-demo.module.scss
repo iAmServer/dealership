@@ -5,7 +5,9 @@
   line-height: 1.6;
 
   h1 {
-    margin: 0.25rem 0 1rem;
+    margin: 0.5rem 0 1rem;
+    font-size: 2.9375rem;
+    line-height: 1.25;
   }
 }
 
@@ -14,16 +16,17 @@
   margin: 0;
   padding: 0.1rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 500;
   background: var(--color-badge-warning);
+  color: var(--color-badge-warning-fg);
 }
 
 .snippet {
   overflow-x: auto;
   padding: 0.75rem 1rem;
-  border-radius: var(--radius);
-  background: var(--color-surface);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-alt);
   border: 1px solid var(--color-border);
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
 }

@@ -45,6 +45,17 @@ describe('opt-out keywords', () => {
 });
 
 describe('decideDelivery', () => {
+  it('sends a message the customer asked for without consent, limits or quiet hours, unless they opted out', () => {
+    const night = new Date('2026-07-16T02:00:00Z');
+    expect(decide({ requested: true, consent: null, sentLastDay: 10, now: night })).toEqual({
+      action: 'SEND',
+    });
+    expect(decide({ requested: true, consent: { status: 'REVOKED' } })).toEqual({
+      action: 'BLOCK',
+      reason: 'OPTED_OUT',
+    });
+  });
+
   it('sends with consent, outside quiet hours, under the rate limit', () => {
     expect(decide()).toEqual({ action: 'SEND' });
   });

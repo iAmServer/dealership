@@ -33,7 +33,7 @@
     height: 0.5rem;
     margin-right: 0.35rem;
     border-radius: 50%;
-    background: #2e9e5b;
+    background: var(--color-mark);
   }
 }
 
@@ -41,8 +41,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  padding: 1rem;
-  border: 1px solid var(--color-border);
+  padding: 1.25rem;
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
   background: var(--color-surface);
   max-height: 60vh;
@@ -51,15 +51,18 @@
 
 .message {
   max-width: 80%;
-  padding: 0.5rem 0.75rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  background: var(--color-badge-neutral);
+  background: var(--color-surface);
 
   header {
     display: flex;
     gap: 0.5rem;
     align-items: baseline;
-    font-size: 0.8rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
     color: var(--color-muted);
   }
 
@@ -75,12 +78,14 @@
 
   &[data-role='ASSISTANT'] {
     align-self: flex-end;
-    background: var(--color-badge-info);
+    border-color: transparent;
+    background: var(--color-surface-alt);
   }
 
   &[data-role='HUMAN_AGENT'] {
     align-self: flex-end;
-    background: var(--color-badge-warning);
+    border-color: transparent;
+    background: var(--color-badge-positive);
   }
 }
 
@@ -135,8 +140,9 @@
 .tool {
   align-self: center;
   margin: 0;
-  font-size: 0.8rem;
-  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--color-label);
 }
 
 .reply {
@@ -146,7 +152,8 @@
 
   h2 {
     margin: 0;
-    font-size: 1rem;
+    font-size: 1.3125rem;
+    font-weight: 400;
   }
 
   textarea {
@@ -163,10 +170,11 @@
 
 .collected {
   margin: 0;
-  padding: 0.5rem;
-  border-radius: var(--radius);
-  background: var(--color-bg);
-  font-size: 0.8rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-alt);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

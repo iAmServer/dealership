@@ -47,12 +47,31 @@ export interface PaymentRequest {
   product: FinanceProduct;
   /** Price before taxes and fees, after any approved discount. */
   price: number;
+  /**
+   * Protection products and delivery (Stage 5.3): financed and taxed like the
+   * price, but not part of a lease's residual. Default 0.
+   */
+  addOns?: number;
   down: number;
   tradeValue: number;
   termMonths: number;
   /** Annual percentage rate, e.g. 6.99. */
   apr: number;
   frequency: PaymentFrequency;
+}
+
+/** A cash deal: what the customer pays, all in (Stage 5.3). */
+export interface CashQuote {
+  price: number;
+  addOns: number;
+  fees: { name: string; amount: number }[];
+  tradeValue: number;
+  down: number;
+  taxes: number;
+  /** Price + add-ons + fees − trade + taxes. */
+  totalPrice: number;
+  /** What is left to pay after the deposit (down). */
+  balanceDue: number;
 }
 
 export interface PaymentQuote extends PaymentRequest {

@@ -13,6 +13,7 @@ import { findViolation, type GuardrailFinding } from './guardrails.js';
 import { getPrompt } from '../prompts/library.js';
 import { languageInstruction, renderPrompt } from '../prompts/prompt.js';
 import { COMMON_TOOLS } from '../tools/catalog.js';
+import { CLOSING_TOOLS_LIST } from '../tools/closing.js';
 import { DEAL_TOOLS_LIST } from '../tools/deals.js';
 import { OFFER_TOOLS_LIST } from '../tools/offers.js';
 import type { ToolSession } from '../tools/executor.js';
@@ -58,6 +59,7 @@ export const AGENT_TOOLS: Record<AgentIntent, ReadonlySet<string>> = {
     ...names(SALES_ACTION_TOOLS_LIST),
     ...names(DEAL_TOOLS_LIST),
     ...names(OFFER_TOOLS_LIST),
+    ...names(CLOSING_TOOLS_LIST),
   ]),
   SERVICE: new Set([...names(COMMON_TOOLS), ...names(SERVICE_TOOLS_LIST)]),
   // updateLead: reception takes the contact details of someone who asked for a person.
@@ -164,6 +166,9 @@ export async function runAgent(
   const runtime = runtimeOf(config);
   // Tools speak the language of this message (disclosures, labels), not the turn's start.
   runtime.tools.context.locale = state.locale;
+  // What the customer actually said this turn: consent is checked against it, not the model.
+  runtime.tools.context.customerSaid = lastUserMessage(state);
+  runtime.tools.context.spoken = state.spoken;
   // Discounts approved in earlier turns still bind this turn's quotes (server-side, not the prompt).
   const approved = state.collectedInformation.appliedDiscounts as
     Record<string, number> | undefined;

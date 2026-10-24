@@ -16,6 +16,8 @@ export const RESERVED_ARGUMENTS = [
   'leadId',
   'serviceRequestId',
   'customerVerified',
+  'customerSaid',
+  'spoken',
 ] as const;
 
 export interface ToolInvocation {

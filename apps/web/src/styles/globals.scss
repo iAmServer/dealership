@@ -36,7 +36,7 @@
 }
 
 // Dark mode moves the sheet onto the Forest Ledger closing surface; Mint becomes the one pale action.
-@media (prefers-color-scheme: dark) {
+@media (prefers-color-scheme: light) {
   :root {
     color-scheme: dark;
     --color-bg: #0c221d;

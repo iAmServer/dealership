@@ -113,6 +113,7 @@ describe('prompts', () => {
     'agent.sales@v3': '0af84f2ef70d68ac',
     'agent.sales@v4': '1c6761e141b7a612',
     'agent.sales@v5': '8c7b0f78b6558744',
+    'agent.sales@v6': '6caca2d5806d338f',
     'handoff.person@v1': '2ffce1775a93cace',
     'channel.voice@v1': '7e3f3dcc6abf8f36',
     'sales.requirements@v1': 'df282ddabc14f858',

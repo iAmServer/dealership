@@ -347,6 +347,20 @@ POST /chat/messages ─► ConversationTurnService ─► withAIRun ─► orche
   - `estimateTrade` gives a range from comparable used inventory, labelled an estimate pending
     inspection; without comparables it offers an appraisal instead.
   - Taxes on finance are on price + fees − trade, and financed; on a lease, on each payment.
+- **Closing the deal** (Stage 5.3, `ClosingToolsService`, Settings → Closing):
+  - Quotes take `productIds` and `delivery`: protection products and the delivery fee are priced from the
+    dealership's `ProtectionProduct` rows and `ClosingSettings`, financed and taxed like the price, and kept
+    out of a lease's residual. `product: 'cash'` gives the all-in price and balance due.
+  - `recordDeal` re-runs the same quote (the model's numbers are never stored), snapshots it in `Deal`
+    (one `AGREED` per lead; a new one cancels the old) and walks the lead to `DEAL_AGREED` through
+    `LeadWorkflowService` as the AI. Only staff move it to `WON`.
+  - Credit application link: `requestCreditCheck` creates a `PENDING` `CreditCheckRequest` with the fixed
+    consent statement (`@dealership/config`, en/fr-CA) for the agent to say word for word.
+    `confirmCreditConsent` checks that the last saved assistant message said it, then classifies the
+    customer's own words (`ToolContext.customerSaid`, set by the runtime, reserved from the model) with
+    `classifyConsentReply`. Only a clear yes records consent (verbatim reply, chat or voice, time), writes
+    the `creditCheck.consented` audit event and queues the link as a `requested` notification, which only
+    an opt-out blocks. The URL never reaches the model. A guardrail blocks "I've sent the link" without it.
 - **Service** (Stage 6.1):
   - `serviceIntake` collects the symptoms, warning lights, when it happens, since when and the vehicle into
     `collectedInformation.serviceIntake`, merged across turns. It also classifies the category (BRAKES,
