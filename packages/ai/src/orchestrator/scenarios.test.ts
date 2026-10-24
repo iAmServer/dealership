@@ -1,5 +1,6 @@
 import { AIMessage, ToolMessage } from '@langchain/core/messages';
 import { MemorySaver } from '@langchain/langgraph';
+import { creditConsentStatement } from '@dealership/config';
 import type { Locale, ToolContext } from '@dealership/types';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -1371,5 +1372,79 @@ describe('round 2: the test transcript, replayed', () => {
       personRequested: true,
       requiresHuman: false,
     });
+  });
+});
+
+describe('closing the deal (Stage 5.3)', () => {
+  const sales = { intent: 'SALES', requirements: { topic: 'OTHER', requirements: {} } };
+  const statement = creditConsentStatement('en', {
+    dealership: 'Rallye Demo Nissan',
+    destination: 'm•••@example.com',
+  });
+
+  async function agreedDeal() {
+    const chat = conversation({ fallbackLocale: 'en' });
+    const deal = await chat.say(
+      "Let's do it: the Rogue SV, 72 months, no extras, I'll pick it up.",
+      {
+        ...sales,
+        agent: [
+          toolCall('createLead', {
+            firstName: 'Marie',
+            lastName: 'Leblanc',
+            email: 'marie@example.com',
+          }),
+          toolCall('recordDeal', {
+            stockId: 'veh-rogue-sv',
+            product: 'finance',
+            termMonths: 72,
+            fulfilment: 'PICKUP',
+          }),
+          'All set, your deal on the Rogue SV is recorded. Our sales team will finalize the paperwork and confirm your pickup time.',
+        ],
+      },
+    );
+    expect(deal.guardrailViolation).toBeUndefined();
+    expect(chat.store.leads[0]!.status).toBe('DEAL_AGREED');
+    expect(chat.store.deals).toEqual([
+      expect.objectContaining({ fulfilment: 'PICKUP', products: [] }),
+    ]);
+
+    const asked = await chat.say('Can you send me the credit application by email?', {
+      ...sales,
+      agent: [toolCall('requestCreditCheck', { channel: 'EMAIL' }), statement],
+    });
+    expect(asked.response).toBe(statement);
+    return chat;
+  }
+
+  it('sends the credit link on a clear yes, checked against what the customer actually said', async () => {
+    const chat = await agreedDeal();
+    const sent = await chat.say('Yes', {
+      ...sales,
+      agent: [
+        toolCall('confirmCreditConsent', {}),
+        "I've sent the credit application link to your email.",
+      ],
+    });
+    expect(sent.guardrailViolation).toBeUndefined();
+    expect(chat.store.creditChecks[0]).toMatchObject({
+      status: 'CONSENTED',
+      customerReply: 'Yes',
+      sent: true,
+    });
+  });
+
+  it('never claims the link went out when the answer was not a clear yes', async () => {
+    const chat = await agreedDeal();
+    const unclear = await chat.say("Yes, but what's the rate?", {
+      ...sales,
+      agent: [
+        toolCall('confirmCreditConsent', {}),
+        "I've sent the credit application link to your email.",
+      ],
+    });
+    expect(unclear.guardrailViolation).toBe('UNCONFIRMED_ACTION');
+    expect(chat.store.creditChecks[0]).toMatchObject({ status: 'PENDING', sent: false });
   });
 });

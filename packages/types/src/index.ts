@@ -21,3 +21,4 @@ export * from './follow-up.js';
 export * from './integration.js';
 export * from './deal.js';
 export * from './learning.js';
+export * from './closing.js';

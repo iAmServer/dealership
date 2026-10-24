@@ -2,6 +2,7 @@ import type { DealRules, PaymentRequest } from '@dealership/types';
 import { describe, expect, it } from 'vitest';
 import {
   allowedTerms,
+  calculateCashTotal,
   calculatePayment,
   checkDealRules,
   maxDiscountWithoutApproval,
@@ -71,6 +72,37 @@ describe('calculatePayment', () => {
     );
     expect(lease.residualValue).toBe(16_500); // 55 % of 30 000
     expect(lease.payment).toBe(cents(((30_000 - 16_500) / 36) * 1.15));
+  });
+
+  it('finances and taxes add-ons (products, delivery) without raising the lease residual', () => {
+    const taxed = { ...rules, taxRate: 0.15, feesIncluded: [] };
+    const quote = calculatePayment(taxed, { ...request, addOns: 1_000 });
+    expect(quote.taxes).toBe(4_650); // (30 000 + 1 000) × 15 %
+    expect(quote.amountFinanced).toBe(35_650);
+    const lease = calculatePayment(rules, {
+      ...request,
+      product: 'lease',
+      termMonths: 36,
+      apr: 0,
+      addOns: 900,
+    });
+    expect(lease.residualValue).toBe(16_500);
+    expect(lease.payment).toBe(cents((30_900 - 16_500) / 36));
+  });
+});
+
+describe('calculateCashTotal', () => {
+  it('taxes price, add-ons and fees less the trade, then takes off the deposit', () => {
+    const taxed = { ...rules, taxRate: 0.15, feesIncluded: [{ name: 'Doc', amount: 500 }] };
+    const cash = calculateCashTotal(taxed, {
+      price: 20_000,
+      addOns: 1_000,
+      tradeValue: 5_000,
+      down: 1_000,
+    });
+    expect(cash.taxes).toBe(2_475); // (20 000 + 1 000 + 500 − 5 000) × 15 %
+    expect(cash.totalPrice).toBe(18_975);
+    expect(cash.balanceDue).toBe(17_975);
   });
 });
 

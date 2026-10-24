@@ -8,6 +8,8 @@ Guidance for Claude Code when working in this repository.
 - NestJS 12 is ESM-only. API tests use Vitest with `unplugin-swc` so decorator metadata is emitted.
   Don't use `import type` for classes Nest injects (the lint rule is disabled in `apps/api` for this reason).
 - One ESLint config for the whole repo: root `eslint.config.mjs`. Add app-specific rules there as scoped blocks.
+- Dashboard UI follows `docs/DESIGN.md`. Use the CSS variables in `apps/web/src/styles/globals.scss`;
+  never hard-code colors, and keep radii, fonts and shadows within that guide.
 - Bilingual from day one (SPEC §46): every user-facing string goes in both `apps/web/messages/en.json`
   and `fr-CA.json`. A test fails if the catalogs' keys differ.
 - Tenant isolation is enforced server-side; the LLM never supplies a `dealershipId` (SPEC §5, §41).

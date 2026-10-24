@@ -14,6 +14,7 @@ import type { AIModelSettings } from '@dealership/types';
 import type { BaseCheckpointSaver } from '@langchain/langgraph';
 import { API_ENV } from '../config/api-env.js';
 import { createAIRunRecorder, createToolCallRecorder } from '@dealership/database';
+import { ClosingModule } from '../closing/closing.module.js';
 import { DealershipsModule } from '../dealerships/dealerships.module.js';
 import { FollowUpsModule } from '../follow-ups/follow-ups.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
@@ -35,6 +36,7 @@ import {
   TOOL_EXECUTOR,
 } from './ai.tokens.js';
 import { AppointmentToolsService } from './appointment-tools.service.js';
+import { ClosingToolsService } from './closing-tools.service.js';
 import { SalesToolsService } from './sales-tools.service.js';
 import { ServiceToolsService } from './service-tools.service.js';
 import { ApiToolServices } from './tool-services.js';
@@ -42,6 +44,7 @@ import { ApiToolServices } from './tool-services.js';
 /** AI runtime shared by the agents: models (from the environment), tools, run recording, checkpoints and the orchestrator. */
 @Module({
   imports: [
+    ClosingModule,
     DealershipsModule,
     FollowUpsModule,
     NotificationsModule,
@@ -72,6 +75,7 @@ import { ApiToolServices } from './tool-services.js';
     SalesToolsService,
     AppointmentToolsService,
     ServiceToolsService,
+    ClosingToolsService,
     ApiToolServices,
     {
       provide: TOOL_EXECUTOR,

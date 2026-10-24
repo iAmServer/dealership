@@ -4,6 +4,7 @@ import type { Locale } from '@dealership/types';
 import { useLocale, useTranslations } from 'next-intl';
 import { routing } from '@/i18n/routing';
 import { usePathname, useRouter } from '@/i18n/navigation';
+import styles from './ui/ui.module.scss';
 
 export function LanguageSwitcher() {
   const t = useTranslations('LanguageSwitcher');
@@ -12,7 +13,7 @@ export function LanguageSwitcher() {
   const pathname = usePathname();
 
   return (
-    <label>
+    <label className={styles.languageSwitcher}>
       {t('label')}{' '}
       <select
         value={locale}

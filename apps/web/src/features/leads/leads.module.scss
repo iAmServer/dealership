@@ -18,7 +18,12 @@
   time,
   span {
     color: var(--color-muted);
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
+  }
+
+  time {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
   }
 
   p {

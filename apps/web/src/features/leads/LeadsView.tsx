@@ -15,7 +15,15 @@ import { useListParams } from '@/hooks/useListParams';
 import { LEAD_STATUS_TONE, personName, vehicleName } from '@/lib/format';
 
 const FILTERS = ['status', 'source'] as const;
-const STATUSES: LeadStatus[] = ['NEW', 'CONTACTED', 'QUALIFIED', 'APPOINTMENT_SET', 'WON', 'LOST'];
+const STATUSES: LeadStatus[] = [
+  'NEW',
+  'CONTACTED',
+  'QUALIFIED',
+  'APPOINTMENT_SET',
+  'DEAL_AGREED',
+  'WON',
+  'LOST',
+];
 const SOURCES: LeadSource[] = [
   'WEB_CHAT',
   'WEBSITE_FORM',

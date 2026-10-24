@@ -182,7 +182,18 @@
     "create": "Créer le prospect",
     "mine": "Qui me sont assignés",
     "noLeads": "Aucun prospect pour le moment.",
-    "finalStatus": "Ce prospect est fermé."
+    "finalStatus": "Ce prospect est fermé.",
+    "dealTitle": "Entente conclue",
+    "dealStructure": "Type",
+    "dealPrice": "Prix",
+    "dealPayment": "Versement",
+    "dealPaymentValue": "{payment} {frequency}, {term} mois",
+    "dealProducts": "Produits de protection",
+    "dealNoProducts": "Aucun",
+    "dealFulfilment": "Ramassage ou livraison",
+    "dealTiming": "Moment souhaité",
+    "creditTitle": "Demande de crédit",
+    "creditReply": "Réponse du client : « {reply} »"
   },
   "Conversations": {
     "title": "Conversations",
@@ -389,6 +400,7 @@
     "tabs": {
       "team": "Équipe",
       "followUp": "Escalade et suivis",
+      "closing": "Conclure la vente",
       "chatWidget": "Module de clavardage",
       "integrations": "Intégrations"
     },
@@ -483,7 +495,23 @@
       "LEFT": "En bas à gauche"
     },
     "widgetOrigins": "Sites Web autorisés (un par ligne, p. ex. https://www.example.com; vide = tous)",
-    "widgetEmbed": "Code d’intégration"
+    "widgetEmbed": "Code d’intégration",
+    "closingTitle": "Conclure la vente",
+    "closingHint": "Ce que l’assistant peut offrir quand un client est prêt à acheter : votre demande de crédit, la livraison et les produits de protection.",
+    "creditApplicationUrl": "Lien de demande de crédit",
+    "creditApplicationHint": "Votre propre demande de crédit sécurisée (https). L’assistant l’envoie par courriel ou texto seulement après que le client a répondu oui à un énoncé de consentement fixe; le lien n’est jamais affiché dans le clavardage.",
+    "deliveryEnabled": "Offrir la livraison",
+    "deliveryFee": "Frais de livraison",
+    "deliveryArea": "Zone de livraison",
+    "deliveryAreaPlaceholder": "p. ex. Dans un rayon de 100 km de Moncton",
+    "productsTitle": "Produits de protection",
+    "productsHint": "Offerts une seule fois, une fois le paiement réglé. L’assistant n’insiste jamais et n’ajoute aucun produit que le client n’a pas accepté.",
+    "productName": "Nom",
+    "productDescription": "Description",
+    "productPrice": "Prix",
+    "addProduct": "Ajouter un produit",
+    "remove": "Retirer",
+    "noProducts": "Aucun produit de protection pour l’instant."
   },
   "ChatDemo": {
     "badge": "Données de démonstration",
@@ -509,6 +537,7 @@
       "CONTACTED": "Contacté",
       "QUALIFIED": "Qualifié",
       "APPOINTMENT_SET": "Rendez-vous fixé",
+      "DEAL_AGREED": "Entente conclue",
       "WON": "Conclu",
       "LOST": "Perdu"
     },
@@ -673,6 +702,25 @@
       "LEAD_QUALIFICATION": "A mal cerné les besoins du client",
       "BOOKING_FOLLOW_UP": "Rendez-vous ou suivi",
       "HUMAN_HANDOFF": "Aurait dû (ou n’aurait pas dû) transférer à l’équipe"
+    },
+    "DealStructure": {
+      "cash": "Comptant",
+      "finance": "Financement",
+      "lease": "Location"
+    },
+    "Fulfilment": {
+      "PICKUP": "Ramassage chez le concessionnaire",
+      "DELIVERY": "Livraison"
+    },
+    "CreditCheckStatus": {
+      "PENDING": "En attente de réponse",
+      "CONSENTED": "Consentement donné, lien envoyé",
+      "DECLINED": "Refusé"
+    },
+    "PaymentFrequency": {
+      "weekly": "par semaine",
+      "biweekly": "aux deux semaines",
+      "monthly": "par mois"
     }
   }
 }

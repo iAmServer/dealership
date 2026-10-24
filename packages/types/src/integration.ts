@@ -1,4 +1,5 @@
 import type { DataSource } from './inventory.js';
+import type { LeadStatus } from './lead.js';
 
 /** CRM, inventory and DMS integrations (Stage 11.1, SPEC §9). */
 
@@ -67,9 +68,7 @@ export interface UpdateIntegrationRequest {
  */
 export interface CrmFieldMapping {
   /** E.g. HubSpot deal stages or Salesforce lead statuses, by our lead status. */
-  leadStatus?: Partial<
-    Record<'NEW' | 'CONTACTED' | 'QUALIFIED' | 'APPOINTMENT_SET' | 'WON' | 'LOST', string>
-  >;
+  leadStatus?: Partial<Record<LeadStatus, string>>;
   /** A custom field that receives the vehicle of interest, e.g. `vehicle_of_interest`. */
   vehicleField?: string;
   /** HubSpot deal pipeline (default `default`). */

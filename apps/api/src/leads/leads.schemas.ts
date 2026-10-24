@@ -2,7 +2,9 @@ import { z } from 'zod';
 import { pageQuerySchema } from '../common/pagination.js';
 
 export const leadListSchema = pageQuerySchema.extend({
-  status: z.enum(['NEW', 'CONTACTED', 'QUALIFIED', 'APPOINTMENT_SET', 'WON', 'LOST']).optional(),
+  status: z
+    .enum(['NEW', 'CONTACTED', 'QUALIFIED', 'APPOINTMENT_SET', 'DEAL_AGREED', 'WON', 'LOST'])
+    .optional(),
   source: z
     .enum(['WEB_CHAT', 'SMS', 'VOICE', 'WEBSITE_FORM', 'PHONE', 'WALK_IN', 'REFERRAL', 'OTHER'])
     .optional(),
@@ -34,7 +36,15 @@ export const createLeadSchema = z.object({
 
 export const updateLeadSchema = z
   .object({
-    status: z.enum(['NEW', 'CONTACTED', 'QUALIFIED', 'APPOINTMENT_SET', 'WON', 'LOST']),
+    status: z.enum([
+      'NEW',
+      'CONTACTED',
+      'QUALIFIED',
+      'APPOINTMENT_SET',
+      'DEAL_AGREED',
+      'WON',
+      'LOST',
+    ]),
     vehicleId: id.nullable(),
     assignedUserId: id.nullable(),
     notes: notes.nullable(),
