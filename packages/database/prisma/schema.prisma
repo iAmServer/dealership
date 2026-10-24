@@ -240,6 +240,7 @@ model Dealership {
   integrations            IntegrationConnection[]
   chatWidget              ChatWidget?
   chatSessions            ChatSession[]
+  voiceCalls              VoiceCall[]
   documents               Document[]
   documentChunks          DocumentChunk[]
   departmentHours         DepartmentHours[]
@@ -594,6 +595,7 @@ model Conversation {
   serviceRequests ServiceRequest[]
   aiRuns          AIRun[]
   chatSession     ChatSession?
+  voiceCalls      VoiceCall[]
 
   @@unique([dealershipId, id])
   @@index([dealershipId, status, lastMessageAt])
@@ -1072,6 +1074,38 @@ model ChatSession {
 
   @@unique([dealershipId, conversationId])
   @@index([dealershipId, expiresAt])
+}
+
+enum VoiceCallStatus {
+  ACTIVE
+  ENDED
+}
+
+/// A browser voice call over LiveKit (Stage 12.2, ADR-0011). The voice agent's tool calls
+/// run against this row: its dealership and conversation, never ones the worker names.
+model VoiceCall {
+  dealershipId   String
+  id             String          @id @default(cuid())
+  conversationId String
+  /// The chat session that started it: one active call per session.
+  chatSessionId  String
+  roomName       String          @unique
+  status         VoiceCallStatus @default(ACTIVE)
+  /// HANGUP, HANDOFF, TIME_LIMIT, STAFF_TOOK_OVER or ERROR.
+  endReason      String?
+  /// customerId, leadId and appliedDiscounts the call's tools identified or approved.
+  toolContext    Json            @default("{}")
+  /// The AIRun the call's tool calls are recorded against.
+  aiRunId        String?
+  startedAt      DateTime        @default(now())
+  endedAt        DateTime?
+
+  dealership   Dealership   @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  conversation Conversation @relation(fields: [dealershipId, conversationId], references: [dealershipId, id], onDelete: Cascade)
+
+  @@unique([dealershipId, id])
+  @@index([dealershipId, conversationId])
+  @@index([chatSessionId, status])
 }
 
 // ─── Analytics & escalation (Stage 8.3) ─────────────────────────────────────

@@ -22,6 +22,7 @@ apps/
   api/       NestJS REST API              http://localhost:3001
   web/       Next.js staff dashboard      http://localhost:3000  (/en, /fr)
   worker/    Background jobs (BullMQ)
+  voice-agent/  LiveKit Agents worker for browser voice calls (Stage 12.2)
 packages/
   ai/            RAG: vector store (Pinecone / local), embeddings, ingestion pipeline
   config/        Env validation, locales, CAD/date/phone formatting
@@ -58,6 +59,11 @@ Then open http://localhost:3000 and sign in with one of the [demo logins](#demo-
 To try the customer web chat, open http://localhost:3000/en/chat-demo (or `/fr/chat-demo`). The assistant runs on Groq with the
 models set in `.env` (`GROQ_API_KEY`, `AI_MODEL`, `AI_MODEL_MODE`; see `.env.example` and ADR-0010). Without
 `GROQ_API_KEY` the assistant replies with a fixed message and hands the conversation to staff.
+
+**Voice calls (optional locally, ADR-0011):** run a LiveKit server (`livekit-server --dev`, or a LiveKit Cloud
+project) and set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` and `VOICE_AGENT_SECRET` in `.env` (see
+`.env.example`). `pnpm dev` then also starts the voice agent, which the API dispatches into each call's room.
+Without them, the voice agent stays off.
 
 | Command                             | What it does                                                                                                    |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
