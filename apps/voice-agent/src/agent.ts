@@ -106,6 +106,10 @@ export default defineAgent({
     const end = async (reason: VoiceCallEndReason) => {
       if (ending) return;
       ending = reason;
+      // The widget says why the call ended (a handoff, the time limit) from this attribute.
+      await ctx.room.localParticipant
+        ?.setAttributes({ 'call.end_reason': reason })
+        .catch((error: unknown) => logger.warn({ error }, 'Setting the end reason'));
       await api.end(reason).catch((error: unknown) => logger.error({ error }, 'Ending the call'));
       ctx.shutdown(reason);
     };

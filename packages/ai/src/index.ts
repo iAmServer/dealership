@@ -170,15 +170,3 @@ export {
   type ScriptedCall,
   type ScriptedResponder,
 } from './orchestrator/scripted-model.js';
-export {
-  canSpeak,
-  isEcho,
-  MAX_SPEECH_CHARS,
-  speakableText,
-  speechPieces,
-  synthesize,
-  transcribe,
-  type FetchLike,
-  type SpokenPiece,
-  type Transcript,
-} from './speech/speech.js';

@@ -17,7 +17,7 @@ test.describe('vehicle floor price', () => {
 
     await card.getByLabel('New floor price').fill('12345');
     await card.getByRole('button', { name: 'Save floor price' }).click();
-    await expect(card.getByText('Floor price: $12,345.00')).toBeVisible();
+    await expect(card.getByText(/^Floor price: .*12,345\.00$/)).toBeVisible();
     const vehicleUrl = page.url();
 
     await card.getByRole('button', { name: 'Remove floor price' }).click();

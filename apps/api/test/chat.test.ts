@@ -1,8 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AIConfig } from '@dealership/config/node';
+import type { AIConfig, ApiEnv } from '@dealership/config/node';
 import { AI_CONFIG } from '../src/ai/ai.tokens.js';
+import { API_ENV } from '../src/config/api-env.js';
 import { CHAT_LIMITS, DEFAULT_CHAT_LIMITS } from '../src/chat/chat.tokens.js';
 import { createTestApp } from './app.js';
 import {
@@ -175,8 +176,21 @@ describe('web chat sessions (integration — needs PostgreSQL and Redis)', () =>
     );
     // No Groq key on the platform: chat only, and calling can't be turned on.
     const ai = app.get<AIConfig>(AI_CONFIG);
+    const env = app.get<ApiEnv>(API_ENV);
     const platformKey = ai.apiKey;
+    const livekit = {
+      LIVEKIT_URL: env.LIVEKIT_URL,
+      LIVEKIT_API_KEY: env.LIVEKIT_API_KEY,
+      LIVEKIT_API_SECRET: env.LIVEKIT_API_SECRET,
+      VOICE_AGENT_SECRET: env.VOICE_AGENT_SECRET,
+    };
     ai.apiKey = undefined;
+    Object.assign(env, {
+      LIVEKIT_URL: 'wss://test.livekit.example',
+      LIVEKIT_API_KEY: 'key',
+      LIVEKIT_API_SECRET: 'secret',
+      VOICE_AGENT_SECRET: 'voice-agent-secret-0123456789abcdef',
+    });
     try {
       expect((await config().expect(200)).body).toEqual({
         dealershipName: `Test ${A}`,
@@ -196,8 +210,14 @@ describe('web chat sessions (integration — needs PostgreSQL and Redis)', () =>
       await staff('patch', '/chat/widget').send({ callNumber: '5065550100' }).expect(400);
       await staff('patch', '/chat/widget').send({ color: 'red' }).expect(400);
 
-      // With a Groq key, calls can be answered.
+      // A Groq key without LiveKit isn't enough (ADR-0011).
       ai.apiKey = 'gsk-test';
+      const url = env.LIVEKIT_URL;
+      env.LIVEKIT_URL = undefined;
+      await staff('patch', '/chat/widget').send({ mode: 'ASK' }).expect(400);
+      env.LIVEKIT_URL = url;
+
+      // With LiveKit and a Groq key, calls can be answered.
       const saved = await staff('patch', '/chat/widget')
         .send({ mode: 'ASK', color: '#0055AA', position: 'LEFT' })
         .expect(200);
@@ -225,6 +245,7 @@ describe('web chat sessions (integration — needs PostgreSQL and Redis)', () =>
       await http().get('/chat/widget-config?key=wk_unknown_key').expect(404);
     } finally {
       ai.apiKey = platformKey;
+      Object.assign(env, livekit);
       await prisma.chatWidget.update({
         where: { dealershipId: A },
         data: { mode: 'CHAT', color: '#b4142d', position: 'RIGHT', enabled: true },

@@ -8,7 +8,8 @@ import { configureApp } from './app.setup.js';
 // Local development reads the repo-root .env; deployed environments set real variables.
 config({ path: new URL('../../../.env', import.meta.url), quiet: true });
 
-const PORT = 3001;
+// PORT lets a second checkout run beside the first (e.g. e2e on other ports).
+const PORT = Number(process.env.PORT) || 3001;
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);

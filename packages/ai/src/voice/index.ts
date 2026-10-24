@@ -18,3 +18,4 @@ export {
   VOICE_TOOLS,
   type VoiceArguments,
 } from './views.js';
+export { MAX_SPEECH_CHARS, speakableText, speechPieces } from './text.js';

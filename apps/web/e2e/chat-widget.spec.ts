@@ -54,12 +54,16 @@ test.describe('web-chat widget', () => {
     await expect(dialog.locator('.msg.assistant .text')).not.toHaveText('', { timeout: 20_000 });
   });
 
-  test('an admin sees calls need a speech key; the widget look still saves', async ({ page }) => {
+  test('an admin sees calls need LiveKit and Groq; the widget look still saves', async ({
+    page,
+  }) => {
     await signIn(page, USERS.admin);
     await page.goto('/en/settings');
     const widget = page.getByRole('region', { name: 'Chat widget' });
-    // The e2e platform has no Groq key: calls can't be offered yet.
-    await expect(widget.getByText('the platform has no Groq key configured')).toBeVisible();
+    // The e2e platform has no LiveKit or Groq key: calls can't be offered yet.
+    await expect(
+      widget.getByText('the platform has no LiveKit or Groq key configured'),
+    ).toBeVisible();
     await expect(widget.getByLabel('Voice call only')).toBeDisabled();
     await expect(widget.getByLabel('Number to call')).toHaveCount(0);
     await saveWidget(page, 'Chat only', 'LEFT');

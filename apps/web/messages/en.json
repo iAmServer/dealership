@@ -465,8 +465,8 @@
       "ASK": "Choose: chat or a voice call (the chat also has a Call button)",
       "CALL": "Voice call only"
     },
-    "widgetVoiceHint": "Calls happen in the visitor’s browser, with the assistant: what they say is transcribed by Groq and the reply is read aloud. English uses a Groq voice; in French the visitor’s browser reads the reply.",
-    "widgetVoiceUnavailable": "Calls aren’t available: the platform has no Groq key configured.",
+    "widgetVoiceHint": "Calls happen in the visitor’s browser, with the assistant: it listens, answers and quotes payments live, and every number it says comes from your inventory and deal rules. Calls are in English for now: the Call button is hidden when the widget is in French.",
+    "widgetVoiceUnavailable": "Calls aren’t available: the platform has no LiveKit or Groq key configured.",
     "widgetColor": "Colour",
     "widgetPosition": "Position",
     "widgetPositions": {

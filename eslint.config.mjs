@@ -18,6 +18,7 @@ export default defineConfig([
     '**/test-results/**',
     // Built from apps/web/src/widget by scripts/build-widget.ts.
     'apps/web/public/widget.min.js',
+    'apps/web/public/widget-livekit.min.js',
   ]),
   js.configs.recommended,
   tseslint.configs.recommended,
