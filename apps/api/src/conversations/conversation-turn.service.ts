@@ -22,6 +22,7 @@ import type {
   AgentName,
   ChatMessage,
   ChatProgress,
+  ChatVehicle,
   HandoffDepartment,
   HandoffSummary,
   Locale,
@@ -37,6 +38,7 @@ import {
   TOOL_EXECUTOR,
 } from '../ai/ai.tokens.js';
 import { toChatMessage } from '../chat/chat-mapping.js';
+import { mentionedVehicleIds, toChatVehicles } from '../chat/chat-vehicles.js';
 import { EscalationService } from '../escalation/escalation.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ConversationsService } from './conversations.service.js';
@@ -149,12 +151,12 @@ export class ConversationTurnService {
     const staffLocale = asLocale(
       conversation.assignedUser?.locale ?? conversation.dealership.defaultLocale,
     );
-    let state: DealershipAgentStateType;
+    let turn: { state: DealershipAgentStateType; aiRunId: string };
     try {
       // The router always runs: without the key, fail here, before a run is recorded.
       this.modelsFor()('ORCHESTRATOR');
       onProgress?.({ stage: 'thinking' });
-      state = await this.run(conversation, text, {
+      turn = await this.run(conversation, text, {
         locale,
         staffLocale,
         onProgress,
@@ -165,7 +167,7 @@ export class ConversationTurnService {
         this.logger.error(`Turn failed for conversation ${conversationId}`, error as Error);
       return this.unavailable(dealershipId, conversationId, locale, staffLocale, text);
     }
-    return this.save(dealershipId, conversationId, state);
+    return this.save(dealershipId, conversationId, turn.state, turn.aiRunId);
   }
 
   /**
@@ -236,7 +238,7 @@ export class ConversationTurnService {
       onProgress?: (progress: ChatProgress) => void;
       spoken: boolean;
     },
-  ): Promise<DealershipAgentStateType> {
+  ): Promise<{ state: DealershipAgentStateType; aiRunId: string }> {
     const { dealershipId, id: conversationId } = conversation;
     const dealRules = await this.prisma.dealRules.findUnique({ where: { dealershipId } });
     const advisor = {
@@ -301,7 +303,7 @@ export class ConversationTurnService {
         const agent = agentFor(state.intent);
         const used = fellBack.has(agent) && models.backup ? models.backup : models.agents[agent];
         run.attribute(agent, modelRef(used));
-        return state;
+        return { state, aiRunId: run.runId };
       },
     );
   }
@@ -310,12 +312,14 @@ export class ConversationTurnService {
     dealershipId: string,
     conversationId: string,
     state: DealershipAgentStateType,
+    aiRunId: string,
   ): Promise<TurnResult> {
     if (state.guardrailViolation)
       this.logger.warn(
         `Fallback reply in conversation ${conversationId} (${state.intent ?? 'no intent'}): ${state.guardrailViolation}${state.guardrailDetail ? ` — ${state.guardrailDetail}` : ''}`,
       );
     const now = new Date();
+    const vehicles = await this.vehiclesIn(dealershipId, state);
     const reply = await this.prisma.$transaction(async (tx) => {
       if (state.turnToolResults.length)
         await tx.message.createMany({
@@ -337,9 +341,13 @@ export class ConversationTurnService {
           conversationId,
           role: 'ASSISTANT',
           content: state.response ?? '',
+          // Traces the reply to its prompt, model, tools and retrieval (Stage 13.1).
+          aiRunId,
           metadata: state.guardrailViolation
             ? json({ guardrail: state.guardrailViolation, detail: state.guardrailDetail })
-            : undefined,
+            : vehicles.length
+              ? json({ vehicles })
+              : undefined,
         },
       });
       await tx.conversation.update({
@@ -366,6 +374,18 @@ export class ConversationTurnService {
     });
     await this.conversations.announce(dealershipId, conversationId, [reply]);
     return { reply: toChatMessage(reply), handedOff: state.requiresHuman };
+  }
+
+  /** The vehicles the reply talks about, with their photos, for the chat to show (never on a fallback reply). */
+  private async vehiclesIn(
+    dealershipId: string,
+    state: DealershipAgentStateType,
+  ): Promise<ChatVehicle[]> {
+    if (state.guardrailViolation || !state.response) return [];
+    const ids = mentionedVehicleIds(state.turnToolResults, state.response);
+    if (!ids.length) return [];
+    const rows = await this.prisma.vehicle.findMany({ where: { dealershipId, id: { in: ids } } });
+    return toChatVehicles(ids, rows);
   }
 
   /** No model (no key) or the model failed: a fixed reply, and staff take over. */

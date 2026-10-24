@@ -170,3 +170,12 @@ export {
   type ScriptedCall,
   type ScriptedResponder,
 } from './orchestrator/scripted-model.js';
+export {
+  signalsFromFeedback,
+  signalsFromOutcome,
+  signalsFromRun,
+  type FeedbackFacts,
+  type OutcomeFacts,
+  type RunFacts,
+  type SignalDraft,
+} from './learning/rules.js';

@@ -162,6 +162,11 @@ describe('assistant replies through the web chat (integration — needs PostgreS
         ]),
       }),
     ]);
+    // The reply is traced to the run that wrote it (Stage 13.1).
+    expect(stored.messages.at(-1)).toMatchObject({
+      role: 'ASSISTANT',
+      aiRunId: stored.aiRuns[0]!.id,
+    });
   });
 
   it('hands off to staff with a summary in the staff language, then stays quiet', async () => {

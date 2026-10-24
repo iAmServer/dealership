@@ -210,6 +210,16 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
 - **Observability** (SPEC §31): `withAIRun` records an `AIRun` with status, latency, token usage (summed over
   every model call) and prompt version, plus `AgentEvent`s. The Prisma recorder redacts secret-looking keys
   in payloads with the same rule as the audit log.
+- **Learning signals** (Stage 13.1, ADR-0012): each assistant reply stores its `aiRunId`, and `ToolCall.trace`
+  holds what a tool used but the model wasn't shown (the chunks `searchKnowledge` retrieved).
+  `GET /conversations/:id/messages/:messageId/trace` returns the whole trace: prompt and model, events, tools,
+  retrieval, feedback, outcomes and signals.
+  - Staff rate replies (`MessageFeedback`).
+  - The worker's `learning-signals` scan reads CRM outcomes (`ConversationOutcome`) and turns events, failed
+    tools, ratings and outcomes into `LearningSignal`s. It uses pure rules (`packages/ai/src/learning`) and
+    unique keys, so rescans add nothing.
+  - Evidence passes `redactSecrets` and `redactPersonalData`.
+  - Only SUPER_ADMIN reviews signals (`learning:review`).
 
 ## Web chat
 

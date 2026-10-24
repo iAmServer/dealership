@@ -38,7 +38,9 @@ export type Permission =
   | 'ai:configure'
   | 'analytics:read'
   | 'integrations:manage'
-  | 'audit:read';
+  | 'audit:read'
+  /** Review learning signals (Stage 13.1). SUPER_ADMIN only. */
+  | 'learning:review';
 
 /** The authenticated caller, derived only from a verified access token. */
 export interface AuthPrincipal {

@@ -186,6 +186,21 @@ function pinScenarioVehicles(vehicles: DealershipSeed['vehicles']): void {
   });
 }
 
+/**
+ * Demo photos: drawings of the body style in the vehicle's colour, side, front and rear
+ * (apps/web/public/media/vehicles, from apps/web/scripts/build-vehicle-art.ts). Paths are
+ * on the web app, which serves the dashboard and the chat widget.
+ */
+export function vehicleImages(vehicle: {
+  bodyStyle?: string | null;
+  exteriorColor?: string | null;
+}) {
+  const body = vehicle.bodyStyle?.toLowerCase();
+  const colour = vehicle.exteriorColor?.toLowerCase().replace(/\s+/g, '-');
+  if (!body || !colour) return [];
+  return ['side', 'front', 'rear'].map((view) => `/media/vehicles/${body}-${colour}-${view}.svg`);
+}
+
 function buildCustomers(config: DealershipSeedConfig, dealershipId: string) {
   return Array.from({ length: config.counts.customers }, (_, index) => {
     // Roughly a third of customers prefer Canadian French (SPEC §46).
@@ -372,8 +387,9 @@ export function buildDealershipSeed(config: DealershipSeedConfig, now: Date): De
   const idsWithRole = (...roles: UserRole[]) =>
     users.filter((user) => roles.includes(user.role)).map((user) => user.id);
 
-  const vehicles = buildVehicles(faker, config, dealershipId);
-  pinScenarioVehicles(vehicles);
+  const built: DealershipSeed['vehicles'] = buildVehicles(faker, config, dealershipId);
+  pinScenarioVehicles(built);
+  const vehicles = built.map((vehicle) => ({ ...vehicle, images: vehicleImages(vehicle) }));
   const customers = buildCustomers(config, dealershipId);
   const customerVehicles = buildCustomerVehicles(faker, config, customers);
   const serviceRecords = buildServiceRecords(faker, config, customerVehicles, now, timeZone);

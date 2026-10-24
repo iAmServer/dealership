@@ -28,6 +28,8 @@ interface Outcome {
   internalError?: string;
   /** A person must take over now (an unavailable system of record). */
   handoff?: boolean;
+  /** Set by the tool with `invocation.trace`, for the ToolCall record only. */
+  trace?: Record<string, unknown>;
 }
 
 const failure = (
@@ -217,6 +219,7 @@ export class ToolExecutor {
     context: ToolContext,
   ): Promise<Outcome> {
     const controller = new AbortController();
+    let trace: Record<string, unknown> | undefined;
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
@@ -240,13 +243,16 @@ export class ToolExecutor {
               serviceRequestId && { serviceRequestId },
               appliedDiscounts && { appliedDiscounts },
             ),
+          trace: (details) => {
+            trace = { ...trace, ...details };
+          },
         }),
         timeout,
       ]);
-      return { result: { tool: tool.name, ok: true, data } };
+      return { result: { tool: tool.name, ok: true, data }, trace };
     } catch (error) {
       if (error instanceof ToolError)
-        return { result: { tool: tool.name, ok: false, errorCode: error.code } };
+        return { result: { tool: tool.name, ok: false, errorCode: error.code }, trace };
       if (error instanceof ToolTimeoutError) return failure(tool.name, 'TIMEOUT');
       this.options.onError?.(tool.name, error);
       const unavailable =
@@ -265,7 +271,7 @@ export class ToolExecutor {
     context: ToolContext,
     tool: string,
     args: unknown,
-    { result, internalError }: Outcome,
+    { result, internalError, trace }: Outcome,
     durationMs: number,
   ): Promise<void> {
     if (!this.options.recorder || !context.aiRunId) return;
@@ -278,6 +284,7 @@ export class ToolExecutor {
       status: result.ok ? 'SUCCEEDED' : 'FAILED',
       durationMs,
       errorMessage: result.ok ? undefined : (internalError ?? result.errorCode),
+      ...(trace && { trace: redactSecrets(trace) }),
     });
   }
 }

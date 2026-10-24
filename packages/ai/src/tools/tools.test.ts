@@ -243,6 +243,18 @@ describe('ToolExecutor', () => {
     expect(session).toMatchObject({ failures: 3, consecutiveFailures: 2, needsHuman: true });
   });
 
+  it('records the chunks a knowledge search returned in the trace, never in what the model sees', async () => {
+    const { session, records } = setup();
+    const result = await session.call('searchKnowledge', { query: 'garantie moteur' });
+    expect(JSON.stringify(result)).not.toContain('documentId');
+    expect(records[0]).toMatchObject({
+      tool: 'searchKnowledge',
+      trace: { chunks: [{ documentId: 'doc', chunkIndex: 0, score: 0.83 }] },
+    });
+    await session.call('searchKnowledge', { query: 'nothing here' });
+    expect(records[1]).toMatchObject({ status: 'FAILED', trace: { chunks: [] } });
+  });
+
   it('records each call with redacted arguments, and skips recording outside a run', async () => {
     const echo = defineTool({
       name: 'echo',

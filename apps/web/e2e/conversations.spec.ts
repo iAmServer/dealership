@@ -63,6 +63,32 @@ test.describe('conversations inbox', () => {
     await expect(staff.getByLabel('Your message')).toHaveCount(0);
   });
 
+  test('staff rate an assistant reply, with a reason, and see their rating after a reload', async ({
+    browser,
+  }) => {
+    const visitor = await browser.newPage();
+    const id = await visitorAsksForHelp(visitor, `Do you have winter tires? ${Date.now()}`);
+    const staff = await browser.newPage();
+    await signIn(staff, USERS.admin);
+    await staff.goto(`/en/conversations/${id}`);
+    const reply = staff.locator('article[data-role="ASSISTANT"]').first();
+    await reply.getByRole('button', { name: 'Not helpful' }).click();
+    await reply.getByLabel('Missing or wrong information from our documents').check();
+    await reply.getByLabel('Comment (optional, no customer details)').fill('No tire info.');
+    await reply.getByRole('button', { name: 'Save feedback' }).click();
+    await expect(reply.getByRole('button', { name: 'Not helpful' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await staff.reload();
+    await expect(
+      staff
+        .locator('article[data-role="ASSISTANT"]')
+        .first()
+        .getByRole('button', { name: 'Not helpful' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('the inbox lists chats waiting for a person, in French', async ({ browser }) => {
     const visitor = await browser.newPage();
     await visitorAsksForHelp(visitor, 'Bonjour, j’ai une question');

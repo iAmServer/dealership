@@ -266,3 +266,76 @@
 .small {
   font-size: 0.85rem;
 }
+
+// Tabs read like the side navigation: Ink text, a Network Green marker on the active one.
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin: -0.75rem 0 1.5rem;
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  position: relative;
+  flex: none;
+  padding: 0.625rem 0.75rem;
+  border: none;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-fg);
+  }
+
+  &[aria-selected='true'] {
+    color: var(--color-fg);
+    font-weight: 600;
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0.75rem;
+      right: 0.75rem;
+      bottom: -1px;
+      height: 2px;
+      background: var(--color-mark);
+    }
+  }
+}
+
+.photoStrip {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+
+  a {
+    flex: 0 0 min(20rem, 80%);
+    scroll-snap-align: start;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 8 / 5;
+    object-fit: cover;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-alt);
+  }
+}
+
+// A note under a field that shouldn't widen it.
+.fieldHint {
+  max-width: 18rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--color-muted);
+}

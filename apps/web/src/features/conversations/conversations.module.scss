@@ -84,6 +84,54 @@
   }
 }
 
+.feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.feedbackButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  button {
+    padding: 0.2rem 0.6rem;
+    font-size: 0.8rem;
+  }
+
+  button[aria-pressed='true'] {
+    border-color: var(--color-fg);
+    font-weight: 600;
+  }
+}
+
+.feedbackForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  fieldset {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: 0.25rem 0.75rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 0.85rem;
+  }
+
+  legend {
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+  }
+
+  textarea {
+    width: 100%;
+  }
+}
+
 .tool {
   align-self: center;
   margin: 0;

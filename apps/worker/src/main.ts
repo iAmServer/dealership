@@ -17,6 +17,7 @@ import { startAnalyticsWorker } from './analytics/workers.js';
 import { createFollowUpDrafter } from './follow-up/drafter.js';
 import { startFollowUpWorkers } from './follow-up/workers.js';
 import { startKnowledgeWorkers } from './knowledge/workers.js';
+import { startLearningWorker } from './learning/workers.js';
 import { startSyncWorkers } from './sync/workers.js';
 import { createNotificationProvider } from './notifications/provider.js';
 import { startNotificationWorker } from './notifications/workers.js';
@@ -59,6 +60,7 @@ async function main(): Promise<void> {
     redis,
   );
   workers.push(await startAnalyticsWorker(prisma, redis));
+  workers.push(await startLearningWorker(prisma, redis));
   workers.push(startNotificationWorker(prisma, createNotificationProvider(env), redis));
   // Hosted CRMs (HubSpot) sync their contacts; the mock is the local database.
   workers.push(

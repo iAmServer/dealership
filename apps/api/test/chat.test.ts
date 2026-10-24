@@ -195,7 +195,7 @@ describe('web chat sessions (integration — needs PostgreSQL and Redis)', () =>
       expect((await config().expect(200)).body).toEqual({
         dealershipName: `Test ${A}`,
         mode: 'CHAT',
-        color: '#b4142d',
+        color: '#151515',
         position: 'RIGHT',
       });
       expect((await staff('get', '/chat/widget').expect(200)).body).toMatchObject({
@@ -248,7 +248,7 @@ describe('web chat sessions (integration — needs PostgreSQL and Redis)', () =>
       Object.assign(env, livekit);
       await prisma.chatWidget.update({
         where: { dealershipId: A },
-        data: { mode: 'CHAT', color: '#b4142d', position: 'RIGHT', enabled: true },
+        data: { mode: 'CHAT', color: '#151515', position: 'RIGHT', enabled: true },
       });
     }
   });

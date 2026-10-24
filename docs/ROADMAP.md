@@ -557,6 +557,62 @@ stage may only prepare: no client is written against guessed endpoints.
 
 ---
 
+## Phase 13 — Self-improving sales agent
+
+Two learning pipelines around the existing agent, without replacing its RAG:
+
+- **Memory learning**: conversation → candidate experience → redaction → human review → approved memory
+  → Pinecone `tenant-{id}-sales-memory` (through an outbox worker) → retrieval.
+- **Pattern learning**: signals → recurring patterns counted in SQL → hypotheses (Groq) → proposals →
+  evaluation against the baseline → human-approved release.
+
+Neither invents facts, changes prices, overrides sales policies or changes production on its own. Model
+training is out of scope. Later stages:
+
+- 13.2–13.3: the memory pipeline.
+- 13.4–13.5: patterns and proposals.
+- 13.6: release.
+
+### Stage 13.1 — Baseline, instrumentation and learning signals
+
+**Depends on:** 8.3, 9.2
+
+- **Phase 0 audit:**
+  - Record what a turn already traces, and close the gaps.
+  - The assistant reply stores its `aiRunId`.
+  - `ToolCall.trace` holds the chunk ids `searchKnowledge` retrieved, without changing what the model sees.
+  - `GET /conversations/:id/messages/:messageId/trace` (`analytics:read`) returns the trace: prompt and
+    model, events, tools, retrieval, feedback, outcomes and signals.
+- **Schema:** `LearningSignal`, `MessageFeedback` and `ConversationOutcome`. Each row is unique by its
+  source, so writes are idempotent.
+- **Signals:** a fixed taxonomy (`LEARNING_CATEGORIES` and `LEARNING_SIGNAL_TYPES` in `@dealership/config`).
+  Signals hold observed facts only; outcomes and staff opinions are separate rows.
+- **Redaction:** `redactPersonalData` strips personal data from evidence and comments.
+- **Worker:** the `learning-signals` queue rescans the last 48 hours every 15 minutes. It ingests outcomes
+  from lead history and appointments, linked through the tool call that created the record, else the
+  customer. It then derives signals with pure rules from events, failed tool calls, "not helpful" ratings,
+  lost leads and no-shows.
+- **Feedback:** "Helpful / Not helpful" under each assistant reply, with optional reasons and a comment.
+  Routes: `PUT` and `DELETE /conversations/:id/messages/:messageId/feedback`, and
+  `GET /conversations/:id/feedback`.
+- **Review:** `GET /learning/signals` and `PATCH /learning/signals/:id` (confirm or dismiss) need
+  `learning:review`, which only SUPER_ADMIN has.
+- **Baseline suite:** fixed conversations replayed with a scripted model pin each turn's tools, events,
+  prompt refs, guardrail result and handoff.
+- ADR-0012.
+- **Tests:**
+  - redaction;
+  - the rules;
+  - the scan against PostgreSQL, run twice: nothing duplicated, and tool-call links beat customer links;
+  - the API: feedback upsert, 404s, SUPER_ADMIN-only review, the trace;
+  - the reply's `aiRunId` in the turn test;
+  - the knowledge trace;
+  - the baseline.
+- **Not covered:** the LiveKit voice agent's tools and transcripts (see ADR-0012); the signal review page
+  (arrives with the 13.2 review queue).
+
+---
+
 ## Dependency overview
 
 ```
@@ -572,6 +628,7 @@ stage may only prepare: no client is written against guessed endpoints.
 (gated) → 10.x
 (8.6 + 6.2) → 11.1 → (gated) 11.2, 11.3, 11.4, 11.5; 11.1 → 11.6, 11.7
 (4.3 + 8.6) → 12.1 → 12.2
+(8.3 + 9.2) → 13.1 → 13.2 … 13.6
 ```
 
 Phases 2 and 3 can run in parallel after Stage 1.8. Phases 5, 6, and 7 can run in parallel after Stage 4.3.

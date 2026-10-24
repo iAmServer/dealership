@@ -11,6 +11,7 @@ export const QUEUES = {
   appointmentReminders: 'appointment-reminders',
   crmSync: 'crm-sync',
   inventorySync: 'inventory-sync',
+  learningSignals: 'learning-signals',
 } as const;
 
 /** Daily metrics are rolled up this often (today's and yesterday's rows are rewritten). */
@@ -63,3 +64,12 @@ export const FOLLOW_UP_JOB_OPTIONS = {
 /** Connected CRMs and DMSs are synced this often (Stage 11.1). */
 export const SYNC_EVERY_MS = milliseconds({ hours: 1 });
 export const SYNC_SCHEDULER = 'sync-all';
+
+/** Outcomes and learning signals are collected this often, over a rolling window (Stage 13.1). */
+export const LEARNING_SCAN_EVERY_MS = milliseconds({ minutes: 15 });
+export const LEARNING_SCAN_SCHEDULER = 'learning-scan';
+export const LEARNING_JOB_OPTIONS = {
+  ...KEEP,
+  attempts: 3,
+  backoff: { type: 'exponential', delay: milliseconds({ minutes: 1 }) },
+} as const;

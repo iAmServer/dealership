@@ -126,7 +126,9 @@
     "floorPriceCurrent": "Prix plancher : {price}",
     "floorPriceLabel": "Nouveau prix plancher",
     "floorPriceSave": "Enregistrer le prix plancher",
-    "floorPriceClear": "Retirer le prix plancher"
+    "floorPriceClear": "Retirer le prix plancher",
+    "photos": "Photos",
+    "photo": "Photo {n} sur {total}"
   },
   "Customers": {
     "title": "Clients",
@@ -235,7 +237,14 @@
     "roleTOOL": "Outil",
     "roleSYSTEM": "Système",
     "toolUsed": "A utilisé {tool}",
-    "toolFailed": "Échec de {tool}"
+    "toolFailed": "Échec de {tool}",
+    "feedbackLabel": "Évaluer cette réponse",
+    "helpful": "Utile",
+    "notHelpful": "Pas utile",
+    "feedbackReasons": "Qu’est-ce qui n’allait pas? (facultatif)",
+    "feedbackComment": "Commentaire (facultatif, sans renseignements sur le client)",
+    "feedbackSave": "Enregistrer l’évaluation",
+    "feedbackCancel": "Annuler"
   },
   "Appointments": {
     "title": "Rendez-vous",
@@ -384,6 +393,12 @@
   },
   "Settings": {
     "title": "Paramètres",
+    "tabs": {
+      "team": "Équipe",
+      "followUp": "Escalade et suivis",
+      "chatWidget": "Module de clavardage",
+      "integrations": "Intégrations"
+    },
     "save": "Enregistrer",
     "saved": "Enregistré.",
     "usersTitle": "Utilisateurs",
@@ -468,6 +483,7 @@
     "widgetVoiceHint": "Les appels se font dans le navigateur du visiteur, avec l’assistant : il écoute, répond et calcule les versements en direct, et chaque montant qu’il donne vient de votre inventaire et de vos règles de vente. Les appels sont en anglais pour l’instant : le bouton Appeler est masqué quand le widget est en français.",
     "widgetVoiceUnavailable": "Les appels ne sont pas disponibles : la plateforme n’a pas de clé LiveKit ou Groq configurée.",
     "widgetColor": "Couleur",
+    "widgetColorHint": "Utilisée pour le bouton d’ouverture, les boutons et les messages du visiteur. Le reste suit l’apparence standard.",
     "widgetPosition": "Position",
     "widgetPositions": {
       "RIGHT": "En bas à droite",
@@ -654,6 +670,16 @@
       "CONSENT_EXPIRED": "(consentement expiré)",
       "RATE_LIMITED": "(limite quotidienne atteinte)",
       "NO_ADDRESS": "(aucun téléphone ni courriel)"
+    },
+    "LearningCategory": {
+      "KNOWLEDGE_RETRIEVAL": "Information manquante ou erronée tirée de nos documents",
+      "GROUNDING": "A affirmé quelque chose que nos données n’appuient pas",
+      "TOOL_SELECTION": "A utilisé le mauvais outil, ou aucun",
+      "TOOL_EXECUTION": "Une recherche ou une action a échoué",
+      "SALES_CONVERSATION": "Ton ou approche de vente",
+      "LEAD_QUALIFICATION": "A mal cerné les besoins du client",
+      "BOOKING_FOLLOW_UP": "Rendez-vous ou suivi",
+      "HUMAN_HANDOFF": "Aurait dû (ou n’aurait pas dû) transférer à l’équipe"
     }
   }
 }

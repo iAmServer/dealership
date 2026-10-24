@@ -85,6 +85,7 @@ function ChatWidgetForm({ data }: { data: Settings }) {
       <label className={uiStyles.field}>
         <span>{t('widgetColor')}</span>
         <input name="color" type="color" defaultValue={data.color} />
+        <span className={uiStyles.fieldHint}>{t('widgetColorHint')}</span>
       </label>
       <label className={uiStyles.field}>
         <span>{t('widgetPosition')}</span>
