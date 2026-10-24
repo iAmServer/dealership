@@ -161,13 +161,6 @@ export {
   requestCreditCheck,
 } from './tools/closing.js';
 export {
-  CLOSING_TOOLS_LIST,
-  confirmCreditConsent,
-  getClosingOptions,
-  recordDeal,
-  requestCreditCheck,
-} from './tools/closing.js';
-export {
   buildOrchestrator,
   continuesConversation,
   parseIntent,
