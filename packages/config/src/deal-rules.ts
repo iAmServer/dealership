@@ -1,5 +1,6 @@
 import type {
   AmountOrPercent,
+  CashQuote,
   Locale,
   CreditTier,
   DealRules,
@@ -170,6 +171,15 @@ export function checkDealRules(
   if (!terms.includes(request.termMonths)) return { code: 'TERM_NOT_ALLOWED', allowed: terms };
   const { minApr } = rules.rateByCreditTier[deal.tier];
   if (request.apr < minApr) return { code: 'RATE_BELOW_TIER_MINIMUM', minApr };
+  return checkPriceAndDown(rules, request, deal);
+}
+
+/** The rules every deal follows, cash included: the minimum down payment and the price floor. */
+export function checkPriceAndDown(
+  rules: DealRules,
+  request: { price: number; down: number },
+  deal: { listPrice: number; approvedDiscount: number },
+): DealRuleViolation | undefined {
   const minimum = minimumAmount(rules.minDownPayment, deal.listPrice);
   if (request.down < minimum) return { code: 'DOWN_PAYMENT_TOO_LOW', minimum };
   const floor = cents(deal.listPrice - deal.approvedDiscount);
@@ -222,8 +232,9 @@ export function calculatePayment(
     disclosure,
   };
 
+  const addOns = request.addOns ?? 0;
   if (request.product === 'finance') {
-    const taxable = Math.max(0, request.price + feeTotal - request.tradeValue);
+    const taxable = Math.max(0, request.price + addOns + feeTotal - request.tradeValue);
     const taxes = taxable * rules.taxRate;
     const amountFinanced = Math.max(0, taxable + taxes - request.down);
     const payment = periodicPayment(amountFinanced, 0, r, n);
@@ -239,7 +250,10 @@ export function calculatePayment(
 
   const residualValue =
     request.price * (rules.leaseResidualByTerm[String(request.termMonths)] ?? 0);
-  const capitalized = Math.max(0, request.price + feeTotal - request.tradeValue - request.down);
+  const capitalized = Math.max(
+    0,
+    request.price + addOns + feeTotal - request.tradeValue - request.down,
+  );
   const beforeTax = periodicPayment(capitalized, residualValue, r, n);
   const taxes = beforeTax * rules.taxRate * n;
   const payment = beforeTax * (1 + rules.taxRate);
@@ -251,5 +265,28 @@ export function calculatePayment(
     residualValue: cents(residualValue),
     totalCostOfBorrowing: cents(beforeTax * n - (capitalized - residualValue)),
     totalOfPayments: cents(cents(payment) * n),
+  };
+}
+
+/** A cash deal's all-in price: taxes apply to price, add-ons and fees less the trade. */
+export function calculateCashTotal(
+  rules: DealRules,
+  request: { price: number; addOns?: number; down: number; tradeValue: number },
+): CashQuote {
+  const addOns = request.addOns ?? 0;
+  const fees = rules.feesIncluded;
+  const feeTotal = fees.reduce((sum, fee) => sum + fee.amount, 0);
+  const taxable = Math.max(0, request.price + addOns + feeTotal - request.tradeValue);
+  const taxes = taxable * rules.taxRate;
+  const totalPrice = taxable + taxes;
+  return {
+    price: request.price,
+    addOns: cents(addOns),
+    fees,
+    tradeValue: request.tradeValue,
+    down: request.down,
+    taxes: cents(taxes),
+    totalPrice: cents(totalPrice),
+    balanceDue: cents(Math.max(0, totalPrice - request.down)),
   };
 }

@@ -1,11 +1,13 @@
 import {
+  calculateCashTotal,
   calculatePayment as computePayment,
   checkDealRules,
+  checkPriceAndDown,
   CREDIT_TIERS,
   maxDiscountWithoutApproval,
   PAYMENT_FREQUENCIES,
 } from '@dealership/config';
-import type { CreditTier, DealRules, PaymentRequest } from '@dealership/types';
+import type { AgreedProduct, CreditTier, DealRules, PaymentRequest } from '@dealership/types';
 import { z } from 'zod';
 import { defineTool, ToolError, type ToolInvocation } from './define-tool.js';
 
@@ -15,50 +17,121 @@ const creditTier = z
   .enum(CREDIT_TIERS)
   .describe("The customer's self-reported credit. Leave out if unknown: 'fair' is assumed.");
 
-const paymentInput = z.object({
+/** The deal's structure and add-ons: shared by the quote tools and recordDeal. */
+export const dealInput = {
   stockId,
-  product: z.enum(['finance', 'lease']),
-  termMonths: z.number().int().min(6).max(120),
+  product: z
+    .enum(['cash', 'finance', 'lease'])
+    .describe('cash: the all-in price, no payment. finance or lease: a payment.'),
+  termMonths: z
+    .number()
+    .int()
+    .min(6)
+    .max(120)
+    .optional()
+    .describe('Required for finance and lease'),
   frequency: z.enum(PAYMENT_FREQUENCIES).optional().describe("Default: the dealership's default"),
-  down: money.optional().describe('Cash down, default 0'),
+  down: money.optional().describe('Cash down (or deposit for cash), default 0'),
   tradeValue: money.optional().describe('Agreed or estimated trade value, default 0'),
   apr: z.number().min(0).max(40).optional().describe("Default: the credit tier's minimum APR"),
-  price: money.optional().describe('Default: the list price less any approved discount'),
   creditTier: creditTier.optional(),
+  productIds: z
+    .array(z.string().trim().min(1).max(64))
+    .max(10)
+    .optional()
+    .describe(
+      'Protection products from getClosingOptions to include, only ones the customer wants',
+    ),
+};
+
+const paymentInput = z.object({
+  ...dealInput,
+  price: money.optional().describe('Default: the list price less any approved discount'),
+  delivery: z
+    .boolean()
+    .optional()
+    .describe('Include the delivery fee (only when getClosingOptions says delivery is offered)'),
 });
 type PaymentInput = z.infer<typeof paymentInput>;
 
 const ASSUMED_TIER: CreditTier = 'fair';
+const cents = (value: number) => Math.round(value * 100) / 100;
 
-/** One quote, checked against the dealership's rules. A rule violation is an answer, with what is allowed. */
-async function quote(input: PaymentInput, { context, services }: ToolInvocation) {
-  const [rules, vehicle] = await Promise.all([
+/** The chosen protection products and delivery fee, from the dealership's own settings. */
+async function addOnsFor(
+  input: Pick<PaymentInput, 'productIds' | 'delivery'>,
+  { context, services }: ToolInvocation,
+): Promise<{ products: AgreedProduct[]; deliveryFee: number; total: number }> {
+  if (!input.productIds?.length && !input.delivery)
+    return { products: [], deliveryFee: 0, total: 0 };
+  const { settings, products: offered } = await services.closing.options(context);
+  const products = [...new Set(input.productIds ?? [])].map((id) => {
+    const product = offered.find((p) => p.id === id && p.active);
+    if (!product) throw new ToolError('PRODUCT_NOT_FOUND');
+    return { productId: product.id, name: product.name, price: product.price };
+  });
+  let deliveryFee = 0;
+  if (input.delivery) {
+    if (!settings.deliveryEnabled || settings.deliveryFee == null)
+      throw new ToolError('DELIVERY_NOT_OFFERED');
+    deliveryFee = settings.deliveryFee;
+  }
+  const total = cents(products.reduce((sum, p) => sum + p.price, 0) + deliveryFee);
+  return { products, deliveryFee, total };
+}
+
+/**
+ * One quote, checked against the dealership's rules. A rule violation is an answer,
+ * with what is allowed. Protection products and delivery are priced from the
+ * dealership's settings, never from the model (Stage 5.3).
+ */
+export async function quote(input: PaymentInput, invocation: ToolInvocation) {
+  const { context, services } = invocation;
+  const [rules, vehicle, addOns] = await Promise.all([
     services.deals.rules(context),
     services.inventory.get(context, input.stockId),
+    addOnsFor(input, invocation),
   ]);
   if (!vehicle) throw new ToolError('VEHICLE_NOT_FOUND');
   if (vehicle.price == null) throw new ToolError('VEHICLE_HAS_NO_PRICE');
-  const tier = input.creditTier ?? ASSUMED_TIER;
   const approvedDiscount = context.appliedDiscounts?.[vehicle.id] ?? 0;
+  const price = input.price ?? vehicle.price - approvedDiscount;
+  const down = input.down ?? 0;
+  const tradeValue = input.tradeValue ?? 0;
+  const deal = { listPrice: vehicle.price, approvedDiscount };
+  const summary = {
+    stockId: vehicle.id,
+    vehicle: `${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.trim ? ` ${vehicle.trim}` : ''}`,
+    listPrice: vehicle.price,
+    discount: approvedDiscount,
+    protectionProducts: addOns.products,
+    deliveryFee: addOns.deliveryFee,
+  };
+  if (input.product === 'cash') {
+    const violation = checkPriceAndDown(rules, { price, down }, deal);
+    if (violation) return { rejected: true as const, ...violation };
+    return {
+      ...summary,
+      product: 'cash' as const,
+      ...calculateCashTotal(rules, { price, addOns: addOns.total, down, tradeValue }),
+    };
+  }
+  if (input.termMonths === undefined) throw new ToolError('TERM_REQUIRED');
+  const tier = input.creditTier ?? ASSUMED_TIER;
   const request: PaymentRequest = {
     product: input.product,
-    price: input.price ?? vehicle.price - approvedDiscount,
-    down: input.down ?? 0,
-    tradeValue: input.tradeValue ?? 0,
+    price,
+    addOns: addOns.total,
+    down,
+    tradeValue,
     termMonths: input.termMonths,
     apr: input.apr ?? rules.rateByCreditTier[tier].minApr,
     frequency: input.frequency ?? defaultFrequency(rules, input.product),
   };
-  const violation = checkDealRules(rules, request, {
-    tier,
-    vehicleYear: vehicle.year,
-    listPrice: vehicle.price,
-    approvedDiscount,
-  });
+  const violation = checkDealRules(rules, request, { ...deal, tier, vehicleYear: vehicle.year });
   if (violation) return { rejected: true as const, ...violation };
   return {
-    stockId: vehicle.id,
-    vehicle: `${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.trim ? ` ${vehicle.trim}` : ''}`,
+    ...summary,
     creditTier: tier,
     creditTierAssumed: !input.creditTier,
     ...computePayment(rules, request, context.locale),
@@ -93,7 +166,7 @@ export const getDealRules = defineTool({
 export const calculatePayment = defineTool({
   name: 'calculatePayment',
   description:
-    'Calculate a finance or lease payment for an inventory vehicle: payment, frequency, term, APR, number of payments, taxes and fees, total cost of borrowing and all-in price. Every number you quote must come from this tool or comparePaymentOptions; never calculate yourself. If it returns rejected, the frequency, term, rate, down payment or price is not allowed: offer what it says is allowed. Every quote is an estimate on approved credit (OAC).',
+    'Calculate a finance or lease payment for an inventory vehicle: payment, frequency, term, APR, number of payments, taxes and fees, total cost of borrowing and all-in price. For cash, the all-in price and balance due. Pass productIds and delivery to include protection products and the delivery fee. Every number you quote must come from this tool or comparePaymentOptions; never calculate yourself. If it returns rejected, the frequency, term, rate, down payment or price is not allowed: offer what it says is allowed. Every finance or lease quote is an estimate on approved credit (OAC).',
   input: paymentInput,
   handler: (input, invocation) => quote(input, invocation),
 });
@@ -101,7 +174,7 @@ export const calculatePayment = defineTool({
 export const comparePaymentOptions = defineTool({
   name: 'comparePaymentOptions',
   description:
-    'Show the same deal several ways side by side, e.g. 72 vs 84 months, biweekly vs weekly, $2,000 vs $4,000 down, or another vehicle. Give the base quote and up to 4 variations, each changing only what differs. Rejected variations say what is allowed instead.',
+    'Show the same deal several ways side by side, e.g. 72 vs 84 months, biweekly vs weekly, $2,000 vs $4,000 down, with or without a protection product (productIds), or another vehicle. Give the base quote and up to 4 variations, each changing only what differs. Rejected variations say what is allowed instead.',
   input: z.object({
     base: paymentInput,
     variations: z.array(paymentInput.partial()).min(1).max(4),

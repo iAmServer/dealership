@@ -15,3 +15,4 @@ export * from './integrations.js';
 export * from './deal-rules.js';
 export * from './learning.js';
 export * from './redact-personal.js';
+export * from './closing.js';

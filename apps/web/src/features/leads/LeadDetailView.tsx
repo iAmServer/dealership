@@ -14,6 +14,7 @@ import { Link } from '@/i18n/navigation';
 import { LEAD_STATUS_TONE, personName, vehicleName } from '@/lib/format';
 import { LeadActions } from './LeadActions';
 import { LeadActivityList } from './LeadActivityList';
+import { LeadClosingPanel } from './LeadClosingPanel';
 
 export function LeadDetailView({ id }: { id: string }) {
   const t = useTranslations('Leads');
@@ -63,6 +64,7 @@ export function LeadDetailView({ id }: { id: string }) {
               ]}
             />
           </section>
+          <LeadClosingPanel leadId={l.id} />
           {canManage && <LeadActions lead={l} />}
           <LeadActivityList leadId={l.id} />
         </>

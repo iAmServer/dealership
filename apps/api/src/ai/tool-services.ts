@@ -12,6 +12,7 @@ import { InventoryService } from '../inventory/inventory.service.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AppointmentToolsService } from './appointment-tools.service.js';
+import { ClosingToolsService } from './closing-tools.service.js';
 import { SalesToolsService } from './sales-tools.service.js';
 import { ServiceToolsService } from './service-tools.service.js';
 import { SchedulingService } from '../scheduling/scheduling.service.js';
@@ -75,6 +76,14 @@ export class ApiToolServices implements ToolServices {
     book: (context, request) => this.appointmentTools.book(context, request),
   };
 
+  readonly closing: ToolServices['closing'] = {
+    options: (context) => this.closingTools.options(context),
+    recordDeal: (context, deal) => this.closingTools.recordDeal(context, deal),
+    requestCreditCheck: (context, channel) =>
+      this.closingTools.requestCreditCheck(context, channel),
+    confirmCreditConsent: (context) => this.closingTools.confirmCreditConsent(context),
+  };
+
   readonly service: ToolServices['service'] = {
     history: (context) => this.serviceTools.serviceHistory(context),
     createRequest: (context, input) => this.serviceTools.createRequest(context, input),
@@ -88,6 +97,7 @@ export class ApiToolServices implements ToolServices {
     private readonly sales: SalesToolsService,
     private readonly appointmentTools: AppointmentToolsService,
     private readonly serviceTools: ServiceToolsService,
+    private readonly closingTools: ClosingToolsService,
     private readonly prisma: PrismaService,
   ) {}
 

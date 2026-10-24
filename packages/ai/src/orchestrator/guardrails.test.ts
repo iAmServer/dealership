@@ -36,6 +36,23 @@ describe('guardrails', () => {
     }
   });
 
+  it('says the credit application link was sent only after the customer’s recorded yes', () => {
+    const asked = [{ tool: 'requestCreditCheck', ok: true, data: { statement: '…' } }];
+    const sent = [{ tool: 'confirmCreditConsent', ok: true, data: { status: 'sent' } }];
+    const unclear = [{ tool: 'confirmCreditConsent', ok: true, data: { status: 'unclear' } }];
+    for (const reply of [
+      "Done, I've sent the credit application link to your email.",
+      'Your link has been sent!',
+      'Parfait, j’ai envoyé le lien de demande de crédit par texto.',
+    ]) {
+      expect(checkReply(reply, asked, ''), reply).toBe('UNCONFIRMED_ACTION');
+      expect(checkReply(reply, unclear, ''), reply).toBe('UNCONFIRMED_ACTION');
+      expect(checkReply(reply, sent, ''), reply).toBeUndefined();
+    }
+    // A handoff note isn't about the link.
+    expect(checkReply("I've sent your details to our sales team.", [], '')).toBeUndefined();
+  });
+
   it('ignores times and plain numbers', () => {
     expect(
       checkReply('We close at 17 h 30 on Saturday, and we have 3 bays.', [], ''),

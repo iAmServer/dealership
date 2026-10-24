@@ -33,6 +33,40 @@ test.describe('Settings', () => {
     await expect(page.getByRole('heading', { name: 'Recent messages' })).toBeVisible();
   });
 
+  test('an admin sets up the close: credit application link, delivery and a protection product', async ({
+    page,
+  }) => {
+    await signIn(page, USERS.admin);
+    await page.goto('/en/settings');
+    await page.getByRole('tab', { name: 'Closing the deal' }).click();
+    const closing = page.getByRole('region', { name: 'Closing the deal' });
+    const settings = closing.getByRole('form', { name: 'Closing the deal' });
+    await settings.getByLabel('Credit application link').fill('https://apply.example/e2e');
+    await settings.getByLabel('Offer delivery').check();
+    await settings.getByLabel('Delivery fee').fill('299');
+    await settings.getByLabel('Delivery area').fill('Within 100 km of Moncton');
+    await settings.getByRole('button', { name: 'Save' }).click();
+    await expect(settings.getByRole('status')).toHaveText('Saved.');
+
+    const name = `Diamond Kote ${Date.now()}`;
+    const add = closing.getByRole('form', { name: 'Add product' });
+    await add.getByLabel('Name').fill(name);
+    await add.getByLabel('Price').fill('899');
+    await add.getByRole('button', { name: 'Add product' }).click();
+    await expect(closing.getByRole('cell', { name, exact: true })).toBeVisible();
+
+    await page.reload();
+    await expect(
+      page.getByRole('form', { name: 'Closing the deal' }).getByLabel('Credit application link'),
+    ).toHaveValue('https://apply.example/e2e');
+    const row = page
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell', { name, exact: true }) });
+    await expect(row).toBeVisible();
+    await row.getByRole('button', { name: 'Remove' }).click();
+    await expect(page.getByRole('cell', { name, exact: true })).toHaveCount(0);
+  });
+
   test('the page is in French for a French-speaking admin', async ({ page }) => {
     await signIn(page, USERS.admin, 'fr');
     await page.goto('/fr/settings');
@@ -50,6 +84,7 @@ test.describe('Settings', () => {
     await expect(tabs).toHaveText([
       'Team',
       'Escalation & follow-ups',
+      'Closing the deal',
       'Chat widget',
       'Integrations',
     ]);

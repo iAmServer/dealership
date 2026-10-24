@@ -15,6 +15,7 @@ const DEFAULT_STAGES: Record<LeadStatus, string> = {
   CONTACTED: 'qualifiedtobuy',
   QUALIFIED: 'presentationscheduled',
   APPOINTMENT_SET: 'decisionmakerboughtin',
+  DEAL_AGREED: 'contractsent',
   WON: 'closedwon',
   LOST: 'closedlost',
 };

@@ -171,6 +171,34 @@ describe('notifications (integration — needs a migrated database)', () => {
     });
   });
 
+  it('sends a message the customer asked for without consent, unless they opted out', async () => {
+    await withRollback(prisma, async (tx) => {
+      const { dealershipId, customer, provider } = await setup(tx);
+      const requested = (key: string) =>
+        createNotification(tx, dealershipId, {
+          customerId: customer.id,
+          channel: 'SMS',
+          body: 'Your credit application: https://apply.example/acme',
+          purpose: 'credit-check.link',
+          idempotencyKey: key,
+          requested: true,
+        });
+      // No consent row, and it's 23:00 local: the customer is waiting for it.
+      const night = new Date('2026-07-16T02:00:00Z');
+      const first = (await requested('credit-check:1')).notification;
+      expect(await deliverNotification(tx, provider, first.id, night)).toEqual({ status: 'SENT' });
+
+      await setConsent(tx, dealershipId, customer.id, 'SMS', 'REVOKED', 'INBOUND_SMS');
+      const second = (await requested('credit-check:2')).notification;
+      expect(await deliverNotification(tx, provider, second.id, AFTERNOON)).toEqual({
+        status: 'BLOCKED',
+      });
+      expect(await tx.notification.findUnique({ where: { id: second.id } })).toMatchObject({
+        blockReason: 'OPTED_OUT',
+      });
+    });
+  });
+
   it('sends an internal message to the dealership’s own system without customer consent', async () => {
     await withRollback(prisma, async (tx) => {
       const { dealershipId, customer, provider } = await setup(tx);

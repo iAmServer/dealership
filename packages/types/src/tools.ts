@@ -23,6 +23,13 @@ export interface ToolContext {
   locale: Locale;
   /** The AIRun the call belongs to; calls are recorded against it. */
   aiRunId?: string;
+  /**
+   * The customer's message this turn, verbatim, set by the runtime: what a consent
+   * is checked against, never the model's account of it (Stage 5.3).
+   */
+  customerSaid?: string;
+  /** This turn was spoken on a voice call. */
+  spoken?: boolean;
 }
 
 /** Failures produced by the tool executor itself, not by a tool's business outcome. */

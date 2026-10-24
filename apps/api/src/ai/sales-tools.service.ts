@@ -18,7 +18,13 @@ import { PrismaService } from '../prisma/prisma.service.js';
 
 /** The AI assistant acts without a user: lead history records it as `AI`. */
 const AI = null;
-const OPEN_STATUSES: LeadStatus[] = ['NEW', 'CONTACTED', 'QUALIFIED', 'APPOINTMENT_SET'];
+const OPEN_STATUSES: LeadStatus[] = [
+  'NEW',
+  'CONTACTED',
+  'QUALIFIED',
+  'APPOINTMENT_SET',
+  'DEAL_AGREED',
+];
 
 /**
  * The assistant's customer and lead actions (Stage 5.2), always scoped

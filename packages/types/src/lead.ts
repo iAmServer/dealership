@@ -1,4 +1,5 @@
-export type LeadStatus = 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'APPOINTMENT_SET' | 'WON' | 'LOST';
+export type LeadStatus =
+  'NEW' | 'CONTACTED' | 'QUALIFIED' | 'APPOINTMENT_SET' | 'DEAL_AGREED' | 'WON' | 'LOST';
 
 export type LeadSource =
   'WEB_CHAT' | 'SMS' | 'VOICE' | 'WEBSITE_FORM' | 'PHONE' | 'WALK_IN' | 'REFERRAL' | 'OTHER';
