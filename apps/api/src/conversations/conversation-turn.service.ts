@@ -149,12 +149,12 @@ export class ConversationTurnService {
     const staffLocale = asLocale(
       conversation.assignedUser?.locale ?? conversation.dealership.defaultLocale,
     );
-    let state: DealershipAgentStateType;
+    let turn: { state: DealershipAgentStateType; aiRunId: string };
     try {
       // The router always runs: without the key, fail here, before a run is recorded.
       this.modelsFor()('ORCHESTRATOR');
       onProgress?.({ stage: 'thinking' });
-      state = await this.run(conversation, text, {
+      turn = await this.run(conversation, text, {
         locale,
         staffLocale,
         onProgress,
@@ -165,7 +165,7 @@ export class ConversationTurnService {
         this.logger.error(`Turn failed for conversation ${conversationId}`, error as Error);
       return this.unavailable(dealershipId, conversationId, locale, staffLocale, text);
     }
-    return this.save(dealershipId, conversationId, state);
+    return this.save(dealershipId, conversationId, turn.state, turn.aiRunId);
   }
 
   /**
@@ -236,7 +236,7 @@ export class ConversationTurnService {
       onProgress?: (progress: ChatProgress) => void;
       spoken: boolean;
     },
-  ): Promise<DealershipAgentStateType> {
+  ): Promise<{ state: DealershipAgentStateType; aiRunId: string }> {
     const { dealershipId, id: conversationId } = conversation;
     const dealRules = await this.prisma.dealRules.findUnique({ where: { dealershipId } });
     const advisor = {
@@ -301,7 +301,7 @@ export class ConversationTurnService {
         const agent = agentFor(state.intent);
         const used = fellBack.has(agent) && models.backup ? models.backup : models.agents[agent];
         run.attribute(agent, modelRef(used));
-        return state;
+        return { state, aiRunId: run.runId };
       },
     );
   }
@@ -310,6 +310,7 @@ export class ConversationTurnService {
     dealershipId: string,
     conversationId: string,
     state: DealershipAgentStateType,
+    aiRunId: string,
   ): Promise<TurnResult> {
     if (state.guardrailViolation)
       this.logger.warn(
@@ -337,6 +338,8 @@ export class ConversationTurnService {
           conversationId,
           role: 'ASSISTANT',
           content: state.response ?? '',
+          // Traces the reply to its prompt, model, tools and retrieval (Stage 13.1).
+          aiRunId,
           metadata: state.guardrailViolation
             ? json({ guardrail: state.guardrailViolation, detail: state.guardrailDetail })
             : undefined,

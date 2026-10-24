@@ -56,6 +56,7 @@ export function createToolCallRecorder(prisma: PrismaClient): ToolCallRecorder {
           ...call,
           arguments: json(call.arguments ?? {}),
           result: call.result === undefined ? undefined : json(call.result),
+          trace: call.trace === undefined ? undefined : json(call.trace),
           errorMessage: call.errorMessage?.slice(0, MAX_ERROR_LENGTH),
         },
       });

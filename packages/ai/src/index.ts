@@ -180,3 +180,12 @@ export {
   type SpokenPiece,
   type Transcript,
 } from './speech/speech.js';
+export {
+  signalsFromFeedback,
+  signalsFromOutcome,
+  signalsFromRun,
+  type FeedbackFacts,
+  type OutcomeFacts,
+  type RunFacts,
+  type SignalDraft,
+} from './learning/rules.js';

@@ -20,6 +20,7 @@ import { InventoryModule } from './inventory/inventory.module.js';
 import { KnowledgeModule } from './knowledge/knowledge.module.js';
 import { FollowUpsModule } from './follow-ups/follow-ups.module.js';
 import { LeadsModule } from './leads/leads.module.js';
+import { LearningModule } from './learning/learning.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { AnalyticsModule } from './analytics/analytics.module.js';
 import { EscalationModule } from './escalation/escalation.module.js';
@@ -46,6 +47,7 @@ import { VehiclesModule } from './vehicles/vehicles.module.js';
     InventoryModule,
     CustomersModule,
     LeadsModule,
+    LearningModule,
     AppointmentsModule,
     ServiceModule,
     KnowledgeModule,

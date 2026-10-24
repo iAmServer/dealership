@@ -228,7 +228,14 @@
     "roleTOOL": "Tool",
     "roleSYSTEM": "System",
     "toolUsed": "Used {tool}",
-    "toolFailed": "{tool} failed"
+    "toolFailed": "{tool} failed",
+    "feedbackLabel": "Rate this reply",
+    "helpful": "Helpful",
+    "notHelpful": "Not helpful",
+    "feedbackReasons": "What went wrong? (optional)",
+    "feedbackComment": "Comment (optional, no customer details)",
+    "feedbackSave": "Save feedback",
+    "feedbackCancel": "Cancel"
   },
   "Appointments": {
     "title": "Appointments",
@@ -647,6 +654,16 @@
       "CONSENT_EXPIRED": "(consent expired)",
       "RATE_LIMITED": "(daily limit reached)",
       "NO_ADDRESS": "(no phone or email)"
+    },
+    "LearningCategory": {
+      "KNOWLEDGE_RETRIEVAL": "Missing or wrong information from our documents",
+      "GROUNDING": "Stated something not backed by our data",
+      "TOOL_SELECTION": "Used the wrong tool or none",
+      "TOOL_EXECUTION": "A lookup or action failed",
+      "SALES_CONVERSATION": "Tone or sales approach",
+      "LEAD_QUALIFICATION": "Missed or misjudged what the customer needs",
+      "BOOKING_FOLLOW_UP": "Booking or follow-up",
+      "HUMAN_HANDOFF": "Should (or shouldn’t) have handed off to staff"
     }
   }
 }

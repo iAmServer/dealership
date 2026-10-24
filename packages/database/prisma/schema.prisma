@@ -250,6 +250,9 @@ model Dealership {
   auditLogs               AuditLog[]
   dailyMetrics            DailyMetric[]
   escalationRules         EscalationRule[]
+  messageFeedback         MessageFeedback[]
+  conversationOutcomes    ConversationOutcome[]
+  learningSignals         LearningSignal[]
 }
 
 model User {
@@ -267,7 +270,7 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  dealership            Dealership?      @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  dealership            Dealership?       @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
   assignedLeads         Lead[]
   assignedAppointments  Appointment[]
   assignedConversations Conversation[]
@@ -275,6 +278,8 @@ model User {
   leadActivities        LeadActivity[]
   auditLogs             AuditLog[]
   refreshTokens         RefreshToken[]
+  messageFeedback       MessageFeedback[]
+  reviewedSignals       LearningSignal[]
 
   @@unique([dealershipId, id])
   @@index([dealershipId, role])
@@ -584,13 +589,15 @@ model Conversation {
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
-  dealership      Dealership       @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
-  customer        Customer?        @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Restrict)
-  assignedUser    User?            @relation(fields: [dealershipId, assignedUserId], references: [dealershipId, id], onDelete: Restrict)
+  dealership      Dealership            @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  customer        Customer?             @relation(fields: [dealershipId, customerId], references: [dealershipId, id], onDelete: Restrict)
+  assignedUser    User?                 @relation(fields: [dealershipId, assignedUserId], references: [dealershipId, id], onDelete: Restrict)
   messages        Message[]
   serviceRequests ServiceRequest[]
   aiRuns          AIRun[]
   chatSession     ChatSession?
+  outcomes        ConversationOutcome[]
+  learningSignals LearningSignal[]
 
   @@unique([dealershipId, id])
   @@index([dealershipId, status, lastMessageAt])
@@ -606,12 +613,21 @@ model Message {
   content        String
   toolCalls      Json?
   metadata       Json?
+  /// The run that wrote this assistant reply (Stage 13.1); null for older replies and fixed messages.
+  /// A plain id, read together with dealershipId: runs are append-only, and a key would order deletes.
+  aiRunId        String?
   createdAt      DateTime    @default(now())
 
-  dealership   Dealership   @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
-  conversation Conversation @relation(fields: [dealershipId, conversationId], references: [dealershipId, id], onDelete: Cascade)
+  dealership      Dealership        @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  conversation    Conversation      @relation(fields: [dealershipId, conversationId], references: [dealershipId, id], onDelete: Cascade)
+  feedback        MessageFeedback[]
+  learningSignals LearningSignal[]
+  airun           AIRun?            @relation(fields: [aIRunId], references: [id])
+  aIRunId         String?
 
+  @@unique([dealershipId, id])
   @@index([dealershipId, conversationId, createdAt])
+  @@index([dealershipId, aiRunId])
 }
 
 // ─── Knowledge ──────────────────────────────────────────────────────────────
@@ -722,10 +738,12 @@ model AIRun {
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
 
-  dealership   Dealership    @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
-  conversation Conversation? @relation(fields: [dealershipId, conversationId], references: [dealershipId, id], onDelete: Restrict)
-  events       AgentEvent[]
-  toolCalls    ToolCall[]
+  dealership      Dealership       @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  conversation    Conversation?    @relation(fields: [dealershipId, conversationId], references: [dealershipId, id], onDelete: Restrict)
+  events          AgentEvent[]
+  toolCalls       ToolCall[]
+  messages        Message[]
+  learningSignals LearningSignal[]
 
   @@unique([dealershipId, id])
   @@index([dealershipId, startedAt])
@@ -757,6 +775,8 @@ model ToolCall {
   status       ToolCallStatus
   durationMs   Int
   errorMessage String?
+  /// What the tool used that the model was not shown, e.g. retrieved chunk ids (Stage 13.1).
+  trace        Json?
   createdAt    DateTime       @default(now())
 
   dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
@@ -1108,4 +1128,155 @@ model EscalationRule {
   assignee   User       @relation(fields: [dealershipId, assigneeUserId], references: [dealershipId, id], onDelete: Cascade)
 
   @@id([dealershipId, department])
+}
+
+// ─── Learning signals (Stage 13.1, ADR-0012) ────────────────────────────────
+// Observed facts (LearningSignal), staff opinions (MessageFeedback) and business results
+// (ConversationOutcome) are kept apart; causes are hypotheses, a later phase. Every row is
+// written under a unique key, so a retried or repeated job never duplicates it.
+
+enum LearningSourceType {
+  HUMAN
+  CRM
+  TOOL
+  EVALUATION
+  SYSTEM
+}
+
+enum LearningCategory {
+  KNOWLEDGE_RETRIEVAL
+  GROUNDING
+  TOOL_SELECTION
+  TOOL_EXECUTION
+  SALES_CONVERSATION
+  LEAD_QUALIFICATION
+  BOOKING_FOLLOW_UP
+  HUMAN_HANDOFF
+}
+
+enum LearningSeverity {
+  NORMAL
+  HIGH
+  CRITICAL
+}
+
+enum LearningSignalStatus {
+  OBSERVED
+  CONFIRMED
+  DISMISSED
+}
+
+enum FeedbackRating {
+  HELPFUL
+  NOT_HELPFUL
+}
+
+enum OutcomeType {
+  LEAD_CREATED
+  LEAD_QUALIFIED
+  APPOINTMENT_SET
+  LEAD_WON
+  LEAD_LOST
+  APPOINTMENT_COMPLETED
+  APPOINTMENT_NO_SHOW
+  APPOINTMENT_CANCELLED
+}
+
+/// TOOL_CALL: a tool in the conversation created the lead or appointment. CUSTOMER: only the customer matches.
+enum OutcomeLink {
+  TOOL_CALL
+  CUSTOMER
+}
+
+/// A staff member's rating of one assistant reply. One per message and person: saving again updates it.
+model MessageFeedback {
+  dealershipId String
+  id           String             @id @default(cuid())
+  messageId    String
+  userId       String
+  rating       FeedbackRating
+  /// Taxonomy categories the staff member blames; may be empty.
+  reasons      LearningCategory[] @default([])
+  /// Personal data redacted before it is stored.
+  comment      String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  dealership      Dealership       @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  message         Message          @relation(fields: [dealershipId, messageId], references: [dealershipId, id], onDelete: Cascade)
+  user            User             @relation(fields: [dealershipId, userId], references: [dealershipId, id], onDelete: Cascade)
+  learningSignals LearningSignal[]
+
+  @@unique([dealershipId, id])
+  @@unique([dealershipId, messageId, userId])
+  @@index([dealershipId, updatedAt])
+}
+
+/// A CRM result that followed a conversation, read from LeadActivity and Appointment.
+model ConversationOutcome {
+  dealershipId   String
+  id             String      @id @default(cuid())
+  conversationId String
+  type           OutcomeType
+  linkedBy       OutcomeLink
+  /// Plain ids, not relations: the lead or appointment may be removed while the outcome stays.
+  leadId         String?
+  appointmentId  String?
+  occurredAt     DateTime
+  /// The source row it was read from, e.g. `lead-activity:<id>` or `appointment:<id>:NO_SHOW`.
+  sourceKey      String
+  createdAt      DateTime    @default(now())
+
+  dealership      Dealership       @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  conversation    Conversation     @relation(fields: [dealershipId, conversationId], references: [dealershipId, id], onDelete: Cascade)
+  learningSignals LearningSignal[]
+
+  @@unique([dealershipId, id])
+  @@unique([dealershipId, sourceKey])
+  @@index([dealershipId, conversationId])
+  @@index([dealershipId, type, occurredAt])
+}
+
+/// Something observed about an interaction that may be worth learning from. Facts only, redacted.
+model LearningSignal {
+  dealershipId   String
+  id             String               @id @default(cuid())
+  sourceType     LearningSourceType
+  category       LearningCategory
+  /// One of LEARNING_SIGNAL_TYPES[category] (@dealership/config).
+  signalType     String
+  severity       LearningSeverity     @default(NORMAL)
+  status         LearningSignalStatus @default(OBSERVED)
+  /// What was observed (event payload, tool, error code…), with secrets and personal data redacted.
+  evidence       Json
+  conversationId String?
+  aiRunId        String?
+  messageId      String?
+  /// Plain id: tool calls have no dealership-scoped unique key to point at.
+  toolCallId     String?
+  feedbackId     String?
+  outcomeId      String?
+  observedAt     DateTime
+  reviewedById   String?
+  reviewedAt     DateTime?
+  reviewNote     String?
+  /// Derived from the source row, e.g. `event:<id>` or `outcome:<id>`.
+  idempotencyKey String
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  dealership   Dealership           @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  conversation Conversation?        @relation(fields: [dealershipId, conversationId], references: [dealershipId, id], onDelete: Cascade)
+  aiRun        AIRun?               @relation(fields: [dealershipId, aiRunId], references: [dealershipId, id], onDelete: Cascade)
+  message      Message?             @relation(fields: [dealershipId, messageId], references: [dealershipId, id], onDelete: Cascade)
+  feedback     MessageFeedback?     @relation(fields: [dealershipId, feedbackId], references: [dealershipId, id], onDelete: Cascade)
+  outcome      ConversationOutcome? @relation(fields: [dealershipId, outcomeId], references: [dealershipId, id], onDelete: Cascade)
+  /// The SUPER_ADMIN who reviewed it (not bound to a dealership, so a plain relation).
+  reviewedBy   User?                @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([dealershipId, id])
+  @@unique([dealershipId, idempotencyKey])
+  @@index([dealershipId, category, signalType, observedAt])
+  @@index([dealershipId, status, observedAt])
+  @@index([dealershipId, conversationId])
 }

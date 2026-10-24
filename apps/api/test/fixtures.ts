@@ -58,6 +58,9 @@ export async function cleanup(
   await prisma.auditLog.deleteMany({
     where: { OR: [{ dealershipId: { in: dealershipIds } }, { actorUserId: { in: userIds } }] },
   });
+  await prisma.learningSignal.deleteMany(owned);
+  await prisma.conversationOutcome.deleteMany(owned);
+  await prisma.messageFeedback.deleteMany(owned);
   await prisma.appointment.deleteMany(owned);
   await prisma.serviceRecord.deleteMany(owned);
   await prisma.serviceRequest.deleteMany(owned);
