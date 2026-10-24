@@ -2,7 +2,7 @@
 # Runs ON the VM as the deploy user (over SSH from CI, or manually).
 #   REF=<branch, tag or sha> bash /opt/dealership/app/infra/scripts/deploy.sh
 # Expects bootstrap-vm.sh to have run: checkout in /opt/dealership/app, secrets in
-# /opt/dealership/shared/.env, PostgreSQL + Redis up, systemd units installed.
+# /opt/dealership/shared/.env, systemd units and the Caddy drop-in installed.
 set -euo pipefail
 
 REF="${REF:-main}"
@@ -37,11 +37,16 @@ set -a
 . "$ENV_FILE"
 set +a
 pnpm build
+
+# Apply any change to infra/services (image bumps, settings) before migrating.
+docker compose -f infra/services/docker-compose.yml --env-file "$ENV_FILE" up -d --wait
 pnpm db:deploy
 
 for service in api worker web; do
   sudo systemctl restart "dealership-$service"
 done
+# /etc/caddy/Caddyfile links to infra/proxy/Caddyfile in this checkout.
+sudo systemctl reload caddy
 
 # Wait for the API health check and the web server.
 for _ in $(seq 1 30); do
