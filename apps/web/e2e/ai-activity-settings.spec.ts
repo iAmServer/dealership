@@ -41,6 +41,7 @@ test.describe('AI activity and settings', () => {
     await row.getByRole('button', { name: 'Deactivate' }).click();
     await expect(row.getByRole('button', { name: 'Reactivate' })).toBeVisible();
 
+    await page.getByRole('tab', { name: 'Escalation & follow-ups' }).click();
     const sales = page.getByRole('combobox', { name: 'Sales', exact: true });
     await sales.selectOption({ index: 1 });
     await expect(sales).not.toHaveValue('');
@@ -49,6 +50,7 @@ test.describe('AI activity and settings', () => {
 
     // Integrations: the demo data on every side; Merlin (inventory) and Serti (DMS) are
     // offered as simulated, each on its own side only.
+    await page.getByRole('tab', { name: 'Integrations' }).click();
     const integrations = page.getByRole('region', { name: 'Integrations' });
     const crm = integrations.getByRole('form', { name: 'CRM: customers and leads' });
     await expect(crm.getByLabel('System')).toHaveValue('MOCK');

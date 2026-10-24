@@ -1,6 +1,7 @@
 import type { AgentChannel, AgentName } from './agent.js';
 import type { PersonRef } from './listing.js';
 import type { Locale } from './locale.js';
+import type { VehicleCondition } from './inventory.js';
 
 export type ConversationStatus = 'ACTIVE' | 'AWAITING_HUMAN' | 'HUMAN_ACTIVE' | 'CLOSED';
 export type MessageRole = 'USER' | 'ASSISTANT' | 'SYSTEM' | 'TOOL' | 'HUMAN_AGENT';
@@ -11,6 +12,22 @@ export interface ChatMessage {
   role: 'USER' | 'ASSISTANT' | 'HUMAN_AGENT';
   content: string;
   createdAt: string;
+  /** Inventory vehicles the assistant's reply talks about, shown with their photos. */
+  vehicles?: ChatVehicle[];
+}
+
+/** A vehicle card in the chat: from live inventory at the time of the reply (SPEC §20). */
+export interface ChatVehicle {
+  id: string;
+  year: number;
+  make: string;
+  model: string;
+  trim?: string;
+  condition: VehicleCondition;
+  price?: number;
+  mileage?: number;
+  /** Photo URLs; a path is on the web app that serves the widget. */
+  images: string[];
 }
 
 export interface StartChatRequest {

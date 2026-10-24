@@ -5,6 +5,7 @@ test.describe('Settings', () => {
   test('has no AI provider, model or key settings: the platform sets them', async ({ page }) => {
     await signIn(page, USERS.admin);
     await page.goto('/en/settings');
+    await page.getByRole('tab', { name: 'Chat widget' }).click();
     await expect(page.getByRole('region', { name: 'Chat widget' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'AI assistant' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'API keys' })).toHaveCount(0);
@@ -15,6 +16,7 @@ test.describe('Settings', () => {
   test('an admin turns on appointment reminders and sees the recent messages', async ({ page }) => {
     await signIn(page, USERS.admin);
     await page.goto('/en/settings');
+    await page.getByRole('tab', { name: 'Escalation & follow-ups' }).click();
     const rule = page
       .getByRole('region', { name: 'Follow-ups' })
       .getByRole('form', { name: 'Appointment reminder' });
@@ -35,7 +37,34 @@ test.describe('Settings', () => {
     await signIn(page, USERS.admin, 'fr');
     await page.goto('/fr/settings');
     await expect(page.getByRole('heading', { name: 'Paramètres', level: 1 })).toBeVisible();
+    await page.getByRole('tab', { name: 'Escalade et suivis' }).click();
     await expect(page.getByRole('region', { name: 'Suivis' })).toBeVisible();
+  });
+
+  test('settings are grouped in tabs that can be linked to and used with the keyboard', async ({
+    page,
+  }) => {
+    await signIn(page, USERS.admin);
+    await page.goto('/en/settings');
+    const tabs = page.getByRole('tablist', { name: 'Settings' }).getByRole('tab');
+    await expect(tabs).toHaveText([
+      'Team',
+      'Escalation & follow-ups',
+      'Chat widget',
+      'Integrations',
+    ]);
+    await expect(page.getByRole('tab', { name: 'Team' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Chat widget' })).toBeHidden();
+
+    await page.getByRole('tab', { name: 'Team' }).press('End');
+    await expect(page.getByRole('tab', { name: 'Integrations' })).toBeFocused();
+    await expect(page).toHaveURL(/tab=integrations/);
+    await expect(page.getByRole('region', { name: 'Integrations' })).toBeVisible();
+
+    await page.goto('/en/settings?tab=chat-widget');
+    await expect(page.getByRole('region', { name: 'Chat widget' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Users' })).toBeHidden();
   });
 
   test('roles without dealership:manage have no Settings link', async ({ page }) => {

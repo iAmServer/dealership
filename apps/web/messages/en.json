@@ -119,7 +119,9 @@
     "exterior": "Exterior",
     "interior": "Interior",
     "features": "Features",
-    "noFeatures": "No features listed."
+    "noFeatures": "No features listed.",
+    "photos": "Photos",
+    "photo": "Photo {n} of {total}"
   },
   "Customers": {
     "title": "Customers",
@@ -384,6 +386,12 @@
   },
   "Settings": {
     "title": "Settings",
+    "tabs": {
+      "team": "Team",
+      "followUp": "Escalation & follow-ups",
+      "chatWidget": "Chat widget",
+      "integrations": "Integrations"
+    },
     "save": "Save",
     "saved": "Saved.",
     "usersTitle": "Users",
@@ -468,6 +476,7 @@
     "widgetVoiceHint": "Calls happen in the visitor’s browser, with the assistant: what they say is transcribed by Groq and the reply is read aloud. English uses a Groq voice; in French the visitor’s browser reads the reply.",
     "widgetVoiceUnavailable": "Calls aren’t available: the platform has no Groq key configured.",
     "widgetColor": "Colour",
+    "widgetColorHint": "Used for the launcher, the buttons and the visitor's messages. Everything else follows the standard look.",
     "widgetPosition": "Position",
     "widgetPositions": {
       "RIGHT": "Bottom right",

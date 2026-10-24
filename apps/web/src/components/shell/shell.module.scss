@@ -1,4 +1,6 @@
 .layout {
+  // The top bar's height: the side navigation stays fixed below it.
+  --top-bar-height: 3.5rem;
   display: grid;
   grid-template-columns: 15rem 1fr;
   grid-template-rows: auto 1fr;
@@ -7,10 +9,14 @@
 
 .topBar {
   grid-column: 1 / -1;
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   gap: 1rem;
-  padding: 0.75rem 1.25rem;
+  height: var(--top-bar-height);
+  padding: 0 1.25rem;
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
@@ -49,6 +55,12 @@
 }
 
 .sidebar {
+  position: sticky;
+  top: var(--top-bar-height);
+  align-self: start;
+  height: calc(100vh - var(--top-bar-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--color-surface);
   border-right: 1px solid var(--color-border);
   padding: 1rem 0.75rem;
@@ -101,6 +113,12 @@
     grid-template-columns: 1fr;
   }
 
+  .topBar {
+    height: auto;
+    min-height: var(--top-bar-height);
+    padding: 0.5rem 1rem;
+  }
+
   .menuButton {
     display: inline-block;
   }
@@ -110,6 +128,9 @@
   }
 
   .sidebar {
+    position: static;
+    height: auto;
+    overflow: visible;
     display: none;
     border-right: none;
     border-bottom: 1px solid var(--color-border);

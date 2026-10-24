@@ -22,6 +22,7 @@ import type {
   AgentName,
   ChatMessage,
   ChatProgress,
+  ChatVehicle,
   HandoffDepartment,
   HandoffSummary,
   Locale,
@@ -37,6 +38,7 @@ import {
   TOOL_EXECUTOR,
 } from '../ai/ai.tokens.js';
 import { toChatMessage } from '../chat/chat-mapping.js';
+import { mentionedVehicleIds, toChatVehicles } from '../chat/chat-vehicles.js';
 import { EscalationService } from '../escalation/escalation.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ConversationsService } from './conversations.service.js';
@@ -317,6 +319,7 @@ export class ConversationTurnService {
         `Fallback reply in conversation ${conversationId} (${state.intent ?? 'no intent'}): ${state.guardrailViolation}${state.guardrailDetail ? ` — ${state.guardrailDetail}` : ''}`,
       );
     const now = new Date();
+    const vehicles = await this.vehiclesIn(dealershipId, state);
     const reply = await this.prisma.$transaction(async (tx) => {
       if (state.turnToolResults.length)
         await tx.message.createMany({
@@ -342,7 +345,9 @@ export class ConversationTurnService {
           aiRunId,
           metadata: state.guardrailViolation
             ? json({ guardrail: state.guardrailViolation, detail: state.guardrailDetail })
-            : undefined,
+            : vehicles.length
+              ? json({ vehicles })
+              : undefined,
         },
       });
       await tx.conversation.update({
@@ -369,6 +374,18 @@ export class ConversationTurnService {
     });
     await this.conversations.announce(dealershipId, conversationId, [reply]);
     return { reply: toChatMessage(reply), handedOff: state.requiresHuman };
+  }
+
+  /** The vehicles the reply talks about, with their photos, for the chat to show (never on a fallback reply). */
+  private async vehiclesIn(
+    dealershipId: string,
+    state: DealershipAgentStateType,
+  ): Promise<ChatVehicle[]> {
+    if (state.guardrailViolation || !state.response) return [];
+    const ids = mentionedVehicleIds(state.turnToolResults, state.response);
+    if (!ids.length) return [];
+    const rows = await this.prisma.vehicle.findMany({ where: { dealershipId, id: { in: ids } } });
+    return toChatVehicles(ids, rows);
   }
 
   /** No model (no key) or the model failed: a fixed reply, and staff take over. */
