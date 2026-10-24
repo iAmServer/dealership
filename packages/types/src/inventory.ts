@@ -41,6 +41,14 @@ export interface Vehicle {
   source: DataSource;
 }
 
+/**
+ * The unit's floor price (Stage 12.2): staff with `inventory:manage` only. The assistant
+ * refuses offers below it and never learns it. `null` when none is set.
+ */
+export interface VehicleFloorPrice {
+  floorPrice: number | null;
+}
+
 /** All filters are optional and combined with AND. Text filters are case-insensitive. */
 export interface InventoryFilters {
   make?: string;

@@ -147,6 +147,8 @@ export {
   updateLead,
 } from './tools/sales.js';
 export { requestHumanHandoff } from './tools/handoff.js';
+export { checkOffer, OFFER_TOOLS_LIST } from './tools/offers.js';
+export * from './voice/index.js';
 export {
   buildOrchestrator,
   continuesConversation,
@@ -168,18 +170,6 @@ export {
   type ScriptedCall,
   type ScriptedResponder,
 } from './orchestrator/scripted-model.js';
-export {
-  canSpeak,
-  isEcho,
-  MAX_SPEECH_CHARS,
-  speakableText,
-  speechPieces,
-  synthesize,
-  transcribe,
-  type FetchLike,
-  type SpokenPiece,
-  type Transcript,
-} from './speech/speech.js';
 export {
   signalsFromFeedback,
   signalsFromOutcome,

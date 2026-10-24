@@ -1,4 +1,5 @@
 import { ChatModule } from './chat/chat.module.js';
+import { VoiceModule } from './voice/voice.module.js';
 import { ConversationsModule } from './conversations/conversations.module.js';
 import { AIModule } from './ai/ai.module.js';
 import { Module } from '@nestjs/common';
@@ -53,6 +54,7 @@ import { VehiclesModule } from './vehicles/vehicles.module.js';
     KnowledgeModule,
     AIModule,
     ChatModule,
+    VoiceModule,
     ConversationsModule,
     AnalyticsModule,
     EscalationModule,

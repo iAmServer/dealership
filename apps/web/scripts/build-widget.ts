@@ -1,4 +1,4 @@
-import { build } from 'esbuild';
+import { build, type BuildOptions } from 'esbuild';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -6,10 +6,7 @@ import path from 'node:path';
 const root = process.cwd();
 const require = createRequire(import.meta.url);
 
-await build({
-  entryPoints: [path.join(root, 'src/widget/widget.js')],
-  outfile: path.join(root, 'public/widget.min.js'),
-
+const options: BuildOptions = {
   bundle: true,
   minify: true,
   treeShaking: true,
@@ -23,7 +20,21 @@ await build({
   legalComments: 'none',
 
   tsconfig: path.join(root, 'scripts/widget.tsconfig.json'),
-});
+};
+
+// The chat widget, and LiveKit for its voice calls (loaded only when calls are offered).
+await Promise.all([
+  build({
+    ...options,
+    entryPoints: [path.join(root, 'src/widget/widget.js')],
+    outfile: path.join(root, 'public/widget.min.js'),
+  }),
+  build({
+    ...options,
+    entryPoints: [path.join(root, 'src/widget/livekit.js')],
+    outfile: path.join(root, 'public/widget-livekit.min.js'),
+  }),
+]);
 
 // The design's typefaces (docs/DESIGN.md), served next to the widget: a dealership's
 // site has none of them, and visitors' browsers shouldn't be sent to a font CDN.

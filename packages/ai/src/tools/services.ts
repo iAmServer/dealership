@@ -52,6 +52,11 @@ export interface ToolServices {
     get(context: ToolContext, vehicleId: string): Promise<Vehicle | null>;
     /** `null` when any of the vehicles doesn't exist in this dealership. */
     compare(context: ToolContext, vehicleIds: string[]): Promise<VehicleComparison | null>;
+    /**
+     * The unit's floor price, by VIN (Stage 12.2), or `null` when staff set none. Tools use it to
+     * refuse offers and never return it: the model and the customer must not learn it.
+     */
+    floorPrice(context: ToolContext, vin: string): Promise<number | null>;
   };
   /** The dealership's deal rules (DealRules table over DEFAULT_DEAL_RULES). */
   deals: {

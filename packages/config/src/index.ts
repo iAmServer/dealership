@@ -13,5 +13,6 @@ export * from './notifications.js';
 export * from './follow-ups.js';
 export * from './integrations.js';
 export * from './deal-rules.js';
+export * from './voice.js';
 export * from './learning.js';
 export * from './redact-personal.js';

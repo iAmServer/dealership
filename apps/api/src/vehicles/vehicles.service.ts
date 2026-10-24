@@ -1,13 +1,14 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { Prisma } from '@dealership/database';
 import { toVehicle } from '@dealership/integrations';
-import type { Page, Vehicle } from '@dealership/types';
+import type { Page, Vehicle, VehicleFloorPrice } from '@dealership/types';
 import { apiError } from '../common/api-error.js';
 import { notFound } from '../common/not-found.js';
 import { contains, skipTake, toPage } from '../common/pagination.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   CreateVehicleInput,
+  FloorPriceInput,
   UpdateVehicleInput,
   VehicleListParams,
 } from './vehicles.schemas.js';
@@ -67,6 +68,32 @@ export class VehiclesService {
     );
     if (count === 0) throw notFound('Vehicle');
     return this.get(dealershipId, id);
+  }
+
+  async floorPrice(dealershipId: string, id: string): Promise<VehicleFloorPrice> {
+    const row = await this.prisma.vehicle.findFirst({
+      where: { id, dealershipId },
+      select: { floorPrice: true },
+    });
+    if (!row) throw notFound('Vehicle');
+    return { floorPrice: row.floorPrice == null ? null : Number(row.floorPrice) };
+  }
+
+  /**
+   * Allowed for DMS-backed dealerships too: the floor is the dealership's own, and the
+   * inventory sync never writes it.
+   */
+  async setFloorPrice(
+    dealershipId: string,
+    id: string,
+    input: FloorPriceInput,
+  ): Promise<VehicleFloorPrice> {
+    const { count } = await this.prisma.vehicle.updateMany({
+      where: { id, dealershipId },
+      data: { floorPrice: input.floorPrice },
+    });
+    if (count === 0) throw notFound('Vehicle');
+    return { floorPrice: input.floorPrice };
   }
 
   /** A DMS-backed dealership's next inventory sync would overwrite local edits. */

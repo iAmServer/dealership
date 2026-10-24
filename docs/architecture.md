@@ -186,7 +186,7 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
   a fixed catalog (`AI_MODEL_CATALOG`, `@dealership/config`): GPT-OSS 120B (default) and GPT-OSS 20B, both
   reasoning models called with low effort and room to reason beyond the reply.
   - Without `GROQ_API_KEY` the assistant can't answer (`AINotConfiguredError`): the customer gets a fixed
-    reply and the conversation goes to staff. Voice calls are off.
+    reply and the conversation goes to staff. Voice calls are off (they also need LiveKit).
   - Single or multi model (`AI_MODEL_MODE`): `single` runs `AI_MODEL` for every agent; `multi` gives the
     router (`ORCHESTRATOR`), `SALES`, `SERVICE`, `RECEPTION` and `FOLLOW_UP` their own `AI_MODEL_<AGENT>`
     when set, else `AI_MODEL`. `AI_TEMPERATURE` and `AI_MAX_OUTPUT_TOKENS` apply to all. The turn passes
@@ -245,24 +245,27 @@ POST /knowledge/sources/:id/crawl ─────────┘        │
   complete.
 - **Call and customization** (Settings → Chat widget, `ChatWidget.mode`, `color`, `position`): visitors
   are offered chat only (`CHAT`), a choice between chat and a voice call (`ASK`, and the chat header has
-  a Call button), or a call only (`CALL`). Calling needs a speech-to-text key (Groq or OpenAI), so it
-  can't be turned on without one. The widget loads `GET /chat/widget-config?key=` (public: name, mode,
-  colour, side; 404 when disabled), which falls back to `CHAT` without a key, and stays a plain chat if
-  that fails.
-- **Voice calls** (`/chat/voice`, ADR-0009): the call is the chat's conversation, with the assistant in
-  the visitor's browser.
-  - The widget detects when the visitor starts and stops talking. Each utterance goes as one Opus
-    recording (binary frame).
-  - The API transcribes it (Groq Whisper, else OpenAI). The text is then answered like a typed message,
-    marked `spoken` (prompt `channel.voice@v1`).
-  - The reply comes back as text, then as audio one sentence at a time: Groq Orpheus for English, OpenAI
-    `gpt-4o-mini-tts` for French or as English backup.
-  - Without a voice for the language, or when one fails, the browser reads the reply (`speechSynthesis`).
-  - The microphone isn't listened to while a reply plays, since the speakers' echo would make the
-    assistant answer itself. Listening resumes 0.6 s after a reply. An Interrupt button stops a reply,
-    and the server also ignores a transcript that repeats a recent reply. Staff replies are spoken too,
-    and a handoff ends the call after its reply.
-  - Limits: 2 MB per utterance, 20 minutes per call, and the chat's message rate limit per utterance.
+  a Call button), or a call only (`CALL`). Calling needs LiveKit and the Groq key, so it can't be turned
+  on without them. The widget loads `GET /chat/widget-config?key=` (public: name, mode, colour, side; 404
+  when disabled), which falls back to `CHAT` without them, and stays a plain chat if that fails. Calls are
+  English only for now: in French the widget offers chat.
+- **Voice calls over LiveKit** (Stage 12.2, ADR-0011): the call is the chat's conversation.
+  - The widget asks for the microphone, then `POST /chat/call` (chat session token). The API records a
+    `VoiceCall`, opens a LiveKit room, dispatches the voice agent with only the call's id, and returns a
+    token for that room. The widget loads `widget-livekit.min.js` only when calls are offered.
+  - `apps/voice-agent` (LiveKit Agents): Groq Whisper, the Groq LLM (`AI_MODEL_VOICE`, else `AI_MODEL`)
+    with the `agent.voice` prompt, and Orpheus. Voice interruption works: WebRTC's echo cancellation
+    hears the agent's own audio.
+  - The backend is the brain: every tool runs in the API (`/internal/voice/calls/:callId/tools/:name`,
+    `VOICE_AGENT_SECRET`) with the call's dealership and conversation, and returns a spoken summary and a
+    voice view (3 vehicles, no VINs or links). Saving contact details needs the caller's yes.
+  - Before Orpheus says a sentence, the worker checks it: amounts and rates must come from this call's
+    tool results, no promise of approval, a quoted payment ends with "That's an estimate, subject to
+    credit approval". One allowed vocal tag per reply, never on numbers; captions and saved messages have
+    none.
+  - Captions stream to the widget as LiveKit text streams; each turn is saved to the conversation
+    (`metadata.spoken`) and staff see it live. A handoff, the 20-minute limit or staff taking over ends
+    the call after a goodbye.
 - **Streaming** (`/chat/ws`, WebSocket): the visitor authenticates with its session token, under the same
   origin rules as `POST /chat/sessions`. Each message then gets `accepted`, live `status` events
   ("thinking", "checking…") and the reply as `reply.delta` chunks, then a final `reply`. The reply is only
